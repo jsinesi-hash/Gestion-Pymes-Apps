@@ -9,6 +9,18 @@ export interface NotasVersion {
  * Al preparar un release nuevo, agregar acá la entrada de esa versión.
  */
 export const CHANGELOG: Record<string, NotasVersion> = {
+  '2.0.0': {
+    titulo: 'Novedades de la versión 2.0.0',
+    notas: [
+      'Caja compartida: todas las cajas del local pueden trabajar sobre un mismo turno, que abre y cierra una sola persona; el esperado del arqueo suma lo de todas.',
+      'Al cerrar la caja compartida, avisa qué cajas no se comunican con el servidor. Si después llega un movimiento de una caja que estuvo sin conexión, queda en ese turno y el Supervisor recibe un aviso.',
+      'Configuración → Sincronización → Conflictos: el Supervisor ve las ediciones que chocaron entre cajas, compara las dos versiones y puede recuperar la que se perdió.',
+      'Si dos cajas dan de alta algo con el mismo código o nombre, la pantalla de conflictos dice qué cambiar o permite descartar el alta repetida.',
+      'En la barra de arriba, cada caja muestra su estado con el servidor: al día, cambios sin subir, sin conexión, conflictos para revisar o que hay que actualizarla.',
+      'El servidor hace una copia de seguridad de sus datos todos los días y guarda las últimas dos semanas.',
+      'Entrar con el mismo usuario en dos cajas ya no genera conflictos.',
+    ],
+  },
   '2.0.0-beta': {
     titulo: 'Novedades de la versión 2.0.0 (beta)',
     notas: [

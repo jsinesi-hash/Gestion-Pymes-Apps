@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CajaDelHub } from '@core/preload';
 import { bridge } from '../../bridge';
 
@@ -20,27 +20,46 @@ function hace(c: CajaDelHub, ahoraMs: number): string {
   return min < 60 ? `sin contacto hace ${min} min` : `sin contacto hace ${Math.round(min / 60)} h`;
 }
 
-export function AvisoCajasSinContacto({ ahoraMs }: { ahoraMs?: number }) {
+/**
+ * Cada cuánto vuelve a consultar al hub con la pantalla abierta (F3 PR7): una caja que se cortó hace menos de
+ * `SIN_CONTACTO_MS` no aparece al abrir el cierre, pero tiene que aparecer si cruza ese tiempo antes de cerrar.
+ */
+export const REVISAR_CADA_MS = 15_000;
+
+export function AvisoCajasSinContacto({ ahora = Date.now }: { ahora?: () => number }) {
   const [calladas, setCalladas] = useState<CajaDelHub[] | null>(null);
   const [sinHub, setSinHub] = useState(false);
+  const [ahoraMs, setAhoraMs] = useState(ahora);
+  // El reloj va por ref: una función nueva en cada render no tiene que reiniciar la consulta.
+  const reloj = useRef(ahora);
+  reloj.current = ahora;
 
   useEffect(() => {
     let vivo = true;
+    let timer: ReturnType<typeof setInterval> | undefined;
     (async () => {
       try {
         const { modo } = await bridge().sync.cajaModo();
-        if (modo !== 'compartida') return;
-        const estado = await bridge().sync.estado();
-        try {
-          const cajas = await bridge().sync.terminales();
-          if (vivo) setCalladas(cajasSinContacto(cajas, estado.origin_id, ahoraMs ?? Date.now()));
-        } catch {
-          if (vivo) setSinHub(true);
-        }
+        if (modo !== 'compartida' || !vivo) return;
+        const { origin_id } = await bridge().sync.estado();
+        const revisar = async () => {
+          try {
+            const cajas = await bridge().sync.terminales();
+            if (!vivo) return;
+            const t = reloj.current();
+            setAhoraMs(t);
+            setCalladas(cajasSinContacto(cajas, origin_id, t));
+            setSinHub(false);
+          } catch {
+            if (vivo) setSinHub(true);
+          }
+        };
+        await revisar();
+        if (vivo) timer = setInterval(() => { void revisar(); }, REVISAR_CADA_MS);
       } catch { /* sin sync en esta versión: nada que avisar */ }
     })();
-    return () => { vivo = false; };
-  }, [ahoraMs]);
+    return () => { vivo = false; if (timer) clearInterval(timer); };
+  }, []);
 
   if (sinHub) {
     return (
@@ -50,13 +69,12 @@ export function AvisoCajasSinContacto({ ahoraMs }: { ahoraMs?: number }) {
     );
   }
   if (!calladas || calladas.length === 0) return null;
-  const ahora = ahoraMs ?? Date.now();
   return (
     <div className="alert-warn" role="note">
       Estas cajas no se comunican con el hub: sus movimientos todavía no llegaron y no entran en este cierre.
       Si llegan después, quedan en el turno y se avisa al Supervisor.
       <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-        {calladas.map((c) => <li key={c.origin_id}>{c.nombre} ({c.origin_id}): {hace(c, ahora)}</li>)}
+        {calladas.map((c) => <li key={c.origin_id}>{c.nombre} ({c.origin_id}): {hace(c, ahoraMs)}</li>)}
       </ul>
     </div>
   );

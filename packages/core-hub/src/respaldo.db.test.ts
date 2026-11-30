@@ -88,6 +88,10 @@ describe('backup del hub', () => {
 
     await ejecutarComandoHub(['restaurar-backup', copia!.archivo, '--puerto', '1'], o);
     expect(marcasDe(path.join(o.carpeta, 'hub.db'))).toEqual(['Antes']);
+    // F3 PR7 (hallazgo de la prueba de punta a punta): las cajas no vuelven a subir solas lo posterior a la copia
+    // y quedan con el cursor adelantado; el mensaje lo dice y explica qué hacer en cada caja.
+    expect(o.salida.join('\n')).toMatch(/no vuelve solo al hub/);
+    expect(o.salida.join('\n')).toContain('Volver a bajar la base del hub');
     // La base que se pisó quedó guardada, con lo que tenía.
     const previa = fs.readdirSync(path.join(o.carpeta, 'backups')).find((f) => f.startsWith('hub-antes-de-restaurar-'))!;
     expect(marcasDe(path.join(o.carpeta, 'backups', previa))).toEqual(['Antes', 'Después']);
