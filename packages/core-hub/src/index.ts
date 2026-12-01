@@ -3,7 +3,7 @@
 export { abrirAlmacenHub } from './almacen';
 export type {
   AlmacenHub, OpcionesAlmacen, CambioEntrante, ResultadoCambio, EstadoCambio,
-  CambioRegistrado, PaginaCambios, Snapshot, ConflictoHub, FiltroConflictos, PaginaConflictos, ResolucionConflicto,
+  CambioRegistrado, PaginaCambios, Snapshot, ConflictoHub, EpocaHub, FiltroConflictos, PaginaConflictos, ResolucionConflicto,
 } from './almacen';
 export { abrirTerminales } from './terminales';
 export type { RegistroTerminales, TerminalHub } from './terminales';
@@ -15,11 +15,11 @@ export { crearServidorHub } from './servidor';
 export type { OpcionesServidor } from './servidor';
 export * from './protocolo';
 export { ejecutarComandoHub, carpetaDatosPorDefecto, generarCodigoHub, huellaGuardada, PUERTO_POR_DEFECTO } from './arranque';
-export { listarRespaldos, respaldarHub, respaldoVencido, restaurarRespaldo, RETENER_POR_DEFECTO } from './respaldo';
-export type { RespaldoHub } from './respaldo';
+export { listarRespaldos, respaldarHub, respaldoVencido, restaurarRespaldo, aplicarRestauracionPendiente, MARCA_RESTAURACION, RETENER_POR_DEFECTO } from './respaldo';
+export type { RespaldoHub, RestauracionAplicada } from './respaldo';
 export { definicionServicio, prepararServicio, escribirArchivoServicio } from './servicio';
 export type {
   DatosServicio, DefinicionServicio, ServicioPreparado, ArchivoServicio, ComandoServicio, PlataformaServicio,
 } from './servicio';
 export type { OpcionesHub, HubEnMarcha } from './arranque';
-export { hub_cambio, hub_recibido, hub_conflicto, hub_en_espera, hub_terminal, hub_codigo, hub_coordinadora, hub_bloque, hub_caja_compartida } from './schema';
+export { hub_cambio, hub_recibido, hub_conflicto, hub_en_espera, hub_terminal, hub_codigo, hub_coordinadora, hub_bloque, hub_caja_compartida, hub_epoca } from './schema';

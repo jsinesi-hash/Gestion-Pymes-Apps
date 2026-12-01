@@ -6,6 +6,7 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import type { AlmacenHub, EpocaHub } from './almacen';
 
 export const RETENER_POR_DEFECTO = 14;
 /** Cada cuánto el hub en marcha hace una copia nueva. */
@@ -133,5 +134,81 @@ export async function restaurarRespaldo(carpeta: string, archivo: string, o: { p
   }
   for (const extra of ['-wal', '-shm']) fs.rmSync(`${base}${extra}`, { force: true });
   fs.copyFileSync(archivo, base);
+  // ADR-160: la época nueva y el traspaso se hacen al volver a abrir la base, después de sus migraciones (la
+  // copia puede ser de una versión anterior y no tener todas las tablas del hub).
+  const marca: MarcaRestauracion = { archivo, previa, restaurado_en_ms: (o.ahora ?? new Date()).getTime() };
+  fs.writeFileSync(path.join(carpeta, MARCA_RESTAURACION), JSON.stringify(marca, null, 2));
   return previa;
+}
+
+/** ADR-160: la deja `restaurarRespaldo` y la consume el hub al abrir la base. */
+export const MARCA_RESTAURACION = 'restaurado.json';
+interface MarcaRestauracion { readonly archivo: string; readonly previa: string | null; readonly restaurado_en_ms: number }
+
+/**
+ * Tablas propias del hub que no tienen que volver atrás con la copia (ADR-160 §3): las cajas emparejadas
+ * después (si no, pierden el acceso), los bloques repartidos (si no, se repiten números) y el turno compartido.
+ */
+const TRASPASO: readonly { tabla: string; modo: 'reemplazar' | 'sumar' | 'copiar' }[] = [
+  { tabla: 'hub_terminal', modo: 'reemplazar' },
+  { tabla: 'hub_bloque', modo: 'sumar' },
+  { tabla: 'hub_caja_compartida', modo: 'copiar' },
+];
+
+function columnas(db: Database.Database, tabla: string): string[] {
+  return (db.prepare(`PRAGMA table_info("${tabla}")`).all() as { name: string }[]).map((c) => c.name);
+}
+
+function traspasar(sqlite: Database.Database, previa: string): void {
+  const vieja = new Database(previa, { readonly: true, fileMustExist: true });
+  try {
+    const chequeo = vieja.pragma('quick_check', { simple: true });
+    if (chequeo !== 'ok') throw new Error(`quick_check: ${String(chequeo)}`);
+    const filas = TRASPASO.map((t) => {
+      const cols = columnas(vieja, t.tabla).filter((c) => columnas(sqlite, t.tabla).includes(c));
+      return { ...t, cols, filas: cols.length ? vieja.prepare(`SELECT ${cols.map((c) => `"${c}"`).join(', ')} FROM "${t.tabla}"`).all() as Record<string, unknown>[] : [] };
+    });
+    sqlite.transaction(() => {
+      for (const t of filas) {
+        if (t.cols.length === 0) continue;
+        if (t.modo === 'copiar') sqlite.prepare(`DELETE FROM "${t.tabla}"`).run();
+        const verbo = t.modo === 'sumar' ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
+        const st = sqlite.prepare(`${verbo} INTO "${t.tabla}" (${t.cols.map((c) => `"${c}"`).join(', ')}) VALUES (${t.cols.map(() => '?').join(', ')})`);
+        for (const f of t.filas) st.run(...t.cols.map((c) => f[c]));
+      }
+    })();
+  } finally {
+    vieja.close();
+  }
+}
+
+export interface RestauracionAplicada {
+  readonly epoca: EpocaHub;
+  /** false = no había base anterior o no se pudo leer: las tablas del hub quedaron como en la copia. */
+  readonly traspaso: boolean;
+  readonly error?: string;
+}
+
+/**
+ * Si la base viene de una restauración (hay marca), le da una época nueva y trae de la base que pisó las tablas
+ * del hub de `TRASPASO`. Corre al abrir la base, con las migraciones ya aplicadas. Si se corta antes de borrar
+ * la marca, la próxima vez se repite: otra época (inofensivo) y el mismo traspaso.
+ */
+export function aplicarRestauracionPendiente(sqlite: Database.Database, almacen: AlmacenHub, carpeta: string, ahoraMs = Date.now()): RestauracionAplicada | null {
+  const ruta = path.join(carpeta, MARCA_RESTAURACION);
+  if (!fs.existsSync(ruta)) return null;
+  const marca = JSON.parse(fs.readFileSync(ruta, 'utf8')) as MarcaRestauracion;
+  let traspaso = false;
+  let error: string | undefined;
+  if (marca.previa) {
+    try {
+      traspasar(sqlite, marca.previa);
+      traspaso = true;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+  const epoca = almacen.nuevaEpoca(ahoraMs);
+  fs.rmSync(ruta, { force: true });
+  return { epoca, traspaso, ...(error ? { error } : {}) };
 }

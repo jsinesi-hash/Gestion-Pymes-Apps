@@ -6,6 +6,7 @@ import { is } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { columnasQueNoViajan, createDb, runMigrations, type RegistroSync } from '@core/db';
 
@@ -92,6 +93,16 @@ export interface PaginaConflictos {
   readonly enEspera: number;
 }
 
+/**
+ * ADR-160: época de la base del hub. Cambia al restaurar una copia; la caja que ve otra época reenvía lo que
+ * tiene (`reponerLote`) y lleva su cursor a `cursor_al_restaurar` (el último `seq` que tenía la copia).
+ */
+export interface EpocaHub {
+  readonly epoca: string;
+  readonly desde_ms: number;
+  readonly cursor_al_restaurar: number | null;
+}
+
 /** Operaciones del hub (ADR-149 §1). Postgres (F4) implementa la misma interfaz. */
 export interface AlmacenHub {
   /** Aplica un lote de una terminal, en una transacción. `origen` es el `origin_id` autenticado. */
@@ -102,6 +113,17 @@ export interface AlmacenHub {
   listarConflictos(filtro: FiltroConflictos): PaginaConflictos;
   resolverConflicto(id: number, r: { resolucion: ResolucionConflicto; por: string }, ahora?: number): ConflictoHub;
   ultimoCursor(): number;
+  /** ADR-160: la época vigente de la base. */
+  epoca(): EpocaHub;
+  /** ADR-160: época nueva al arrancar después de una restauración; anota hasta dónde llegaba la copia. */
+  nuevaEpoca(ahoraMs?: number): EpocaHub;
+  /**
+   * ADR-160: lo que reenvía una caja tras una restauración. Cada fila entra con su propia caja de origen y su
+   * versión: gana la versión mayor y, con la misma, el `updated_at` mayor. Lo que pierde no es un conflicto
+   * (la caja tenía una versión vieja) y no se reemite; un movimiento con otro contenido o un choque de
+   * unicidad sí van al log, como en cualquier lote.
+   */
+  reponerLote(cambios: readonly CambioEntrante[], ahora?: number): ResultadoCambio[];
 }
 
 export interface OpcionesAlmacen {
@@ -253,7 +275,19 @@ export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAl
     return origen < ultimo.origin_id;
   }
 
-  function aplicarUno(origen: string, c: CambioEntrante, ahora: number): ResultadoCambio {
+  /**
+   * ADR-160: al reponer, ¿la fila que llega es más nueva que la del hub? Versión, después `updated_at` y, si
+   * todo coincide, la caja de origen (el mismo desempate que el LWW).
+   */
+  function masNueva(origen: string, version: number, updated_at: number, actual: Record<string, unknown>): boolean {
+    const v = Number(actual['version']);
+    if (version !== v) return version > v;
+    const u = Number(actual['updated_at']);
+    if (updated_at !== u) return updated_at > u;
+    return origen < String(actual['origin_id']);
+  }
+
+  function aplicarUno(origen: string, c: CambioEntrante, ahora: number, reponer = false): ResultadoCambio {
     const { t, id, version, updated_at, fila } = normalizar(c);
     const previo = stRecibido.get(t.nombre, id, version, origen) as { resultado: EstadoCambio; seq: number | null } | undefined;
     if (previo) return { estado: previo.resultado, ...(previo.seq != null ? { seq: previo.seq } : {}), duplicado: true };
@@ -274,7 +308,11 @@ export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAl
     if (actual && t.tipo === 'libro') {
       const cid = conflicto('integridad', t, id, origen, fila, sinProyectadas(t, actual), 'LIBRO_CON_OTRO_CONTENIDO', ahora);
       resultado = { estado: 'integridad', conflicto_id: cid };
-    } else if (actual && ultimo && !gana(origen, version, updated_at, ultimo)) {
+    } else if (reponer && actual && !masNueva(origen, version, updated_at, actual)) {
+      // La caja tenía una versión vieja de la fila: no es un conflicto, y no se anota como recibida para que
+      // la terminal de origen, si todavía la tiene pendiente, la suba con el LWW de siempre.
+      return { estado: 'perdio' };
+    } else if (!reponer && actual && ultimo && !gana(origen, version, updated_at, ultimo)) {
       // Sin `ultimo`, la fila del hub solo la sembró una de sus migraciones (Consumidor Final,
       // configuración del negocio): no la escribió nadie y el primer cambio de una terminal la pisa.
       const vigente = sinProyectadas(t, actual);
@@ -299,7 +337,7 @@ export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAl
       stUnicidadCorregida.run(origen, ahora, t.nombre, id);
       // Concurrente que gana (F2 PR7): otra terminal escribió la fila y esta no lo había visto (su versión no
       // es mayor). La que se pierde es la que estaba en el hub, y también va al log para el Supervisor.
-      if (actual && ultimo && ultimo.origin_id !== origen && version <= ultimo.version) {
+      if (!reponer && actual && ultimo && ultimo.origin_id !== origen && version <= ultimo.version) {
         conflicto('lww', t, id, origen, fila, sinProyectadas(t, actual), 'GANO_EL_ENTRANTE', ahora);
       }
     }
@@ -373,7 +411,7 @@ export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAl
    * que el padre. Si queda una referencia rota, se deshace y se vuelve a aplicar con esos cambios en espera
    * (F3 PR1): antes el lote entero se rechazaba y la terminal no podía subir nada más.
    */
-  function aplicarLoteInterno(origen: string, cambios: readonly CambioEntrante[], ahora: number): ResultadoCambio[] {
+  function aplicarLoteInterno(origenes: readonly string[], cambios: readonly CambioEntrante[], ahora: number, reponer = false): ResultadoCambio[] {
     const claves = cambios.map((c) => { const n = normalizar(c); return `${n.t.nombre}\0${n.id}`; });
     const enEspera = new Set<number>();
     for (let verificar = false; ;) {
@@ -381,12 +419,12 @@ export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAl
       try {
         return sqlite.transaction(() => {
           sqlite.pragma('defer_foreign_keys = ON');
-          const res = cambios.map((c, i) => (enEspera.has(i) ? null : aplicarUno(origen, c, ahora)));
+          const res = cambios.map((c, i) => (enEspera.has(i) ? null : aplicarUno(origenes[i]!, c, ahora, reponer)));
           if (verificar) {
             const r = referenciasRotas(cambios.map((c) => c.tabla));
             if (r.size > 0) { rotas = r; throw DESHACER; }
           }
-          const out = res.map((r, i) => r ?? esperar(origen, cambios[i]!, ahora));
+          const out = res.map((r, i) => r ?? esperar(origenes[i]!, cambios[i]!, ahora));
           reintentarEnEspera(ahora);
           return out;
         })();
@@ -409,11 +447,35 @@ export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAl
     return (sqlite.prepare('SELECT COALESCE(MAX(seq), 0) AS s FROM hub_cambio').get() as { s: number }).s;
   }
 
+  // ADR-160: la base nueva (o la de antes de esta versión) recibe su época al abrirse.
+  const stEpoca = sqlite.prepare('SELECT epoca, desde_ms, cursor_al_restaurar FROM hub_epoca WHERE id = 1');
+  sqlite.prepare('INSERT OR IGNORE INTO hub_epoca (id, epoca, desde_ms, cursor_al_restaurar) VALUES (1, ?, ?, NULL)').run(randomUUID(), Date.now());
+  let epocaVigente = stEpoca.get() as EpocaHub;
+
   return {
     aplicarLote(origen, cambios, ahora = Math.floor(Date.now() / 1000)) {
       // Se valida todo antes de tocar nada: un lote con una tabla o columna desconocida no entra.
       for (const c of cambios) normalizar(c);
-      return aplicarLoteInterno(origen, cambios, ahora);
+      return aplicarLoteInterno(cambios.map(() => origen), cambios, ahora);
+    },
+
+    reponerLote(cambios, ahora = Math.floor(Date.now() / 1000)) {
+      const origenes = cambios.map((c) => {
+        normalizar(c);
+        const o = c.fila?.['origin_id'];
+        if (typeof o !== 'string' || !o) throw new Error(`CAMBIO_INVALIDO: ${c.tabla} sin origin_id`);
+        return o;
+      });
+      return aplicarLoteInterno(origenes, cambios, ahora, true);
+    },
+
+    epoca: () => epocaVigente,
+
+    nuevaEpoca(ahoraMs = Date.now()) {
+      sqlite.prepare('UPDATE hub_epoca SET epoca = ?, desde_ms = ?, cursor_al_restaurar = ? WHERE id = 1')
+        .run(randomUUID(), ahoraMs, ultimoCursor());
+      epocaVigente = stEpoca.get() as EpocaHub;
+      return epocaVigente;
     },
 
     cambiosDesde(cursor, limite) {

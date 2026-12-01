@@ -2,14 +2,16 @@
 // terminal (F2 PR3): versiones, rutas y forma de cada respuesta.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { CambioEntrante, CambioRegistrado, ConflictoHub, PaginaConflictos, ResolucionConflicto, ResultadoCambio, Snapshot } from './almacen';
+import type { CambioEntrante, CambioRegistrado, ConflictoHub, EpocaHub, PaginaConflictos, ResolucionConflicto, ResultadoCambio, Snapshot } from './almacen';
+import type { BloqueAsignado } from './coordinacion';
 import type { TerminalHub } from './terminales';
 
 /**
  * Versión del protocolo. Sube cuando cambia la forma de un pedido o de una respuesta.
  * 2 (F3 PR1): el push puede devolver `en_espera`; rutas de conflictos y de terminales.
+ * 3 (ADR-160): toda respuesta lleva la época de la base; `estado` suma `cursor_al_restaurar`; ruta `reponer`.
  */
-export const PROTOCOLO_VERSION = 2;
+export const PROTOCOLO_VERSION = 3;
 
 export interface Versiones {
   readonly protocolo: number;
@@ -47,14 +49,18 @@ export const RUTAS = {
   cajaAbrir: '/v1/caja/abrir',
   cajaCerrar: '/v1/caja/cerrar',
   caja: '/v1/caja',
+  reponer: '/v1/reponer',
 } as const;
 
 /** Cabeceras que lleva todo pedido de la terminal. */
 export const CABECERA_PROTOCOLO = 'x-protocolo';
 export const CABECERA_ESQUEMA = 'x-esquema';
 
-/** Toda respuesta lleva la hora del hub (ADR-150 §9): la terminal mide el desfasaje de su reloj. */
-export interface ConHora { readonly hora_hub_ms: number }
+/**
+ * Toda respuesta lleva la hora del hub (ADR-150 §9): la terminal mide el desfasaje de su reloj. Y, desde el
+ * protocolo 3, la época de la base (ADR-160): si cambió, el hub fue restaurado.
+ */
+export interface ConHora { readonly hora_hub_ms: number; readonly epoca?: string }
 
 export interface PedidoEmparejar { readonly codigo: string; readonly nombre: string; readonly origin_id_propuesto?: string }
 export interface RespuestaEmparejar extends ConHora { readonly origin_id: string; readonly credencial: string; readonly versiones: Versiones }
@@ -74,7 +80,28 @@ export interface RespuestaCoordinadora extends ConHora { readonly coordinadora: 
 /** ADR-154 §2: el próximo bloque de correlativos de una serie. `minimo` = el próximo número que la terminal sabe libre. */
 export interface PedidoBloque { readonly serie: string; readonly minimo: number; readonly tamano: number }
 export interface RespuestaBloque extends ConHora { readonly serie: string; readonly desde: number; readonly hasta: number }
-export interface RespuestaEstado extends ConHora { readonly origin_id: string; readonly cursor: number; readonly versiones: Versiones }
+export interface RespuestaEstado extends ConHora {
+  readonly origin_id: string;
+  readonly cursor: number;
+  readonly versiones: Versiones;
+  /** ADR-160: el último `seq` de la copia restaurada (null si la base nunca se restauró). */
+  readonly cursor_al_restaurar?: number | null;
+}
+/**
+ * ADR-160: lo que reenvía una caja al ver otra época, en partes como la semilla (`inicio` descarta un intento
+ * cortado). Con la última parte declara sus bloques vigentes, por si el hub los perdió con la copia.
+ */
+export interface PedidoReponer {
+  readonly cambios: readonly CambioEntrante[];
+  readonly inicio?: boolean;
+  readonly fin?: boolean;
+  readonly bloques?: readonly BloqueAsignado[];
+}
+export interface RespuestaReponer extends ConHora, Omit<EpocaHub, 'epoca'> {
+  readonly recibidos: number;
+  /** Lo que no entró (conflictos de unicidad o de integridad): queda en el log, como en cualquier push. */
+  readonly rechazados?: ResultadoCambio[];
+}
 /** F3 PR1 (ADR-159): `GET /v1/conflictos?pendientes=1&tipo=&antes=&limite=&id=`. */
 export type RespuestaConflictos = ConHora & PaginaConflictos;
 /** `por` = quien resolvió (el usuario de la caja); el hub le agrega la caja de la credencial. */

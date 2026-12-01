@@ -33,6 +33,11 @@ export interface CoordinacionHub {
   asignarBloque(serie: string, origen: string, p: { minimo: number; tamano: number }, ahoraMs?: number): BloqueAsignado;
   bloques(): BloqueHub[];
   /**
+   * ADR-160: bloques que una caja declara tener, al reenviar lo suyo después de una restauración. Se anotan si
+   * el hub no los tenía (la copia era anterior), para no volver a repartir esos números.
+   */
+  declararBloques(origen: string, bloques: readonly BloqueAsignado[], ahoraMs?: number): void;
+  /**
    * F3 PR4 (ADR-155 §4): abrir y cerrar un turno compartido pasa por el hub, para que no haya dos abiertos.
    * Abrir el mismo turno otra vez (un reintento tras un corte) es idempotente.
    */
@@ -107,6 +112,18 @@ export function abrirCoordinacion(sqlite: BetterSqlite3.Database, o: { vigenciaM
         throw new Error('BLOQUE_INVALIDO');
       }
       return asignar(serie, origen, p.minimo, p.tamano, ahoraMs);
+    },
+    declararBloques(origen, bloques, ahoraMs = Date.now()) {
+      for (const b of bloques) {
+        const entero = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 1;
+        if (!SERIE_VALIDA.test(String(b?.serie ?? '')) || !entero(b.desde) || !entero(b.hasta) || b.hasta < b.desde || b.hasta - b.desde >= TAMANO_MAXIMO) {
+          throw new Error('BLOQUE_INVALIDO');
+        }
+      }
+      sqlite.transaction(() => {
+        const st = sqlite.prepare('INSERT OR IGNORE INTO hub_bloque (serie, desde, hasta, origin_id, asignado_en) VALUES (?, ?, ?, ?, ?)');
+        for (const b of bloques) st.run(b.serie, b.desde, b.hasta, origen, ahoraMs);
+      })();
     },
     bloques() {
       return sqlite.prepare('SELECT serie, desde, hasta, origin_id, asignado_en FROM hub_bloque ORDER BY serie, desde').all() as BloqueHub[];
