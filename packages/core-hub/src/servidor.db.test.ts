@@ -246,4 +246,28 @@ describe('semilla de la primera terminal', () => {
     const otra = await pedir('POST', '/v1/semilla', credencial, { cambios: [padre], inicio: true, fin: true });
     expect(otra).toMatchObject({ status: 422, body: { error: 'HUB_NO_VACIO' } });
   });
+
+  it('reponer (ADR-160): toda respuesta trae la época; junta las partes, aplica con la caja de cada fila y suma los bloques', async () => {
+    const { codigo } = terminales.generarCodigo();
+    const { credencial } = terminales.emparejar(codigo, { nombre: 'Caja 2' });
+    const estado = await pedir('GET', '/v1/estado', credencial);
+    expect(estado.body).toMatchObject({ epoca: expect.any(String), cursor_al_restaurar: null });
+    expect((await pedir('GET', '/v1/caja', credencial)).body['epoca']).toBe(estado.body['epoca']);
+
+    // Filas de otra caja (C9) que esta tenía: entran con C9 como origen; el hijo llega antes que el padre.
+    const sync = { version: 1, origin_id: 'C9', sync_state: 'synced', updated_at: 100 };
+    const hijo = { tabla: 'articulo', fila: { id: 'a2', marca_id: 'm2', nombre: 'Llave', ...sync } };
+    const padre = { tabla: 'marca', fila: { id: 'm2', nombre: 'Bahco', activo: 1, ...sync } };
+    expect((await pedir('POST', '/v1/reponer', credencial, { cambios: [hijo], inicio: true })).body).toMatchObject({ recibidos: 1 });
+    const fin = await pedir('POST', '/v1/reponer', credencial, { cambios: [padre], fin: true, bloques: [{ serie: 'sku', desde: 1000, hasta: 1049 }] });
+    expect(fin.status).toBe(200);
+    expect(fin.body).toMatchObject({ recibidos: 2, rechazados: [], epoca: estado.body['epoca'], cursor_al_restaurar: null });
+    const pull = await pedir('GET', '/v1/pull?desde=2', credencial);
+    expect(pull.body['cambios']).toMatchObject([{ fila_id: 'a2', origin_id: 'C9' }, { fila_id: 'm2', origin_id: 'C9' }]);
+    // El bloque declarado quedó anotado: el próximo que reparte el hub empieza después.
+    expect((await pedir('POST', '/v1/bloque', credencial, { serie: 'sku', minimo: 1, tamano: 10 })).body).toMatchObject({ desde: 1050 });
+    // Un bloque declarado inválido rechaza el pedido.
+    const malo = await pedir('POST', '/v1/reponer', credencial, { cambios: [], inicio: true, fin: true, bloques: [{ serie: 'sku', desde: 10, hasta: 5 }] });
+    expect(malo).toMatchObject({ status: 422, body: { error: 'BLOQUE_INVALIDO' } });
+  });
 });

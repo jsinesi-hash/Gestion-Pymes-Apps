@@ -13,7 +13,7 @@ import { abrirCoordinacion } from './coordinacion';
 import { generarCertificado, huellaDe } from './certificado';
 import { crearServidorHub } from './servidor';
 import { PROTOCOLO_VERSION, versionEsquema } from './protocolo';
-import { listarRespaldos, respaldarHub, respaldoVencido, restaurarRespaldo } from './respaldo';
+import { aplicarRestauracionPendiente, listarRespaldos, respaldarHub, respaldoVencido, restaurarRespaldo, type RestauracionAplicada } from './respaldo';
 import { spawnSync } from 'node:child_process';
 import {
   definicionServicio, escribirArchivoServicio, prepararServicio,
@@ -69,7 +69,17 @@ function abrirBase(o: OpcionesHub) {
     schema: o.schema, registro: o.registro, migracionesApp: o.migracionesApp,
     ...(o.migracionesHub ? { migracionesHub: o.migracionesHub } : {}),
   });
+  // ADR-160: después de una restauración, época nueva y traspaso de las tablas del hub (antes de atender a nadie).
+  const restauracion = aplicarRestauracionPendiente(sqlite, almacen, o.carpeta);
+  if (restauracion) avisarRestauracion(restauracion, o.escribir ?? ((l: string) => console.log(l)));
   return { sqlite, almacen, terminales: abrirTerminales(sqlite), coordinacion: abrirCoordinacion(sqlite) };
+}
+
+function avisarRestauracion(r: RestauracionAplicada, escribir: (l: string) => void): void {
+  escribir(`[hub] base restaurada: época nueva (la copia llegaba hasta el cambio ${r.epoca.cursor_al_restaurar ?? 0}). Las cajas reenvían lo suyo al conectarse.`);
+  if (!r.traspaso) {
+    escribir(`[hub] No se pudo leer la base anterior${r.error ? ` (${r.error})` : ''}: las cajas emparejadas después de la copia tienen que volver a emparejarse.`);
+  }
 }
 
 /** Un código de emparejamiento nuevo (lo pide la pantalla de la app en la PC servidor). */
@@ -198,11 +208,11 @@ export async function ejecutarComandoHub(argv: readonly string[], o: OpcionesHub
     const previa = await restaurarRespaldo(o.carpeta, archivo, { puerto: Number(opcion(resto, 'puerto') ?? PUERTO_POR_DEFECTO) });
     escribir(`Backup restaurado: ${archivo}.`);
     if (previa) escribir(`La base anterior quedó en ${previa}.`);
-    // F3 PR7: las cajas no detectan que el hub volvió atrás. Lo que subieron después de la copia no vuelve solo
-    // y su cursor queda adelantado (se saltearían los cambios nuevos), así que cada una tiene que rebajar la base.
-    escribir('Volvé a iniciar el hub. Atención: lo que las cajas subieron después de esta copia no vuelve solo al hub.');
-    escribir('En cada caja, antes de seguir vendiendo: Configuración → Sincronización → «Volver a bajar la base del hub».');
-    escribir('Lo que esa caja tenía y no está en la copia se pierde. Restaurar es para cuando la base del hub se perdió o se dañó.');
+    // ADR-160: al iniciar, el hub cambia de época; cada caja lo ve al conectarse, reenvía lo que tiene y baja lo
+    // nuevo. Las cajas con una versión anterior de la app (protocolo 2) no lo detectan: siguen con el paso manual.
+    escribir('Volvé a iniciar el hub. Cada caja, al conectarse, detecta la restauración y reenvía lo que tiene.');
+    escribir('Lo que ninguna caja tenga y no esté en la copia se pierde. Restaurar es para cuando la base del hub se perdió o se dañó.');
+    escribir('Una caja con una versión anterior de la app no lo detecta: en esa, Configuración → Sincronización → «Volver a bajar la base del hub».');
     return undefined;
   }
   if (comando === 'backups') {

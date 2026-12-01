@@ -103,6 +103,17 @@ export const hub_caja_compartida = sqliteTable('hub_caja_compartida', {
   abierta_en_ms: integer('abierta_en_ms').notNull(),
 });
 
+/**
+ * ADR-160: época de la base del hub (una sola fila). Cambia al restaurar una copia; `cursor_al_restaurar` es el
+ * último `seq` que tenía la copia (null si la base nunca se restauró).
+ */
+export const hub_epoca = sqliteTable('hub_epoca', {
+  id:                  integer('id').primaryKey(),
+  epoca:               text('epoca').notNull(),
+  desde_ms:            integer('desde_ms').notNull(),
+  cursor_al_restaurar: integer('cursor_al_restaurar'),
+});
+
 export const hub_bloque = sqliteTable('hub_bloque', {
   serie:       text('serie').notNull(),
   desde:       integer('desde').notNull(),

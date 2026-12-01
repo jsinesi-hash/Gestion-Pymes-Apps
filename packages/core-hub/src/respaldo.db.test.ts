@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { ejecutarComandoHub, type OpcionesHub } from './arranque';
 import { abrirAlmacenHub } from './almacen';
+import { abrirTerminales } from './terminales';
+import { abrirCoordinacion } from './coordinacion';
 import { listarRespaldos, respaldarHub, restaurarRespaldo, respaldoVencido } from './respaldo';
 import { esquemaPrueba, registroPrueba } from './__fixtures__/esquema';
 
@@ -88,9 +90,8 @@ describe('backup del hub', () => {
 
     await ejecutarComandoHub(['restaurar-backup', copia!.archivo, '--puerto', '1'], o);
     expect(marcasDe(path.join(o.carpeta, 'hub.db'))).toEqual(['Antes']);
-    // F3 PR7 (hallazgo de la prueba de punta a punta): las cajas no vuelven a subir solas lo posterior a la copia
-    // y quedan con el cursor adelantado; el mensaje lo dice y explica qué hacer en cada caja.
-    expect(o.salida.join('\n')).toMatch(/no vuelve solo al hub/);
+    // ADR-160: las cajas detectan la restauración y reenvían lo suyo; las de una versión anterior, a mano.
+    expect(o.salida.join('\n')).toMatch(/detecta la restauración y reenvía/);
     expect(o.salida.join('\n')).toContain('Volver a bajar la base del hub');
     // La base que se pisó quedó guardada, con lo que tenía.
     const previa = fs.readdirSync(path.join(o.carpeta, 'backups')).find((f) => f.startsWith('hub-antes-de-restaurar-'))!;
@@ -111,5 +112,76 @@ describe('backup del hub', () => {
     db.close();
     await expect(restaurarRespaldo(o.carpeta, falso, { puerto: 1 })).rejects.toThrow('RESPALDO_INVALIDO');
     await expect(restaurarRespaldo(o.carpeta, path.join(o.carpeta, 'no-existe.db'), { puerto: 1 })).rejects.toThrow('RESPALDO_INEXISTENTE');
+  });
+
+  // ADR-160: al volver a iniciar después de restaurar, el hub cambia de época (las cajas lo detectan) y trae de
+  // la base que pisó lo que no tiene que volver atrás: las cajas emparejadas, los bloques y el turno compartido.
+  const abrirDirecto = (o: ReturnType<typeof opciones>) => {
+    const sqlite = new Database(path.join(o.carpeta, 'hub.db'));
+    const almacen = abrirAlmacenHub(sqlite, { schema: esquemaPrueba, registro: registroPrueba, migracionesApp: MIGRACIONES });
+    return { sqlite, almacen, terminales: abrirTerminales(sqlite), coordinacion: abrirCoordinacion(sqlite) };
+  };
+  async function iniciarYCerrar(o: ReturnType<typeof opciones>) {
+    const h = await ejecutarComandoHub(['iniciar', '--puerto', '0', '--host', '127.0.0.1'], o);
+    await h!.cerrar();
+  }
+
+  it('después de restaurar, el hub arranca con otra época y trae las cajas, los bloques y el turno de la base que pisó', async () => {
+    const o = opciones();
+    await iniciarYCerrar(o);
+    let b = abrirDirecto(o);
+    b.almacen.aplicarLote('C1', [marca('m1', 'Antes')]);
+    const epocaAntes = b.almacen.epoca().epoca;
+    b.sqlite.close();
+    await ejecutarComandoHub(['backup'], o);
+    const [copia] = listarRespaldos(o.carpeta);
+
+    // Después de la copia: una caja nueva, un bloque y un turno compartido abierto, y otro cambio.
+    b = abrirDirecto(o);
+    const { codigo } = b.terminales.generarCodigo();
+    const nueva = b.terminales.emparejar(codigo, { nombre: 'Caja nueva' });
+    b.coordinacion.asignarBloque('sku', nueva.origin_id, { minimo: 1, tamano: 50 });
+    b.coordinacion.abrirCajaCompartida('turno-1', nueva.origin_id);
+    b.almacen.aplicarLote('C1', [marca('m2', 'Después')]);
+    b.sqlite.close();
+
+    await ejecutarComandoHub(['restaurar-backup', copia!.archivo, '--puerto', '1'], o);
+    expect(fs.existsSync(path.join(o.carpeta, 'restaurado.json'))).toBe(true);
+    await iniciarYCerrar(o);
+    expect(fs.existsSync(path.join(o.carpeta, 'restaurado.json'))).toBe(false);
+    expect(o.salida.join(' ')).toMatch(/época nueva/);
+
+    b = abrirDirecto(o);
+    try {
+      expect(marcasDe(path.join(o.carpeta, 'hub.db'))).toEqual(['Antes']);
+      expect(b.almacen.epoca()).toMatchObject({ cursor_al_restaurar: 1 });
+      expect(b.almacen.epoca().epoca).not.toBe(epocaAntes);
+      expect(b.terminales.autenticar(nueva.credencial)).toMatchObject({ origin_id: nueva.origin_id });
+      expect(b.coordinacion.bloques()).toMatchObject([{ serie: 'sku', desde: 1, hasta: 50 }]);
+      expect(b.coordinacion.cajaCompartida()).toMatchObject({ caja_id: 'turno-1' });
+      // Un bloque nuevo no repite números del que se repartió después de la copia.
+      expect(b.coordinacion.asignarBloque('sku', 'C1', { minimo: 1, tamano: 10 }).desde).toBe(51);
+    } finally {
+      b.sqlite.close();
+    }
+    // Volver a iniciar no cambia la época otra vez.
+    const epoca = (() => { const x = abrirDirecto(o); try { return x.almacen.epoca().epoca; } finally { x.sqlite.close(); } })();
+    await iniciarYCerrar(o);
+    const y = abrirDirecto(o);
+    try { expect(y.almacen.epoca().epoca).toBe(epoca); } finally { y.sqlite.close(); }
+  });
+
+  it('si la base que pisó no se puede leer, cambia la época igual y avisa que no trajo las cajas ni los bloques', async () => {
+    const o = opciones();
+    await iniciarYCerrar(o);
+    await ejecutarComandoHub(['backup'], o);
+    const [copia] = listarRespaldos(o.carpeta);
+    await ejecutarComandoHub(['restaurar-backup', copia!.archivo, '--puerto', '1'], o);
+    const previa = fs.readdirSync(path.join(o.carpeta, 'backups')).find((f) => f.startsWith('hub-antes-de-restaurar-'))!;
+    fs.writeFileSync(path.join(o.carpeta, 'backups', previa), 'esto no es una base');
+    await iniciarYCerrar(o);
+    expect(o.salida.join(' ')).toMatch(/no se pudo leer la base anterior/i);
+    const b = abrirDirecto(o);
+    try { expect(b.almacen.epoca().cursor_al_restaurar).toBe(0); } finally { b.sqlite.close(); }
   });
 });
