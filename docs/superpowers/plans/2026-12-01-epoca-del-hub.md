@@ -1,7 +1,7 @@
 # Plan: época del hub (las cajas detectan una restauración y se recuperan solas)
 
 **Origen:** hallazgo de la prueba de punta a punta de F3 (PR7, 2026-11-30). **ADR nuevo:** ADR-160.
-**Complejidad:** media (2 PRs). **Estado:** aprobado el 2026-12-01; PR1 hecho.
+**Complejidad:** media (2 PRs). **Estado:** aprobado el 2026-12-01; PR1 y PR2 hechos (ADR-160 cerrado).
 
 ## Problema
 
@@ -97,7 +97,11 @@ Hoy la única salida es el mensaje de PR7: «Volver a bajar la base del hub» en
 | `packages/core-hub/src/arranque.ts` | consumir la marca al iniciar y el mensaje nuevo |
 | tests `*.db.test.ts` | época nueva solo tras restaurar; traspaso; `reponerLote` (LWW con el origen de la fila, idempotente, libro distinto → integridad); bloques declarados |
 
-### PR2 — Caja: detección, recuperación, indicador, prueba de punta a punta y cierre
+### PR2 — Caja: detección, recuperación, indicador, prueba de punta a punta y cierre — hecho (2026-12-01)
+
+> La señal de respaldo no es `hasta < cursor` en el pull (el hub devuelve el cursor pedido cuando no hay nada): la caja que
+> nunca vio una época pide `estado` y compara su cursor. `bajarSnapshot` no conservaba la época: corregido para la rebaja.
+> La recuperación vive en `cliente.ts` (no en un archivo aparte): corre en la misma cola que push y pull.
 
 | Archivo | Acción |
 |---|---|
@@ -128,9 +132,9 @@ Hoy la única salida es el mensaje de PR7: «Volver a bajar la base del hub» en
 
 ## Aceptación
 
-- [ ] Tras `restaurar-backup` y reiniciar el hub, toda caja en protocolo 3 se recupera sola al conectarse, sin cerrar sesión.
-- [ ] Lo que tenía cualquier caja y no estaba en la copia vuelve al hub, incluido el trabajo de otra caja que no vuelve.
-- [ ] Ninguna caja se saltea cambios nuevos.
-- [ ] Las cajas emparejadas después de la copia siguen entrando, y no se repiten bloques (con la base previa legible).
-- [ ] Repetir o cortar la recuperación no duplica nada.
-- [ ] Standalone sin cambios; suite completa en serie en verde; cierre documental en cada PR.
+- [x] Tras `restaurar-backup` y reiniciar el hub, toda caja en protocolo 3 se recupera sola al conectarse, sin cerrar sesión.
+- [x] Lo que tenía cualquier caja y no estaba en la copia vuelve al hub, incluido el trabajo de otra caja que no vuelve.
+- [x] Ninguna caja se saltea cambios nuevos.
+- [x] Las cajas emparejadas después de la copia siguen entrando, y no se repiten bloques (con la base previa legible).
+- [x] Repetir o cortar la recuperación no duplica nada.
+- [x] Standalone sin cambios; suite completa en serie en verde; cierre documental en cada PR.

@@ -10,11 +10,11 @@ import { aplicarConfigTerminal, esTerminalCoordinadora, getModoTerminal, getOrig
 import { diferenciasDeCuentaCorriente } from '../ctacte-proyeccion';
 import { guardarConfigTerminal } from '../terminal';
 import { bajarSnapshot, cargarSnapshot, escribirCursor, filasDeSemilla, sondearHub, subirSemilla } from './arranque';
-import { crearClienteSync, cuerpo, tablasDelCliente, type CambioAplicado, type ClienteSync, type DbSync, type EstadoSync } from './cliente';
+import { crearClienteSync, cuerpo, guardarEpocaHub, tablasDelCliente, type CambioAplicado, type ClienteSync, type DbSync, type EstadoSync } from './cliente';
 import { crearConflictosTerminal, type ConflictosTerminal } from './conflictos';
 import { crearCajaCompartidaTerminal, type CajaCompartidaTerminal } from './caja-compartida';
 import {
-  crearCoordinacionTerminal, disponiblesDeSerie, liberarSeries, prepararSeriesDistribuido,
+  bloquesVigentes, crearCoordinacionTerminal, disponiblesDeSerie, liberarSeries, prepararSeriesDistribuido,
   type CoordinacionTerminal, type SerieBloques,
 } from './coordinacion';
 import { borrarHub, guardarHub, leerHub, type DatosHub, type DepsHubGuardado } from './hub-guardado';
@@ -134,6 +134,7 @@ export function crearSyncTerminal(db: DbSync, o: OpcionesSyncTerminal, deps: Dep
       schema: o.schema, registro: o.registro, transporte,
       ...(o.alAplicar ? { alAplicar: o.alAplicar } : {}),
       avisarDesfasaje: (ms) => deps.log?.(`[sync] el reloj de la terminal difiere ${Math.round(ms / 1000)} s del hub`),
+      bloquesVigentes: () => bloquesVigentes(sqlite, series),
     });
     const coordinacion = crearCoordinacionTerminal(sqlite, transporte, series);
     const conflictos = crearConflictosTerminal(sqlite, transporte, tablasDelCliente(o.schema, o.registro));
@@ -179,8 +180,10 @@ export function crearSyncTerminal(db: DbSync, o: OpcionesSyncTerminal, deps: Dep
     const transporte = transporteDe(datos, credencial);
     let arranque: ResultadoEmparejar['arranque'];
     let filas: number;
+    let epoca: unknown;
     try {
       const estado = cuerpo(await transporte.pedir('GET', RUTAS.estado));
+      epoca = estado['epoca'];
       if (estado['cursor'] === 0) {
         // Primera terminal: su base es la semilla del hub (ADR-150 §10), siempre que los saldos
         // guardados coincidan con sus libros (ADR-151): el hub no guarda saldos.
@@ -210,6 +213,8 @@ export function crearSyncTerminal(db: DbSync, o: OpcionesSyncTerminal, deps: Dep
     }
 
     guardarHub(guardado, datos, credencial);
+    // ADR-160: lo que tiene ahora es de esta época del hub.
+    guardarEpocaHub(sqlite, epoca);
     // Desde ahora los correlativos por bloques salen del hub: hasta recibir el primero, no hay números.
     prepararSeriesDistribuido(sqlite, series);
     const config = { origin_id, modo: 'distribuido' as const };
@@ -249,7 +254,10 @@ export function crearSyncTerminal(db: DbSync, o: OpcionesSyncTerminal, deps: Dep
     const transporte = transporteDe(hub.datos, hub.credencial);
     try {
       await deps.respaldar();
-      const r = cargarSnapshot(db, await bajarSnapshot(transporte), o);
+      const snapshot = await bajarSnapshot(transporte);
+      const r = cargarSnapshot(db, snapshot, o);
+      // ADR-160: la base que bajó es la de esta época (después de una restauración no hace falta reenviar nada).
+      guardarEpocaHub(sqlite, snapshot.epoca);
       clearSession();
       return r;
     } finally {

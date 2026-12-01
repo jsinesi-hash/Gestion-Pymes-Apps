@@ -8,7 +8,7 @@
 // - `<serie>_bloque_siguiente`: `desde-hasta` del bloque pedido por adelantado, que la reserva usa al
 //   agotar el actual.
 import type * as BetterSqlite3 from 'better-sqlite3';
-import { RUTAS } from '@core/hub';
+import { RUTAS, type BloqueAsignado } from '@core/hub';
 import { setCoordinadoraHasta } from '../context';
 import { cuerpo } from './cliente';
 import type { TransporteHub } from './transporte';
@@ -72,6 +72,24 @@ export function disponiblesDeSerie(sqlite: BetterSqlite3.Database, serie: string
   const proximo = Number(leer(sqlite, k.proximo) ?? 1);
   const siguiente = parsearBloque(leer(sqlite, k.siguiente));
   return Math.max(0, Number(hasta) - proximo + 1) + (siguiente ? siguiente.hasta - siguiente.desde + 1 : 0);
+}
+
+/**
+ * ADR-160: lo que le queda a cada serie (el bloque en uso desde el próximo número, y el siguiente si ya lo tiene).
+ * La caja los declara al reenviar tras una restauración, por si el hub los perdió con la copia.
+ */
+export function bloquesVigentes(sqlite: BetterSqlite3.Database, series: readonly SerieBloques[]): BloqueAsignado[] {
+  const out: BloqueAsignado[] = [];
+  for (const s of series) {
+    const k = clavesDeSerie(s.serie);
+    const hasta = leer(sqlite, k.hasta);
+    if (hasta === undefined) continue;
+    const proximo = Number(leer(sqlite, k.proximo) ?? 1);
+    if (Number(hasta) >= proximo) out.push({ serie: s.serie, desde: proximo, hasta: Number(hasta) });
+    const siguiente = parsearBloque(leer(sqlite, k.siguiente));
+    if (siguiente) out.push({ serie: s.serie, ...siguiente });
+  }
+  return out;
 }
 
 /**

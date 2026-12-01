@@ -119,6 +119,10 @@ export function ConfigSincronizacion() {
             <span>{!s ? 'Sin cliente de sync' : s.enLinea === null ? 'Todavía sin contacto' : s.enLinea ? 'En línea' : 'Sin conexión (la terminal sigue operando)'}</span></div>
           <div style={fila}><span style={etiqueta}>Último contacto</span><span>{hora(ultimoContacto)}</span></div>
           <div style={fila}><span style={etiqueta}>Cambios sin subir</span><span>{s?.pendientes ?? '—'}</span></div>
+          {s?.ultimaRecuperacionMs ? (
+            <div style={fila}><span style={etiqueta}>Hub restaurado</span>
+              <span data-testid="sync-recuperacion">El {hora(s.ultimaRecuperacionMs)} esta caja le reenvió sus datos.</span></div>
+          ) : null}
           <div style={fila}><span style={etiqueta}>Terminal coordinadora</span>
             <span data-testid="sync-coordinadora">{estado.coordinadora ? 'Sí (corre las tareas programadas y las alertas)' : 'No (corre en otra terminal)'}</span></div>
           {(estado.series ?? []).map((se) => (
