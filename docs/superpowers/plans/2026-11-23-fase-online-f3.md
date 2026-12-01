@@ -108,7 +108,11 @@ Cada PR: rama propia desde `main`, TDD (rojo → verde), suite completa en serie
 - **Convivencia de versiones:** test de contrato con un hub de la versión N y una terminal N-1 (migraciones reales de esta versión menos la última): sincronizan, y una terminal N+1 queda rechazada con el aviso y sigue vendiendo. Si aparece una migración no aditiva, se documenta como regla en ADR-042.
 - **Tests:** backup y restauración del hub con datos; retención; convivencia N/N-1.
 
-### PR7 — Prueba de punta a punta, checklist de Linux y macOS, y 2.0.0
+### PR7 — Prueba de punta a punta, checklist de Linux y macOS, y 2.0.0 — hecho (2026-11-30)
+
+> **Hallazgos:** el aviso de cajas sin contacto ahora se revisa con la pantalla abierta; `restaurar-backup` prometía que
+> las cajas vuelven a subir lo posterior a la copia y no es así (cursor adelantado): el mensaje manda a rebajar la base en
+> cada caja y la detección automática (época del hub) queda como decisión de diseño.
 
 - **Prueba de punta a punta en este equipo**, como en F2 PR7: Retail con dos cajas y un hub; conflicto `lww` resuelto con «Recuperar esta versión»; unicidad renombrada; indicador en cada estado (cortando el hub); caja compartida abierta en una caja, ventas en las dos, una sin conexión que vende y llega después del cierre con su aviso; backup y restauración del hub. Elaborados en versión corta (indicador y caja compartida).
 - **Checklist de Linux y macOS** (`docs/hub-linux-macos-checklist.md`): instalar, arrancar con el equipo, emparejar una caja, desinstalar. Queda sin verificar.
@@ -139,11 +143,11 @@ cd packages/core-hub && pnpm build && pnpm exec vitest run
 
 ## Aceptación
 
-- [ ] PR1–PR7 mergeados, cada uno con la suite completa en verde y su cierre documental.
-- [ ] Entrar con el mismo usuario en dos cajas no genera conflictos.
-- [ ] El Supervisor ve y resuelve los conflictos desde cualquier caja; un Operador no los ve.
-- [ ] Cada caja muestra su estado de sync sin entrar a Configuración.
-- [ ] Con caja compartida hay un solo turno abierto en el negocio, todas las cajas venden contra él y el esperado suma todas.
-- [ ] Un movimiento que llega después del cierre queda visible y avisa una sola vez.
-- [ ] La base del hub tiene backup y se puede restaurar.
-- [ ] Standalone sin cambios.
+- [x] PR1–PR7 mergeados, cada uno con la suite completa en verde y su cierre documental (PR7 al mergear).
+- [x] Entrar con el mismo usuario en dos cajas no genera conflictos.
+- [x] El Supervisor ve y resuelve los conflictos desde cualquier caja; un Operador no los ve.
+- [x] Cada caja muestra su estado de sync sin entrar a Configuración.
+- [x] Con caja compartida hay un solo turno abierto en el negocio, todas las cajas venden contra él y el esperado suma todas.
+- [x] Un movimiento que llega después del cierre queda visible y avisa una sola vez.
+- [x] La base del hub tiene backup y se puede restaurar (después, cada caja rebaja la base; la detección automática queda abierta).
+- [x] Standalone sin cambios.

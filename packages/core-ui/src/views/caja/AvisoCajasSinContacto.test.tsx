@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { configurarBridge } from '../../bridge';
-import { AvisoCajasSinContacto, cajasSinContacto } from './AvisoCajasSinContacto';
+import { AvisoCajasSinContacto, cajasSinContacto, REVISAR_CADA_MS } from './AvisoCajasSinContacto';
 
 // F3 PR5 (ADR-155 §4): al cerrar un turno compartido, la pantalla avisa qué cajas no se comunican con el hub:
 // sus movimientos todavía no llegaron. Cerrar igual es decisión de quien cierra.
@@ -33,7 +33,7 @@ describe('AvisoCajasSinContacto', () => {
       estado: vi.fn().mockResolvedValue({ modo: 'distribuido', origin_id: 'C1' }),
       terminales: vi.fn().mockResolvedValue(cajas),
     } };
-    render(<AvisoCajasSinContacto ahoraMs={AHORA_S * 1000} />);
+    render(<AvisoCajasSinContacto ahora={() => AHORA_S * 1000} />);
   }
 
   it('con caja compartida, lista las cajas sin contacto', async () => {
@@ -49,13 +49,35 @@ describe('AvisoCajasSinContacto', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
+  // F3 PR7 (hallazgo de la prueba de punta a punta): una caja que se cortó hace menos de un minuto no aparece al
+  // abrir el cierre; si cruza el minuto con la pantalla abierta, el aviso tiene que aparecer igual.
+  it('vuelve a revisar mientras la pantalla está abierta', async () => {
+    vi.useFakeTimers();
+    try {
+      let ahora = AHORA_S * 1000;
+      (globalThis as any).appDePrueba = { sync: {
+        cajaModo: vi.fn().mockResolvedValue({ modo: 'compartida', disponible: true }),
+        estado: vi.fn().mockResolvedValue({ modo: 'distribuido', origin_id: 'C1' }),
+        terminales: vi.fn().mockResolvedValue([caja('C1', AHORA_S), caja('C3', AHORA_S - 30)]),
+      } };
+      render(<AvisoCajasSinContacto ahora={() => ahora} />);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(screen.queryByRole('note')).toBeNull();
+      ahora += REVISAR_CADA_MS * 3;
+      await vi.advanceTimersByTimeAsync(REVISAR_CADA_MS * 3);
+      expect(screen.getByRole('note')).toHaveTextContent('Caja C3');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('sin conexión con el hub tampoco rompe la pantalla de cierre', async () => {
     (globalThis as any).appDePrueba = { sync: {
       cajaModo: vi.fn().mockResolvedValue({ modo: 'compartida', disponible: true }),
       estado: vi.fn().mockResolvedValue({ modo: 'distribuido', origin_id: 'C1' }),
       terminales: vi.fn().mockRejectedValue(new Error('HUB_INALCANZABLE')),
     } };
-    render(<AvisoCajasSinContacto ahoraMs={AHORA_S * 1000} />);
+    render(<AvisoCajasSinContacto ahora={() => AHORA_S * 1000} />);
     expect(await screen.findByRole('note')).toHaveTextContent(/No se pudo consultar/);
   });
 });
