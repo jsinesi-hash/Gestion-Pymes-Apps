@@ -48,8 +48,9 @@ el 7443 (`PUERTO_POR_DEFECTO` en `arranque.ts`).
 - [ ] Desde una consola, con la carpeta de la app: `ELECTRON_RUN_AS_NODE=1 <ejecutable de la app> <carpeta del build>/cli.js backups` (con `GESTION_HUB_DIR` apuntando a la carpeta de datos si no es la de siempre) lista las copias.
 - [ ] `restaurar-backup <archivo>` con el servicio en marcha se niega (`HUB_EN_MARCHA`).
 - [ ] Con el servicio detenido (`systemctl stop` / `launchctl unload`), restaura y deja `backups/hub-antes-de-restaurar-*.db`.
-- [ ] Después de restaurar, en cada caja: Configuración → Sincronización → «Volver a bajar la base del hub» (las cajas no
-      detectan solas que el hub volvió atrás; lo posterior a la copia se pierde).
+- [ ] Al volver a iniciar el servicio, el log dice «base restaurada: época nueva» (ADR-160).
+- [ ] Cada caja, al conectarse, muestra un momento «Recuperando el servidor…» y después «Sincronizada»; lo que tenía y la
+      copia no, vuelve al hub (en Configuración → Sincronización aparece «Hub restaurado»).
 
 ## 5. Desinstalar
 

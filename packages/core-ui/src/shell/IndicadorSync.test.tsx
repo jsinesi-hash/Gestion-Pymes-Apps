@@ -33,6 +33,11 @@ describe('estadoIndicador: qué muestra y en qué orden', () => {
     expect(estadoIndicador(con({}), 0)).toMatchObject({ nivel: 'ok', texto: 'Sincronizada' });
   });
 
+  it('mientras reenvía lo suyo a un hub restaurado (ADR-160), lo dice antes que lo pendiente', () => {
+    expect(estadoIndicador(con({ recuperandoHub: true, pendientes: 4 } as Partial<typeof sync>), 2))
+      .toMatchObject({ nivel: 'info', texto: 'Recuperando el servidor…', destino: '/config/sincronizacion' });
+  });
+
   it('sin conexión dice desde cuándo; un conflicto va en singular', () => {
     expect(estadoIndicador(con({ enLinea: false }), 0)!.detalle).toMatch(/Último contacto con el hub:/);
     expect(estadoIndicador(con({}), 1)!.texto).toBe('1 conflicto');

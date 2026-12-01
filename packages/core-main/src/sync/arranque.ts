@@ -84,10 +84,11 @@ export async function subirSemilla(transporte: TransporteHub, cambios: readonly 
   return r['cursor'];
 }
 
-export async function bajarSnapshot(transporte: TransporteHub): Promise<Snapshot> {
+/** La base del hub y, desde el protocolo 3, su época (ADR-160): la caja la guarda al cargarla. */
+export async function bajarSnapshot(transporte: TransporteHub): Promise<Snapshot & { epoca?: string }> {
   const r = cuerpo(await transporte.pedir('GET', RUTAS.snapshot, undefined, { timeoutMs: TIMEOUT_ARRANQUE_MS }));
   if (typeof r['cursor'] !== 'number' || !Array.isArray(r['tablas'])) throw new Error('HUB_RESPUESTA_INVALIDA: snapshot');
-  return { cursor: r['cursor'], tablas: r['tablas'] as Snapshot['tablas'] };
+  return { cursor: r['cursor'], tablas: r['tablas'] as Snapshot['tablas'], ...(typeof r['epoca'] === 'string' ? { epoca: r['epoca'] } : {}) };
 }
 
 export function escribirCursor(db: DbSync, cursor: number): void {

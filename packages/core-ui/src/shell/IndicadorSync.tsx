@@ -36,6 +36,9 @@ export function estadoIndicador(e: EstadoSyncTerminal | null, conflictos: number
   if (s.versionesHub) {
     return { nivel: 'error', texto: 'Versión distinta del hub', detalle: 'El hub y esta caja tienen versiones distintas: actualizá primero el hub y después las cajas. Mientras tanto, la caja sigue vendiendo sin sincronizar.', destino: sinc };
   }
+  if (s.recuperandoHub) {
+    return { nivel: 'info', texto: 'Recuperando el servidor…', detalle: 'El hub fue restaurado desde una copia: esta caja le reenvía lo que tiene. Se puede seguir vendiendo.', destino: sinc };
+  }
   const ultimo = Math.max(s.ultimoPushMs ?? 0, s.ultimoPullMs ?? 0) || null;
   if (s.enLinea === false) {
     return { nivel: 'error', texto: 'Sin conexión', detalle: `La caja sigue vendiendo y sube lo pendiente al volver la conexión. Último contacto con el hub: ${hora(ultimo)}`, destino: sinc };
