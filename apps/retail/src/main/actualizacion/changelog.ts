@@ -18,6 +18,7 @@ export const CHANGELOG: Record<string, NotasVersion> = {
       'Si dos cajas dan de alta algo con el mismo código o nombre, la pantalla de conflictos dice qué cambiar o permite descartar el alta repetida.',
       'En la barra de arriba, cada caja muestra su estado con el servidor: al día, cambios sin subir, sin conexión, conflictos para revisar o que hay que actualizarla.',
       'El servidor hace una copia de seguridad de sus datos todos los días y guarda las últimas dos semanas.',
+      'Si el servidor se restaura desde una copia, cada caja lo detecta al conectarse, le reenvía lo que tiene y sigue trabajando.',
       'Entrar con el mismo usuario en dos cajas ya no genera conflictos.',
     ],
   },

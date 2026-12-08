@@ -18,6 +18,9 @@ export interface EstadoSyncTerminal {
     versionesHub: { protocolo: number; esquema: number } | null;
     /** F3 PR1: cambios bajados del hub que esperan (chocan con una fila local o les falta una referencia). */
     recibidosEnEspera: number;
+    /** ADR-160: está reenviando lo suyo porque el hub fue restaurado; y cuándo terminó la última vez. */
+    recuperandoHub?: boolean;
+    ultimaRecuperacionMs?: number | null;
   } | null;
   /** F2 PR5 (ADR-152 §2): ¿corre las tareas coordinadas? */
   coordinadora: boolean;

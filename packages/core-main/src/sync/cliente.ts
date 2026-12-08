@@ -5,7 +5,7 @@ import type * as BetterSqlite3 from 'better-sqlite3';
 import { is } from 'drizzle-orm';
 import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { aplicandoCambiosRecibidos, columnasQueNoViajan, type RegistroSync } from '@core/db';
-import { RUTAS, type CambioRegistrado, type ResultadoCambio, type Versiones } from '@core/hub';
+import { RUTAS, type BloqueAsignado, type CambioEntrante, type CambioRegistrado, type ResultadoCambio, type Versiones } from '@core/hub';
 import { recalcularSaldoCuentaCorriente } from '../ctacte-proyeccion';
 import type { RespuestaHub, TransporteHub } from './transporte';
 
@@ -34,6 +34,10 @@ export interface OpcionesClienteSync {
   /** Desfasaje del reloj contra el hub a partir del cual se avisa (ADR-150 §9). */
   readonly umbralDesfasajeMs?: number;
   readonly avisarDesfasaje?: (desfasajeMs: number) => void;
+  /** ADR-160: los bloques de correlativos vigentes de esta caja, que declara al reenviar tras una restauración. */
+  readonly bloquesVigentes?: () => readonly BloqueAsignado[];
+  /** Filas por parte al reenviar tras una restauración. */
+  readonly tamParteReponer?: number;
 }
 
 export interface EstadoSync {
@@ -50,6 +54,10 @@ export interface EstadoSync {
   readonly versionesHub: Versiones | null;
   /** F3 PR1: cambios bajados del hub que esperan (chocan con una fila local o les falta una referencia). */
   readonly recibidosEnEspera: number;
+  /** ADR-160: está reenviando lo suyo porque el hub fue restaurado. */
+  readonly recuperandoHub: boolean;
+  /** ADR-160: cuándo terminó la última recuperación tras una restauración del hub (null = nunca). */
+  readonly ultimaRecuperacionMs: number | null;
 }
 
 export interface ResultadoPush { readonly enviados: number; readonly conflictos: number }
@@ -67,6 +75,20 @@ export interface ClienteSync {
 
 export const CLAVE_CURSOR = 'sync_cursor_hub';
 export const CLAVE_DESFASAJE = 'sync_desfasaje_ms';
+/** ADR-160: la época del hub que vio esta caja, y cuándo se recuperó de la última restauración. */
+export const CLAVE_EPOCA = 'sync_epoca_hub';
+export const CLAVE_RECUPERACION = 'sync_ultima_recuperacion_ms';
+const TAM_PARTE_REPONER = 2000;
+const TIMEOUT_REPONER_MS = 5 * 60 * 1000;
+
+/** ADR-160: guarda la época del hub al emparejar o al bajar su base (lo que la caja tiene es lo de esa época). */
+export function guardarEpocaHub(sqlite: BetterSqlite3.Database, epoca: unknown): void {
+  if (typeof epoca !== 'string' || !epoca) return;
+  sqlite.prepare(
+    'INSERT INTO "parametros_sistema" ("clave", "valor", "tipo", "descripcion", "actualizado_en") VALUES (?, ?, \'string\', ?, ?) ' +
+    'ON CONFLICT ("clave") DO UPDATE SET "valor" = excluded."valor", "actualizado_en" = excluded."actualizado_en"',
+  ).run(CLAVE_EPOCA, epoca, 'Época de la base del hub que vio esta caja (ADR-160).', Math.floor(Date.now() / 1000));
+}
 const TAM_LOTE = 200;
 const TAM_PAGINA = 500;
 const MAX_PAGINAS_POR_PULL = 100;
@@ -142,6 +164,9 @@ export function crearClienteSync(db: DbSync, o: OpcionesClienteSync): ClienteSyn
   let ultimoPullMs: number | null = null;
   let desfasajeMs: number | null = null;
   let versionesHub: Versiones | null = null;
+  // ADR-160: el hub respondió con otra época (o es la primera que ve y hay que revisar el cursor).
+  let recuperacionPendiente = false;
+  let recuperando = false;
   // Push y pull nunca se pisan: cada operación espera a la anterior.
   let cola: Promise<unknown> = Promise.resolve();
 
@@ -166,10 +191,10 @@ export function crearClienteSync(db: DbSync, o: OpcionesClienteSync): ClienteSyn
     if (Math.abs(desfasajeMs) > umbral) o.avisarDesfasaje?.(desfasajeMs);
   }
 
-  async function pedir(metodo: 'GET' | 'POST', ruta: string, datos?: unknown): Promise<Record<string, unknown>> {
+  async function pedir(metodo: 'GET' | 'POST', ruta: string, datos?: unknown, opciones?: { timeoutMs: number }): Promise<Record<string, unknown>> {
     let r: RespuestaHub;
     try {
-      r = await o.transporte.pedir(metodo, ruta, datos);
+      r = await (opciones ? o.transporte.pedir(metodo, ruta, datos, opciones) : o.transporte.pedir(metodo, ruta, datos));
     } catch (e) {
       enLinea = false;
       ultimoError = e instanceof Error ? e.message : String(e);
@@ -177,19 +202,97 @@ export function crearClienteSync(db: DbSync, o: OpcionesClienteSync): ClienteSyn
     }
     enLinea = true;
     medirReloj(r);
+    let b: Record<string, unknown>;
     try {
-      const b = cuerpo(r);
+      b = cuerpo(r);
       versionesHub = null;
-      return b;
     } catch (e) {
       ultimoError = (e as Error).message;
       if (ultimoError === 'VERSION_INCOMPATIBLE') versionesHub = (e as { versiones?: Versiones }).versiones ?? null;
       throw e;
     }
+    revisarEpoca(b['epoca']);
+    return b;
+  }
+
+  /**
+   * ADR-160: compara la época de la respuesta con la que guardó. Si cambió, el hub fue restaurado: corta lo que
+   * estaba haciendo (un pull con el cursor viejo se saltearía cambios) y recupera antes de seguir. Si nunca vio una
+   * (caja recién actualizada), revisa el cursor en la próxima operación sin cortar esta.
+   */
+  function revisarEpoca(epoca: unknown): void {
+    if (recuperando || typeof epoca !== 'string' || !epoca) return;
+    const guardada = leerParametro(CLAVE_EPOCA);
+    if (guardada === epoca) return;
+    recuperacionPendiente = true;
+    if (guardada !== undefined) throw new Error('HUB_RESTAURADO');
+  }
+
+  /** Filas que sincronizan, tal como están en esta caja: lo que reenvía tras una restauración. */
+  function filasLocales(): CambioEntrante[] {
+    const out: CambioEntrante[] = [];
+    for (const t of tablas.values()) {
+      const cols = [...t.datos].map(q).join(', ');
+      for (const fila of sqlite.prepare(`SELECT ${cols} FROM ${q(t.nombre)} ORDER BY "id"`).all() as Record<string, unknown>[]) {
+        out.push({ tabla: t.nombre, fila });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * ADR-160: el hub volvió a una copia. La caja reenvía todo lo que tiene (cada fila con su caja de origen; lo que el
+   * hub ya tenía igual o más nuevo no cambia nada), declara sus bloques y lleva el cursor al punto de la copia para
+   * bajar lo que las otras cajas suban de nuevo. Si se corta, la época no se guarda y se repite entera (es idempotente).
+   */
+  async function recuperarInterno(): Promise<void> {
+    recuperando = true;
+    try {
+      const est = await pedir('GET', RUTAS.estado);
+      const epoca = est['epoca'];
+      if (typeof epoca !== 'string' || !epoca) { recuperacionPendiente = false; return; }
+      const cursorLocal = leerCursor();
+      // Primera época que ve: solo hubo una restauración si el hub está detrás de lo que esta caja ya bajó.
+      if (leerParametro(CLAVE_EPOCA) === undefined && Number(est['cursor']) >= cursorLocal) {
+        guardarEpocaHub(sqlite, epoca);
+        recuperacionPendiente = false;
+        return;
+      }
+      const filas = filasLocales();
+      const tamParte = o.tamParteReponer ?? TAM_PARTE_REPONER;
+      const partes = Math.max(1, Math.ceil(filas.length / tamParte));
+      for (let i = 0; i < partes; i++) {
+        const ultima = i === partes - 1;
+        await pedir('POST', RUTAS.reponer, {
+          cambios: filas.slice(i * tamParte, (i + 1) * tamParte), inicio: i === 0, fin: ultima,
+          ...(ultima && o.bloquesVigentes ? { bloques: o.bloquesVigentes() } : {}),
+        }, { timeoutMs: TIMEOUT_REPONER_MS });
+      }
+      const hasta = typeof est['cursor_al_restaurar'] === 'number' ? est['cursor_al_restaurar'] : 0;
+      sqlite.transaction(() => {
+        escribirParametro(CLAVE_CURSOR, String(Math.min(cursorLocal, hasta)), 'Último cambio del hub aplicado en esta terminal (ADR-150 §4).');
+        escribirParametro(CLAVE_RECUPERACION, String(Date.now()), 'Cuándo se recuperó esta caja de la última restauración del hub (ADR-160).');
+        guardarEpocaHub(sqlite, epoca);
+      })();
+      recuperacionPendiente = false;
+    } finally {
+      recuperando = false;
+    }
   }
 
   function enSerie<T>(fn: () => Promise<T>): Promise<T> {
-    const p = cola.then(fn, fn);
+    // ADR-160: antes de cada operación, y otra vez si el hub cortó una por haber cambiado de época.
+    const operar = async (): Promise<T> => {
+      if (recuperacionPendiente) await recuperarInterno();
+      try {
+        return await fn();
+      } catch (e) {
+        if (!(e instanceof Error && e.message === 'HUB_RESTAURADO')) throw e;
+        await recuperarInterno();
+        return fn();
+      }
+    };
+    const p = cola.then(operar, operar);
     cola = p.then(() => undefined, () => undefined);
     return p;
   }
@@ -441,6 +544,8 @@ export function crearClienteSync(db: DbSync, o: OpcionesClienteSync): ClienteSyn
       relojDesfasado: desfasajeMs !== null && Math.abs(desfasajeMs) > umbral,
       versionesHub,
       recibidosEnEspera: recibidosEnEspera(),
+      recuperandoHub: recuperando,
+      ultimaRecuperacionMs: leerParametro(CLAVE_RECUPERACION) === undefined ? null : Number(leerParametro(CLAVE_RECUPERACION)),
     }),
   };
 }

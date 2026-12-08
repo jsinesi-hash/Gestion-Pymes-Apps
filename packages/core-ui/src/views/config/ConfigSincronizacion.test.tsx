@@ -104,6 +104,18 @@ describe('ConfigSincronizacion — modo de caja (F3 PR4)', () => {
 });
 
 describe('ConfigSincronizacion — cajas del hub (F3 PR3)', () => {
+  it('después de recuperarse de un hub restaurado (ADR-160), dice cuándo; si nunca pasó, no muestra la fila', async () => {
+    const recuperada = { ...distribuido, sync: { ...distribuido.sync, ultimaRecuperacionMs: 1_700_000_000_000 } };
+    (globalThis as any).appDePrueba = { sync: { estado: vi.fn().mockResolvedValue(recuperada), terminales: vi.fn().mockResolvedValue([]) } };
+    const { unmount } = montar();
+    expect(await screen.findByTestId('sync-recuperacion')).toHaveTextContent(/esta caja le reenvió sus datos/);
+    unmount();
+    (globalThis as any).appDePrueba = { sync: { estado: vi.fn().mockResolvedValue(distribuido), terminales: vi.fn().mockResolvedValue([]) } };
+    montar();
+    await screen.findByText('Cambios sin subir');
+    expect(screen.queryByTestId('sync-recuperacion')).toBeNull();
+  });
+
   it('emparejada: lista las cajas con su último contacto y versión, y marca cuál es esta', async () => {
     const terminales = vi.fn().mockResolvedValue([
       { origin_id: 'C1', nombre: 'Caja del frente', emparejada_en: 1, revocada_en: null, ultimo_contacto: 1_795_000_000, version_protocolo: 2, version_esquema: 64 },
