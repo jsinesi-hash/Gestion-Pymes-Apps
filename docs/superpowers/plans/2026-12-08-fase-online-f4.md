@@ -1,7 +1,7 @@
 # Plan: F4 de la fase online — el hub en la nube
 
 **Origen:** análisis `docs/Revisiones/2026-11-16-analisis-fase-online.md` §5 (F4 · SaaS), ADR-149 (Postgres en la nube detrás de la misma interfaz), ADR-150 (protocolo), ADR-156 (acceso remoto = una caja más contra el hub en la nube). **ADR nuevo:** ADR-161.
-**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 hecho.
+**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 y PR2 hechos.
 
 ## Decisiones del usuario (2026-12-08)
 
@@ -90,7 +90,11 @@ Las dos implementaciones corren **los mismos tests de contrato**: los de `almace
 - **Dónde:** `servidor.ts`, `arranque.ts`, `respaldo.ts` (traspaso) y los tests del hub y de las apps que los usan directamente (convergencia, `restauracion-hub`, `hub-almacen`).
 - **Validación:** la suite completa pasa sin cambios de comportamiento.
 
-### PR2 — Almacén Postgres
+### PR2 — Almacén Postgres — hecho (2026-12-14)
+
+> `pg` pasa al PR4: acá alcanza con el cliente SQL y PGlite, y agregar una dependencia obliga a reinstalar (deja huecos
+> en `node_modules`). Apareció que hacen falta los valores por defecto en Postgres (convivencia de versiones) y que la
+> secuencia puede tener huecos; con varias conexiones (PR4) las escrituras de cada negocio tienen que serializarse.
 - **Qué agrega:** el cliente SQL con los adaptadores `pg` y PGlite; el DDL del hub; la conversión de tipos; las referencias rotas; la actualización aditiva del esquema; y terminales y coordinación en Postgres.
 - **Tests:** los de contrato corren contra SQLite y contra PGlite, y se agrega uno de actualización del esquema (la versión N+1 agrega una columna y el hub la crea).
 

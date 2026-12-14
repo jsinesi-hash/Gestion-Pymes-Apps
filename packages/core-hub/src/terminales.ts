@@ -26,13 +26,13 @@ export interface RegistroTerminalesSqlite {
 }
 
 /** Sin I, O, 0 ni 1: se dicta y se tipea sin confundir. 32 símbolos → 40 bits en 8 caracteres. */
-const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const ORIGIN_VALIDO = /^[A-Za-z0-9]{1,8}$/; // el mismo formato que acepta la terminal (TERMINAL_VALIDA)
-const VIGENCIA_CODIGO_MIN = 15;
+export const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const ORIGIN_VALIDO = /^[A-Za-z0-9]{1,8}$/; // el mismo formato que acepta la terminal (TERMINAL_VALIDA)
+export const VIGENCIA_CODIGO_MIN = 15;
 
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const ahoraS = () => Math.floor(Date.now() / 1000);
-const normalizarCodigo = (c: string) => c.replace(/[\s-]/g, '').toUpperCase();
+export const normalizarCodigo = (c: string) => c.replace(/[\s-]/g, '').toUpperCase();
 
 /** El contrato que usa el servidor (F4, ADR-161): SQLite lo cumple síncrono y Postgres con promesas. */
 export type RegistroTerminales = Asincronico<RegistroTerminalesSqlite>;

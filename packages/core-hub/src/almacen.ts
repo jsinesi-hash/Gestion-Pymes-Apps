@@ -139,7 +139,7 @@ export interface OpcionesAlmacen {
   readonly migracionesHub?: string;
 }
 
-interface TablaHub {
+export interface TablaHub {
   readonly nombre: string;
   readonly tipo: 'maestro' | 'libro';
   readonly columnas: ReadonlySet<string>;
@@ -152,10 +152,10 @@ interface TablaHub {
 
 const q = (n: string) => `"${n}"`;
 /** Campos que no cuentan como contenido al comparar dos copias de un movimiento. */
-const NO_SON_CONTENIDO = new Set(['version', 'sync_state', 'updated_at']);
+export const NO_SON_CONTENIDO = new Set(['version', 'sync_state', 'updated_at']);
 const MIGRACIONES_HUB = fileURLToPath(new URL('../migrations', import.meta.url));
 
-function tablasDelHub(schema: Record<string, unknown>, registro: RegistroSync): Map<string, TablaHub> {
+export function tablasDelHub(schema: Record<string, unknown>, registro: RegistroSync): Map<string, TablaHub> {
   const out = new Map<string, TablaHub>();
   for (const v of Object.values(schema)) {
     if (!is(v, SQLiteTable)) continue;
@@ -550,12 +550,12 @@ export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAl
 const DESHACER = Symbol('DESHACER');
 
 /** better-sqlite3 no acepta booleanos: van como 0/1, igual que en la terminal. */
-function aSqlite(v: unknown): unknown {
+export function aSqlite(v: unknown): unknown {
   if (typeof v === 'boolean') return v ? 1 : 0;
   if (v !== null && typeof v === 'object') return JSON.stringify(v);
   return v;
 }
 
-function sonIguales(a: unknown, b: unknown): boolean {
+export function sonIguales(a: unknown, b: unknown): boolean {
   return aSqlite(a) === aSqlite(b) || (a == null && b == null);
 }

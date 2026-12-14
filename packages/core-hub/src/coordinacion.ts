@@ -48,9 +48,9 @@ export interface CoordinacionHubSqlite {
 }
 
 export const VIGENCIA_COORDINADORA_MS = 120_000;
-const SERIE_VALIDA = /^[a-z][a-z0-9_]{0,31}$/;
-const CAJA_VALIDA = /^[A-Za-z0-9-]{1,64}$/;
-const TAMANO_MAXIMO = 100_000;
+export const SERIE_VALIDA = /^[a-z][a-z0-9_]{0,31}$/;
+export const CAJA_VALIDA = /^[A-Za-z0-9-]{1,64}$/;
+export const TAMANO_MAXIMO = 100_000;
 
 /** El contrato que usa el servidor (F4, ADR-161): SQLite lo cumple síncrono y Postgres con promesas. */
 export type CoordinacionHub = Asincronico<CoordinacionHubSqlite>;

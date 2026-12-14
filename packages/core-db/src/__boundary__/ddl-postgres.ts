@@ -77,6 +77,39 @@ export function ddlPostgres(schema: Record<string, unknown>, registro: RegistroS
   return [...creates, ...fks];
 }
 
+/**
+ * Tipo Postgres de cada columna de las tablas que sincronizan (F4 PR2, ADR-161): el hub en la nube lo usa para agregar
+ * las columnas que trae una versión nueva (las migraciones son aditivas) y para convertir booleanos.
+ */
+export function tiposPostgres(schema: Record<string, unknown>, registro: RegistroSync): Map<string, Map<string, string>> {
+  const out = new Map<string, Map<string, string>>();
+  for (const cfg of tablasDelHub(schema, registro)) {
+    out.set(cfg.name, new Map(cfg.columns.map((col) => [col.name, tipoPostgres(cfg.name, col)])));
+  }
+  return out;
+}
+
+/**
+ * Valor por defecto de cada columna que lo tiene, como literal de Postgres (F4 PR2, ADR-161). Hace falta para la
+ * convivencia de versiones (F3 PR6): una caja de la versión anterior sube filas sin las columnas nuevas, y el hub
+ * completa el valor por defecto igual que lo hace la migración en SQLite. Solo literales; un default calculado se omite.
+ */
+export function defaultsPostgres(schema: Record<string, unknown>, registro: RegistroSync): Map<string, Map<string, string>> {
+  const out = new Map<string, Map<string, string>>();
+  for (const cfg of tablasDelHub(schema, registro)) {
+    const cols = new Map<string, string>();
+    for (const col of cfg.columns) {
+      if (!col.hasDefault || col.default === undefined) continue;
+      const v: unknown = col.default;
+      if (col.columnType === 'SQLiteBoolean') cols.set(col.name, v === true || v === 1 ? 'true' : 'false');
+      else if (typeof v === 'number' || typeof v === 'boolean') cols.set(col.name, String(Number(v)));
+      else if (typeof v === 'string') cols.set(col.name, `'${v.replace(/'/g, "''")}'`);
+    }
+    if (cols.size) out.set(cfg.name, cols);
+  }
+  return out;
+}
+
 /** Columnas booleanas por tabla (para traducir los predicados `= 1/0` de los índices). */
 export function columnasBooleanas(schema: Record<string, unknown>): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
