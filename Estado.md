@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-14 (**F4 · PR1 — Contratos del hub que aceptan Postgres** (ADR-161) — rama `feat/f4-hub-asincrono`: F4 lleva el hub a la nube (Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, alta por comando). Este PR deja los contratos del almacenamiento del hub listos para una implementación asíncrona, sin cambiar el comportamiento. → siguiente: PR2, el almacén Postgres.)
+**Última actualización:** 2026-12-14 (**Versiones publicadas** — rama `docs/releases`: catálogo `docs/RELEASES.md` con el alcance, la fecha, el tag y los ADRs de cada versión de Retail y Elaborados. Tags y releases nuevos con instalador: `retail-v2.0.0-beta` (pre-release), `retail-v2.0.0` (Latest) y `elaborados-v1.0.0`; `retail-v1.2.0` suma su instalador. El feed de auto-update (`Ferreteria-releases`) ofrece 2.0.0, probada actualizando una base de 1.1.1. → siguiente: F4 PR2, el almacén Postgres.)
+
+**Anterior:** 2026-12-14 (**F4 · PR1 — Contratos del hub que aceptan Postgres** (ADR-161) — rama `feat/f4-hub-asincrono`: F4 lleva el hub a la nube (Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, alta por comando). Este PR deja los contratos del almacenamiento del hub listos para una implementación asíncrona, sin cambiar el comportamiento. → siguiente: PR2, el almacén Postgres.)
 
 **Anterior:** 2026-12-01 (**Época del hub · PR2 — Caja** (ADR-160, cerrado) — rama `feat/epoca-hub-pr2`: la caja ve que el hub cambió de época, reenvía todo lo que tiene, lleva su cursor al punto de la copia y sigue trabajando sin cerrar sesión; indicador «Recuperando el servidor…» y la fila «Hub restaurado» en Sincronización. Probado en la app con dos cajas y una apagada durante la restauración. → siguiente: el fiscal o la nube.)
 
@@ -144,7 +146,11 @@ menu-nativo se **renumeraron a `0037`-`0041`** para convivir con `0036_sustituto
 
 ---
 
-## Release actual: 1.2.0 (Retail) + base multi-rubro
+## Release actual: 2.0.0 (Retail) y 1.0.0 (Elaborados)
+
+Publicadas el 2026-12-14 con instalador: Retail **2.0.0** (tag `retail-v2.0.0`, operación distribuida: F3 y época del hub) es la que ofrece el feed de auto-update; Elaborados **1.0.0** (tag `elaborados-v1.0.0`). El alcance de cada versión, de 1.0.0 en adelante, está en **`docs/RELEASES.md`**.
+
+### Antes: 1.2.0 (Retail) + base multi-rubro
 
 Retail (`ferreteria-client`) en **1.2.0** (tag `retail-v1.2.0`, ADR-148: base multi-rubro, seguridad de login y backups, RBAC editable; el fiscal pasa a 1.3.0). Antes: R1 y R3 integrados en 1.0.x; **1.1.0** (Remitos, Presupuestos, Agenda/avisos, Motor de Precios v2 y mejoras UX) integrado en `main`; el fiscal ARCA (R2, ADR-013) sigue pendiente. En paralelo, la base multi-rubro (ADR-091…101): **Elaborados (heladería) E1–E3 completos**; **E4** (compras de insumos, listas de precio, reportes, export, proveedores) completo — ADR-102…106, cierre en ADR-112; el traspaso `docs/Handoff-E4-Elaborados.md` quedó como histórico.
 
@@ -438,6 +444,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-14` — **Versiones publicadas** (rama `docs/releases`). Catálogo `docs/RELEASES.md` (alcance, fecha, tag y ADRs de cada versión, incluidas 1.0.0–1.1.1 del repo anterior). Tags nuevos `retail-v2.0.0-beta` (`6a6d379`), `retail-v2.0.0` (`d9656f1`) y `elaborados-v1.0.0` (`ae57455`), con su release e instalador construido desde el tag y probado con el humo del paquete; `retail-v1.2.0` suma su instalador. Feed `Ferreteria-releases`: v1.2.0, v2.0.0-beta (pre-release) y v2.0.0 (Latest). Antes del feed se probó 2.0.0 sobre una base de 1.1.1 generada con su `seed:dev` (50 → 64 migraciones, datos y montos intactos).
 - `2026-12-14` — **F4 · PR1 — Contratos del hub que aceptan Postgres (ADR-161)** (rama `feat/f4-hub-asincrono`). Plan de F4 aprobado (`docs/superpowers/plans/2026-12-08-fase-online-f4.md`, 5 PRs). `AlmacenHub`, `RegistroTerminales` y `CoordinacionHub` pasan a `Asincronico<…Sqlite>` (cada método devuelve el valor o una promesa); las implementaciones de SQLite siguen síncronas y el servidor hace `await` de todo. Sin cambios de comportamiento.
 - `2026-12-01` — **Época del hub · PR2 — Caja (ADR-160)** (rama `feat/epoca-hub-pr2`). El cliente de sync compara la época de cada respuesta con `sync_epoca_hub`: si cambió, corta la operación y recupera (reenvía toda la base por `/v1/reponer` con sus bloques, cursor a `min(cursor, cursor_al_restaurar)`, guarda la época); si nunca vio una, solo recupera si el hub está detrás de su cursor. La época se guarda también al emparejar y al rebajar la base. Indicador «Recuperando el servidor…» y fila «Hub restaurado». Tests: `epoca.db.test.ts` (núcleo) y `restauracion-hub.test.ts` (Retail, hub real). Prueba de punta a punta en la app: A apagada durante la restauración, B se recupera sola, A al volver también y no se saltea lo nuevo; 0 conflictos. Checklist de Linux y macOS sin el paso manual. ADR-160 cerrado.
 - `2026-12-01` — **Época del hub · PR1 — Hub (ADR-160)** (rama `feat/epoca-hub-pr1`). Migración del hub `0005_hub_epoca`; `restaurar-backup` deja la marca `restaurado.json` y el hub, al abrir la base, trae de la base previa `hub_terminal`, `hub_bloque` y `hub_caja_compartida` y genera una época nueva con `cursor_al_restaurar`. Toda respuesta lleva la época (protocolo 3, acepta cajas en 2). `reponerLote` + `POST /v1/reponer` (en partes, con los bloques de la caja): cada fila con su caja de origen; lo viejo pierde sin conflicto. Mensaje de `restaurar-backup` actualizado. Falta la caja (PR2).
