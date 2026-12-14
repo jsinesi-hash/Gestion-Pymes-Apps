@@ -1,7 +1,7 @@
 # Plan: F4 de la fase online — el hub en la nube
 
 **Origen:** análisis `docs/Revisiones/2026-11-16-analisis-fase-online.md` §5 (F4 · SaaS), ADR-149 (Postgres en la nube detrás de la misma interfaz), ADR-150 (protocolo), ADR-156 (acceso remoto = una caja más contra el hub en la nube). **ADR nuevo:** ADR-161.
-**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 y PR2 hechos.
+**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 a PR3 hechos.
 
 ## Decisiones del usuario (2026-12-08)
 
@@ -98,7 +98,10 @@ Las dos implementaciones corren **los mismos tests de contrato**: los de `almace
 - **Qué agrega:** el cliente SQL con los adaptadores `pg` y PGlite; el DDL del hub; la conversión de tipos; las referencias rotas; la actualización aditiva del esquema; y terminales y coordinación en Postgres.
 - **Tests:** los de contrato corren contra SQLite y contra PGlite, y se agrega uno de actualización del esquema (la versión N+1 agrega una columna y el hub la crea).
 
-### PR3 — Varios negocios
+### PR3 — Varios negocios — hecho (2026-12-14)
+
+> Los comandos del operador quedan como funciones (`ejecutarComandoNube`); el PR4 los conecta a la línea de comandos
+> del servidor junto con `pg`. Los clientes de cada negocio comparten la cola de la conexión.
 - **Qué agrega:**
   - `hub_negocio`;
   - el ruteo por `/n/<negocio>` con `search_path`;

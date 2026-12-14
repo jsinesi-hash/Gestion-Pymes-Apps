@@ -16,7 +16,13 @@ const q = (n: string) => `"${n}"`;
 const TIMEOUT_ARRANQUE_MS = 5 * 60 * 1000;
 const TAM_PARTE_SEMILLA = 2000;
 
-/** `host`, `host:puerto` o una URL: devuelve `https://host:puerto` (puerto 7443 si falta). */
+/** F4 PR3 (ADR-161): en el hub en la nube, cada negocio tiene su ruta `/n/<negocio>`. */
+const RUTA_NEGOCIO = /^\/n\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)\/?$/;
+
+/**
+ * `host`, `host:puerto` o una URL: devuelve `https://host:puerto` (puerto 7443 si falta). Con la ruta de un negocio del
+ * hub en la nube (`https://host:puerto/n/<negocio>`), la conserva: el transporte le agrega las rutas del protocolo.
+ */
 export function normalizarUrlHub(texto: string): string {
   const crudo = texto.trim();
   if (!crudo) throw new Error('URL_HUB_INVALIDA');
@@ -26,8 +32,12 @@ export function normalizarUrlHub(texto: string): string {
   } catch {
     throw new Error('URL_HUB_INVALIDA');
   }
-  if (u.protocol !== 'https:' || !u.hostname || (u.pathname !== '/' && u.pathname !== '')) throw new Error('URL_HUB_INVALIDA');
-  return `https://${u.hostname}:${u.port || PUERTO_POR_DEFECTO}`;
+  if (u.protocol !== 'https:' || !u.hostname || u.search || u.hash) throw new Error('URL_HUB_INVALIDA');
+  const base = `https://${u.hostname}:${u.port || PUERTO_POR_DEFECTO}`;
+  if (u.pathname === '/' || u.pathname === '') return base;
+  const negocio = RUTA_NEGOCIO.exec(u.pathname)?.[1];
+  if (!negocio) throw new Error('URL_HUB_INVALIDA');
+  return `${base}/n/${negocio}`;
 }
 
 /**

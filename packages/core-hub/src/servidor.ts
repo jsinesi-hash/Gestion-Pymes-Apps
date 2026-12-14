@@ -13,11 +13,23 @@ import {
 } from './protocolo';
 import type { CambioEntrante } from './almacen';
 
-export interface OpcionesServidor {
+/** Lo que atiende el hub para un negocio: sus filas, sus cajas y su coordinación. */
+export interface ServiciosHub {
   readonly almacen: AlmacenHub;
   readonly terminales: RegistroTerminales;
   /** Permiso de coordinadora y bloques de correlativos (ADR-152 §2, ADR-154 §2). */
   readonly coordinacion: CoordinacionHub;
+}
+
+export interface OpcionesServidor extends Partial<ServiciosHub> {
+  /**
+   * F4 PR3 (ADR-161 §2): el hub en la nube atiende varios negocios; sus cajas usan `/n/<negocio>/v1/...`. Devuelve
+   * los servicios de ese negocio, o null si no existe o está dado de baja (responde 401, como una credencial mala, para
+   * no revelar qué negocios hay). Sin esta opción, el hub de la red local atiende `/v1/...` con sus propios servicios.
+   */
+  readonly negocio?: (id: string) => Promise<ServiciosHub | null>;
+  /** Pedidos por segundo por dirección antes de responder 429 (F4 PR3). */
+  readonly maxPedidosPorSegundo?: number;
   readonly tls: { readonly certPem: string; readonly keyPem: string };
   readonly versiones: Versiones;
   /** Tope del cuerpo de un pedido (la semilla de una base entera es el pedido más grande). */
@@ -31,6 +43,8 @@ const LIMITE_CUERPO = 64 * 1024 * 1024;
 const PAGINA_POR_DEFECTO = 500;
 const PAGINA_MAXIMA = 2000;
 const VENTANA_INTENTOS_MS = 10 * 60 * 1000;
+const PEDIDOS_POR_SEGUNDO = 200;
+const RE_NEGOCIO = /^\/n\/([^/]+)(\/.*)$/;
 
 class ErrorHttp extends Error {
   constructor(readonly status: number, codigo: string, readonly extra: Record<string, unknown> = {}) { super(codigo); }
@@ -45,14 +59,16 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
   const maxIntentos = opts.maxIntentosEmparejar ?? 10;
   const fallidos = new Map<string, number[]>(); // dirección → instantes de intentos fallidos
   const registrar = opts.registrar ?? (() => {});
+  const maxPorSegundo = opts.maxPedidosPorSegundo ?? PEDIDOS_POR_SEGUNDO;
+  const pedidos = new Map<string, { segundo: number; n: number }>(); // dirección → pedidos en el segundo actual
   // Partes de la semilla recibidas, por terminal, hasta que llega la última (ADR-150 §10).
   const semillas = new Map<string, CambioEntrante[]>();
   // ADR-160: lo que reenvía cada caja después de una restauración, hasta la última parte.
   const reposiciones = new Map<string, CambioEntrante[]>();
 
-  async function responder(res: ServerResponse, status: number, cuerpo: Record<string, unknown>): Promise<void> {
-    // La época (ADR-160) va en toda respuesta; si el almacén no la puede leer, la respuesta sale sin ella.
-    const epoca = await Promise.resolve(opts.almacen.epoca()).then((e) => e.epoca, () => undefined);
+  async function responderCon(res: ServerResponse, status: number, cuerpo: Record<string, unknown>, s?: ServiciosHub): Promise<void> {
+    // La época (ADR-160) va en toda respuesta de un negocio; si el almacén no la puede leer, sale sin ella.
+    const epoca = s ? await Promise.resolve(s.almacen.epoca()).then((e) => e.epoca, () => undefined) : undefined;
     const datos = JSON.stringify({ ...cuerpo, hora_hub_ms: Date.now(), ...(epoca ? { epoca } : {}) });
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'content-length': Buffer.byteLength(datos) });
     res.end(datos);
@@ -82,9 +98,9 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
     return v;
   }
 
-  async function autenticar(req: IncomingMessage, versiones: Versiones): Promise<string> {
+  async function autenticar(s: ServiciosHub, req: IncomingMessage, versiones: Versiones): Promise<string> {
     const m = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''));
-    const t = m ? await opts.terminales.autenticar(m[1]!, undefined, versiones) : null;
+    const t = m ? await s.terminales.autenticar(m[1]!, undefined, versiones) : null;
     if (!t) throw new ErrorHttp(401, 'NO_AUTORIZADO');
     return t.origin_id;
   }
@@ -96,21 +112,44 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
     if (recientes.length >= maxIntentos) throw new ErrorHttp(429, 'DEMASIADOS_INTENTOS');
   }
 
+  function limitarPedidos(direccion: string): void {
+    const segundo = Math.floor(Date.now() / 1000);
+    const p = pedidos.get(direccion);
+    if (!p || p.segundo !== segundo) { pedidos.set(direccion, { segundo, n: 1 }); return; }
+    if (++p.n > maxPorSegundo) throw new ErrorHttp(429, 'DEMASIADOS_PEDIDOS');
+  }
+
+  /** Los servicios del pedido: los del negocio de `/n/<id>` (nube) o los propios (red local), y la ruta sin el prefijo. */
+  async function resolver(pathname: string): Promise<{ s: ServiciosHub; camino: string; negocio: string }> {
+    const m = RE_NEGOCIO.exec(pathname);
+    if (m) {
+      if (!opts.negocio) throw new ErrorHttp(404, 'RUTA_INEXISTENTE');
+      const s = await opts.negocio(decodeURIComponent(m[1]!));
+      if (!s) throw new ErrorHttp(401, 'NO_AUTORIZADO');
+      return { s, camino: m[2]!, negocio: m[1]! };
+    }
+    if (!opts.almacen || !opts.terminales || !opts.coordinacion) throw new ErrorHttp(404, 'RUTA_INEXISTENTE');
+    return { s: { almacen: opts.almacen, terminales: opts.terminales, coordinacion: opts.coordinacion }, camino: pathname, negocio: '' };
+  }
+
   async function atender(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    limitarPedidos(req.socket.remoteAddress ?? '?');
     const url = new URL(req.url ?? '/', 'https://hub');
-    const ruta = `${req.method} ${url.pathname}`;
     const versiones = versionesDe(req);
+    const { s, camino, negocio } = await resolver(url.pathname);
+    const ruta = `${req.method} ${camino}`;
+    const responder = (r: ServerResponse, status: number, cuerpo: Record<string, unknown>) => responderCon(r, status, cuerpo, s);
 
     if (ruta === `POST ${RUTAS.emparejar}`) {
       const direccion = req.socket.remoteAddress ?? '?';
       limitarIntentos(direccion);
       const p = (await leerCuerpo(req)) as Partial<PedidoEmparejar>;
       try {
-        const r = await opts.terminales.emparejar(String(p.codigo ?? ''), {
+        const r = await s.terminales.emparejar(String(p.codigo ?? ''), {
           nombre: String(p.nombre ?? ''),
           ...(typeof p.origin_id_propuesto === 'string' ? { origin_id_propuesto: p.origin_id_propuesto } : {}),
         });
-        await opts.terminales.autenticar(r.credencial, undefined, versiones);
+        await s.terminales.autenticar(r.credencial, undefined, versiones);
         registrar(`terminal emparejada: ${r.origin_id}`);
         return responder(res, 200, { ...r, versiones: opts.versiones });
       } catch (e) {
@@ -119,58 +158,60 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
       }
     }
 
-    const origen = await autenticar(req, versiones);
+    const origen = await autenticar(s, req, versiones);
+    // Las partes de una semilla o de un reenvío se juntan por negocio y caja: dos negocios pueden tener una caja C1.
+    const clave = `${negocio}\0${origen}`;
     if (ruta === `POST ${RUTAS.push}`) {
       const p = (await leerCuerpo(req)) as Partial<PedidoPush>;
       if (!Array.isArray(p.cambios)) throw new ErrorHttp(400, 'CAMBIOS_FALTANTES');
-      return responder(res, 200, { resultados: await opts.almacen.aplicarLote(origen, p.cambios) });
+      return responder(res, 200, { resultados: await s.almacen.aplicarLote(origen, p.cambios) });
     }
     if (ruta === `GET ${RUTAS.pull}`) {
       const desde = Math.max(0, Math.trunc(Number(url.searchParams.get('desde') ?? 0)) || 0);
       const pedido = Math.trunc(Number(url.searchParams.get('limite') ?? PAGINA_POR_DEFECTO)) || PAGINA_POR_DEFECTO;
-      return responder(res, 200, { ...await opts.almacen.cambiosDesde(desde, Math.min(Math.max(pedido, 1), PAGINA_MAXIMA)) });
+      return responder(res, 200, { ...await s.almacen.cambiosDesde(desde, Math.min(Math.max(pedido, 1), PAGINA_MAXIMA)) });
     }
     if (ruta === `POST ${RUTAS.semilla}`) {
       const p = (await leerCuerpo(req)) as Partial<PedidoSemilla>;
       if (!Array.isArray(p.cambios)) throw new ErrorHttp(400, 'CAMBIOS_FALTANTES');
-      if (await opts.almacen.ultimoCursor() !== 0) { semillas.delete(origen); throw new ErrorHttp(422, 'HUB_NO_VACIO'); }
-      const partes = p.inicio === true ? [] : (semillas.get(origen) ?? []);
+      if (await s.almacen.ultimoCursor() !== 0) { semillas.delete(clave); throw new ErrorHttp(422, 'HUB_NO_VACIO'); }
+      const partes = p.inicio === true ? [] : (semillas.get(clave) ?? []);
       for (const c of p.cambios) partes.push(c);
       if (p.fin !== true) {
-        semillas.set(origen, partes);
+        semillas.set(clave, partes);
         return responder(res, 200, { recibidos: partes.length, cursor: 0 });
       }
-      semillas.delete(origen);
-      const rechazados = (await opts.almacen.aplicarLote(origen, partes)).filter((r) => r.estado !== 'aplicado');
+      semillas.delete(clave);
+      const rechazados = (await s.almacen.aplicarLote(origen, partes)).filter((r) => r.estado !== 'aplicado');
       registrar(`semilla de ${origen}: ${partes.length} filas, ${rechazados.length} rechazadas`);
-      return responder(res, 200, { recibidos: partes.length, cursor: await opts.almacen.ultimoCursor(), rechazados });
+      return responder(res, 200, { recibidos: partes.length, cursor: await s.almacen.ultimoCursor(), rechazados });
     }
     if (ruta === `POST ${RUTAS.reponer}`) {
       const p = (await leerCuerpo(req)) as Partial<PedidoReponer>;
       if (!Array.isArray(p.cambios)) throw new ErrorHttp(400, 'CAMBIOS_FALTANTES');
-      const partes = p.inicio === true ? [] : (reposiciones.get(origen) ?? []);
+      const partes = p.inicio === true ? [] : (reposiciones.get(clave) ?? []);
       for (const c of p.cambios) partes.push(c);
-      const { desde_ms, cursor_al_restaurar } = await opts.almacen.epoca();
+      const { desde_ms, cursor_al_restaurar } = await s.almacen.epoca();
       const epoca = { desde_ms, cursor_al_restaurar };
       if (p.fin !== true) {
-        reposiciones.set(origen, partes);
+        reposiciones.set(clave, partes);
         return responder(res, 200, { recibidos: partes.length, ...epoca });
       }
-      reposiciones.delete(origen);
+      reposiciones.delete(clave);
       // Los bloques primero: si el lote falla, la caja reintenta y declararlos otra vez no cambia nada.
-      if (Array.isArray(p.bloques)) await opts.coordinacion.declararBloques(origen, p.bloques);
-      const rechazados = (await opts.almacen.reponerLote(partes)).filter((r) => r.estado !== 'aplicado' && r.estado !== 'perdio');
+      if (Array.isArray(p.bloques)) await s.coordinacion.declararBloques(origen, p.bloques);
+      const rechazados = (await s.almacen.reponerLote(partes)).filter((r) => r.estado !== 'aplicado' && r.estado !== 'perdio');
       registrar(`${origen} reenvió ${partes.length} filas tras la restauración (${rechazados.length} con conflicto)`);
       return responder(res, 200, { recibidos: partes.length, rechazados, ...epoca });
     }
-    if (ruta === `POST ${RUTAS.coordinadora}`) return responder(res, 200, { ...await opts.coordinacion.pedirCoordinadora(origen) });
+    if (ruta === `POST ${RUTAS.coordinadora}`) return responder(res, 200, { ...await s.coordinacion.pedirCoordinadora(origen) });
     if (ruta === `POST ${RUTAS.bloque}`) {
       const p = (await leerCuerpo(req)) as Partial<PedidoBloque>;
-      const b = await opts.coordinacion.asignarBloque(String(p.serie ?? ''), origen, { minimo: Number(p.minimo), tamano: Number(p.tamano) });
+      const b = await s.coordinacion.asignarBloque(String(p.serie ?? ''), origen, { minimo: Number(p.minimo), tamano: Number(p.tamano) });
       registrar(`bloque ${b.serie} ${b.desde}-${b.hasta} para ${origen}`);
       return responder(res, 200, { ...b });
     }
-    if (ruta === `GET ${RUTAS.snapshot}`) return responder(res, 200, { ...await opts.almacen.snapshot() });
+    if (ruta === `GET ${RUTAS.snapshot}`) return responder(res, 200, { ...await s.almacen.snapshot() });
     // F3 PR1 (ADR-159): el Supervisor revisa los conflictos desde cualquier caja. El permiso lo verifica la
     // caja (canal con `permiso:sync.conflictos`); el hub solo exige una credencial de terminal válida.
     if (ruta === `GET ${RUTAS.conflictos}`) {
@@ -179,7 +220,7 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
       const limite = Number(url.searchParams.get('limite'));
       const id = Number(url.searchParams.get('id'));
       return responder(res, 200, {
-        ...await opts.almacen.listarConflictos({
+        ...await s.almacen.listarConflictos({
           ...(Number.isInteger(id) && id > 0 ? { id } : {}),
           pendientes: url.searchParams.get('pendientes') === '1',
           ...(tipo && TIPOS_CONFLICTO.has(tipo) ? { tipo: tipo as 'lww' } : {}),
@@ -191,7 +232,7 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
     if (ruta === `POST ${RUTAS.resolverConflicto}`) {
       const p = (await leerCuerpo(req)) as Partial<PedidoResolverConflicto>;
       const por = String(p.por ?? '').trim().slice(0, 80);
-      const conflicto = await opts.almacen.resolverConflicto(Number(p.id), {
+      const conflicto = await s.almacen.resolverConflicto(Number(p.id), {
         resolucion: String(p.resolucion ?? '') as PedidoResolverConflicto['resolucion'],
         por: por ? `${por} (${origen})` : '',
       });
@@ -201,34 +242,34 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
     // F3 PR4 (ADR-155 §4): el único turno de caja compartida del negocio.
     if (ruta === `POST ${RUTAS.cajaAbrir}`) {
       const p = (await leerCuerpo(req)) as { caja_id?: unknown };
-      const r = await opts.coordinacion.abrirCajaCompartida(String(p.caja_id ?? ''), origen);
+      const r = await s.coordinacion.abrirCajaCompartida(String(p.caja_id ?? ''), origen);
       if (r.abierta) registrar(`caja compartida ${r.caja_id} abierta por ${origen}`);
       return responder(res, 200, { ...r });
     }
     if (ruta === `POST ${RUTAS.cajaCerrar}`) {
       const p = (await leerCuerpo(req)) as { caja_id?: unknown };
-      const r = await opts.coordinacion.cerrarCajaCompartida(String(p.caja_id ?? ''));
+      const r = await s.coordinacion.cerrarCajaCompartida(String(p.caja_id ?? ''));
       if (r.cerrada) registrar(`caja compartida ${String(p.caja_id)} cerrada por ${origen}`);
       return responder(res, 200, { ...r });
     }
-    if (ruta === `GET ${RUTAS.caja}`) return responder(res, 200, { caja: await opts.coordinacion.cajaCompartida() });
+    if (ruta === `GET ${RUTAS.caja}`) return responder(res, 200, { caja: await s.coordinacion.cajaCompartida() });
     if (ruta === `GET ${RUTAS.terminales}`) {
-      return responder(res, 200, { terminales: await opts.terminales.listar() });
+      return responder(res, 200, { terminales: await s.terminales.listar() });
     }
     if (ruta === `GET ${RUTAS.estado}`) {
-      const { cursor_al_restaurar } = await opts.almacen.epoca();
-      return responder(res, 200, { origin_id: origen, cursor: await opts.almacen.ultimoCursor(), versiones: opts.versiones, cursor_al_restaurar });
+      const { cursor_al_restaurar } = await s.almacen.epoca();
+      return responder(res, 200, { origin_id: origen, cursor: await s.almacen.ultimoCursor(), versiones: opts.versiones, cursor_al_restaurar });
     }
     throw new ErrorHttp(404, 'RUTA_INEXISTENTE');
   }
 
   return https.createServer({ cert: opts.tls.certPem, key: opts.tls.keyPem }, (req, res) => {
     atender(req, res).catch(async (e: unknown) => {
-      if (e instanceof ErrorHttp) return responder(res, e.status, { error: e.message, ...e.extra });
+      if (e instanceof ErrorHttp) return responderCon(res, e.status, { error: e.message, ...e.extra });
       const mensaje = e instanceof Error ? e.message : String(e);
-      if (ERRORES_DEL_PEDIDO.test(mensaje)) return responder(res, 422, { error: mensaje });
+      if (ERRORES_DEL_PEDIDO.test(mensaje)) return responderCon(res, 422, { error: mensaje });
       registrar(`error en ${req.method} ${req.url}: ${mensaje}`);
-      return responder(res, 500, { error: 'ERROR_INTERNO' });
+      return responderCon(res, 500, { error: 'ERROR_INTERNO' });
     }).catch(() => { if (!res.headersSent) res.destroy(); });
   });
 }
