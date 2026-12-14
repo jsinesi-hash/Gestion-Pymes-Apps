@@ -2,15 +2,16 @@
 // arranca cada app con su esquema, sus migraciones y su registro de sync.
 export { abrirAlmacenHub } from './almacen';
 export type {
-  AlmacenHub, OpcionesAlmacen, CambioEntrante, ResultadoCambio, EstadoCambio,
+  AlmacenHub, AlmacenHubSqlite, OpcionesAlmacen, CambioEntrante, ResultadoCambio, EstadoCambio,
   CambioRegistrado, PaginaCambios, Snapshot, ConflictoHub, EpocaHub, FiltroConflictos, PaginaConflictos, ResolucionConflicto,
 } from './almacen';
 export { abrirTerminales } from './terminales';
-export type { RegistroTerminales, TerminalHub } from './terminales';
+export type { RegistroTerminales, RegistroTerminalesSqlite, TerminalHub } from './terminales';
+export type { Asincronico } from './asincronico';
 export { generarCertificado, huellaDe } from './certificado';
 export type { CertificadoHub, OpcionesCertificado } from './certificado';
 export { abrirCoordinacion, VIGENCIA_COORDINADORA_MS } from './coordinacion';
-export type { CoordinacionHub, PermisoCoordinadora, BloqueAsignado, BloqueHub, AperturaCajaCompartida, CierreCajaCompartida, TurnoCompartido } from './coordinacion';
+export type { CoordinacionHub, CoordinacionHubSqlite, PermisoCoordinadora, BloqueAsignado, BloqueHub, AperturaCajaCompartida, CierreCajaCompartida, TurnoCompartido } from './coordinacion';
 export { crearServidorHub } from './servidor';
 export type { OpcionesServidor } from './servidor';
 export * from './protocolo';

@@ -1,6 +1,7 @@
 // Emparejamiento y credenciales de las terminales (ADR-150 §2). Un administrador genera en el hub un
 // código de un solo uso; la terminal lo canjea y recibe su origin_id, asignado acá (deja de elegirse a
 // mano en config.json), y una credencial propia y revocable. Se guardan solo hashes.
+import type { Asincronico } from './asincronico';
 import type * as BetterSqlite3 from 'better-sqlite3';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 
@@ -14,7 +15,7 @@ export interface TerminalHub {
   readonly version_esquema: number | null;
 }
 
-export interface RegistroTerminales {
+export interface RegistroTerminalesSqlite {
   generarCodigo(ahora?: number, minutos?: number): { codigo: string; vence_en: number };
   /** Canjea un código. `origin_id_propuesto` lo usa la terminal que ya tenía datos (la semilla, PR4). */
   emparejar(codigo: string, datos: { nombre: string; origin_id_propuesto?: string }, ahora?: number): { origin_id: string; credencial: string };
@@ -33,7 +34,10 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const ahoraS = () => Math.floor(Date.now() / 1000);
 const normalizarCodigo = (c: string) => c.replace(/[\s-]/g, '').toUpperCase();
 
-export function abrirTerminales(sqlite: BetterSqlite3.Database): RegistroTerminales {
+/** El contrato que usa el servidor (F4, ADR-161): SQLite lo cumple síncrono y Postgres con promesas. */
+export type RegistroTerminales = Asincronico<RegistroTerminalesSqlite>;
+
+export function abrirTerminales(sqlite: BetterSqlite3.Database): RegistroTerminalesSqlite {
   const tomado = sqlite.prepare('SELECT 1 FROM hub_terminal WHERE origin_id = ?');
 
   function originLibre(propuesto: string | undefined): string {

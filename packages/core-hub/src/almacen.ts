@@ -9,6 +9,7 @@ import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { columnasQueNoViajan, createDb, runMigrations, type RegistroSync } from '@core/db';
+import type { Asincronico } from './asincronico';
 
 /** Un cambio tal como lo encola `sync_outbox` en la terminal: la fila completa, sin proyectadas. */
 export interface CambioEntrante {
@@ -103,8 +104,8 @@ export interface EpocaHub {
   readonly cursor_al_restaurar: number | null;
 }
 
-/** Operaciones del hub (ADR-149 §1). Postgres (F4) implementa la misma interfaz. */
-export interface AlmacenHub {
+/** Operaciones del hub en SQLite (ADR-149 §1): síncronas, como better-sqlite3. */
+export interface AlmacenHubSqlite {
   /** Aplica un lote de una terminal, en una transacción. `origen` es el `origin_id` autenticado. */
   aplicarLote(origen: string, cambios: readonly CambioEntrante[], ahora?: number): ResultadoCambio[];
   cambiosDesde(cursor: number, limite: number): PaginaCambios;
@@ -125,6 +126,9 @@ export interface AlmacenHub {
    */
   reponerLote(cambios: readonly CambioEntrante[], ahora?: number): ResultadoCambio[];
 }
+
+/** El contrato del almacén que usa el servidor (F4, ADR-161): SQLite lo cumple síncrono y Postgres con promesas. */
+export type AlmacenHub = Asincronico<AlmacenHubSqlite>;
 
 export interface OpcionesAlmacen {
   readonly schema: Record<string, unknown>;
@@ -176,7 +180,7 @@ function codigoSqlite(e: unknown): string {
   return (e as { code?: string } | null)?.code ?? '';
 }
 
-export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAlmacen): AlmacenHub {
+export function abrirAlmacenHub(sqlite: BetterSqlite3.Database, opts: OpcionesAlmacen): AlmacenHubSqlite {
   const { db } = createDb(sqlite, opts.schema);
   runMigrations(db, sqlite, opts.migracionesApp);
   migrate(drizzle(sqlite), {

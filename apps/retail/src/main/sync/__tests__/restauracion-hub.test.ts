@@ -11,7 +11,7 @@ import { columnasQueNoViajan } from '@core/db';
 import {
   abrirAlmacenHub, abrirCoordinacion, abrirTerminales, aplicarRestauracionPendiente, crearServidorHub, generarCertificado,
   PROTOCOLO_VERSION, respaldarHub, restaurarRespaldo, versionEsquema,
-  type AlmacenHub,
+  type AlmacenHubSqlite,
 } from '@core/hub';
 import { crearSyncTerminal, setModoTerminal, setOriginId, type SyncTerminal } from '@core/main';
 import * as schema from '../../db/schema';
@@ -47,7 +47,7 @@ describe('restauración del hub (época): las cajas se recuperan solas', () => {
   let b: Db;
   let dirHub: string;
   let hubSqlite: Database.Database;
-  let almacen: AlmacenHub;
+  let almacen: AlmacenHubSqlite;
   let server: https.Server;
   let puerto = 0;
   let syncA: SyncTerminal;

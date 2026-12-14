@@ -10,7 +10,7 @@ import { getTableConfig, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { columnasQueNoViajan, createDb } from '@core/db';
 import {
   abrirAlmacenHub, abrirCoordinacion, abrirTerminales, crearServidorHub, generarCertificado, PROTOCOLO_VERSION, versionEsquema,
-  type AlmacenHub,
+  type AlmacenHubSqlite,
 } from '@core/hub';
 import {
   cajaAbrirHandler, crearSyncTerminal, setModoTerminal, setOriginId,
@@ -53,7 +53,7 @@ function comparables(tabla: string, lista: Record<string, unknown>[]): Record<st
 describe('convergencia de dos terminales de Elaborados con el hub', () => {
   let a: Db;
   let b: Db;
-  let almacen: AlmacenHub;
+  let almacen: AlmacenHubSqlite;
   let hubSqlite: Database.Database;
   let server: https.Server;
   let syncA: SyncTerminal;

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import path from 'node:path';
 import { abrirAlmacenHub } from './almacen';
-import { abrirTerminales, type RegistroTerminales } from './terminales';
+import { abrirTerminales, type RegistroTerminalesSqlite } from './terminales';
 import { esquemaPrueba, registroPrueba } from './__fixtures__/esquema';
 
 // ADR-150 §2: un administrador genera en el hub un código de un solo uso; la terminal lo canjea y
@@ -11,7 +11,7 @@ const MIGRACIONES = path.resolve(__dirname, '__fixtures__/migraciones');
 
 describe('emparejamiento de terminales', () => {
   let sqlite: Database.Database;
-  let term: RegistroTerminales;
+  let term: RegistroTerminalesSqlite;
   const T0 = 1_800_000_000;
 
   beforeEach(() => {

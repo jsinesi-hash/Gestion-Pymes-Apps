@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import path from 'node:path';
 import { abrirAlmacenHub } from './almacen';
-import { abrirCoordinacion, type CoordinacionHub } from './coordinacion';
+import { abrirCoordinacion, type CoordinacionHubSqlite } from './coordinacion';
 import { esquemaPrueba, registroPrueba } from './__fixtures__/esquema';
 
 // ADR-152 §2: el hub otorga a una sola terminal el permiso de coordinadora, con vencimiento; la que lo
@@ -11,7 +11,7 @@ import { esquemaPrueba, registroPrueba } from './__fixtures__/esquema';
 const MIGRACIONES = path.resolve(__dirname, '__fixtures__/migraciones');
 
 describe('coordinación del hub', () => {
-  let coord: CoordinacionHub;
+  let coord: CoordinacionHubSqlite;
   const T0 = 1_800_000_000_000;
   const VIGENCIA = 120_000;
 

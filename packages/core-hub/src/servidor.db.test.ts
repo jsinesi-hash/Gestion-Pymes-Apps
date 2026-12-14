@@ -4,7 +4,7 @@ import https from 'node:https';
 import path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { abrirAlmacenHub } from './almacen';
-import { abrirTerminales, type RegistroTerminales } from './terminales';
+import { abrirTerminales, type RegistroTerminalesSqlite } from './terminales';
 import { abrirCoordinacion } from './coordinacion';
 import { generarCertificado } from './certificado';
 import { crearServidorHub } from './servidor';
@@ -20,7 +20,7 @@ type Resp = { status: number; body: Record<string, unknown> };
 describe('servidor HTTPS del hub', () => {
   const cert = generarCertificado({ nombre: 'hub-prueba', dias: 30 });
   let server: https.Server;
-  let terminales: RegistroTerminales;
+  let terminales: RegistroTerminalesSqlite;
   let base: string;
 
   /**
@@ -199,7 +199,7 @@ describe('servidor HTTPS del hub', () => {
 describe('semilla de la primera terminal', () => {
   const cert = generarCertificado({ nombre: 'hub-semilla', dias: 30 });
   let server: https.Server;
-  let terminales: RegistroTerminales;
+  let terminales: RegistroTerminalesSqlite;
   let base: string;
 
   function pedir(metodo: string, ruta: string, credencial: string, cuerpo?: unknown): Promise<Resp> {
