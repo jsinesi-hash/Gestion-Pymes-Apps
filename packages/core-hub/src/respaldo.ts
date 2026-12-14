@@ -6,7 +6,7 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import type { AlmacenHub, EpocaHub } from './almacen';
+import type { AlmacenHubSqlite, EpocaHub } from './almacen';
 
 export const RETENER_POR_DEFECTO = 14;
 /** Cada cuánto el hub en marcha hace una copia nueva. */
@@ -194,7 +194,7 @@ export interface RestauracionAplicada {
  * del hub de `TRASPASO`. Corre al abrir la base, con las migraciones ya aplicadas. Si se corta antes de borrar
  * la marca, la próxima vez se repite: otra época (inofensivo) y el mismo traspaso.
  */
-export function aplicarRestauracionPendiente(sqlite: Database.Database, almacen: AlmacenHub, carpeta: string, ahoraMs = Date.now()): RestauracionAplicada | null {
+export function aplicarRestauracionPendiente(sqlite: Database.Database, almacen: AlmacenHubSqlite, carpeta: string, ahoraMs = Date.now()): RestauracionAplicada | null {
   const ruta = path.join(carpeta, MARCA_RESTAURACION);
   if (!fs.existsSync(ruta)) return null;
   const marca = JSON.parse(fs.readFileSync(ruta, 'utf8')) as MarcaRestauracion;

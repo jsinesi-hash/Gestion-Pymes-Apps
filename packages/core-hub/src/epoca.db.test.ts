@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import path from 'node:path';
-import { abrirAlmacenHub, type AlmacenHub } from './almacen';
+import { abrirAlmacenHub, type AlmacenHubSqlite } from './almacen';
 import { esquemaPrueba, registroPrueba } from './__fixtures__/esquema';
 
 // ADR-160 (época del hub): la base del hub tiene una época que cambia al restaurar una copia. Las cajas la
@@ -43,7 +43,7 @@ describe('época del hub', () => {
 
 describe('reponerLote', () => {
   let sqlite: Database.Database;
-  let hub: AlmacenHub;
+  let hub: AlmacenHubSqlite;
   beforeEach(() => {
     sqlite = new Database(':memory:');
     hub = abrir(sqlite);

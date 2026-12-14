@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import Database from 'better-sqlite3';
 import path from 'node:path';
-import { abrirAlmacenHub, type AlmacenHub } from './almacen';
+import { abrirAlmacenHub, type AlmacenHubSqlite } from './almacen';
 import { esquemaPrueba, registroPrueba } from './__fixtures__/esquema';
 
 // ADR-150 §4 a §6 y §10: el hub guarda las filas que le suben las terminales, les asigna un número de
@@ -14,7 +14,7 @@ function marca(id: string, nombre: string, version: number, updated_at: number, 
 
 describe('almacén del hub', () => {
   let sqlite: Database.Database;
-  let hub: AlmacenHub;
+  let hub: AlmacenHubSqlite;
 
   beforeEach(() => {
     sqlite = new Database(':memory:');

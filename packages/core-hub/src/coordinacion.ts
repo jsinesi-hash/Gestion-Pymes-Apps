@@ -1,6 +1,7 @@
 // Coordinación entre terminales (ADR-152 §2, ADR-154 §2; F2 PR5). El hub no corre lógica de dominio
 // (ADR-149 §1): solo otorga el permiso de terminal coordinadora, con vencimiento, y reparte bloques de
 // correlativos por serie. Qué hace la coordinadora y qué numera cada serie lo decide la app.
+import type { Asincronico } from './asincronico';
 import type * as BetterSqlite3 from 'better-sqlite3';
 
 export interface PermisoCoordinadora {
@@ -21,7 +22,7 @@ export interface CierreCajaCompartida { readonly cerrada: boolean; readonly caja
 export interface TurnoCompartido { readonly caja_id: string; readonly origin_id: string; readonly abierta_en_ms: number }
 export interface BloqueHub extends BloqueAsignado { readonly origin_id: string; readonly asignado_en: number }
 
-export interface CoordinacionHub {
+export interface CoordinacionHubSqlite {
   /** Otorga o renueva el permiso si está libre, vencido o ya es de esa terminal. */
   pedirCoordinadora(origen: string, ahoraMs?: number): PermisoCoordinadora;
   /** Libera el permiso si es de esa terminal (al desemparejar o revocar). */
@@ -51,7 +52,10 @@ const SERIE_VALIDA = /^[a-z][a-z0-9_]{0,31}$/;
 const CAJA_VALIDA = /^[A-Za-z0-9-]{1,64}$/;
 const TAMANO_MAXIMO = 100_000;
 
-export function abrirCoordinacion(sqlite: BetterSqlite3.Database, o: { vigenciaMs?: number } = {}): CoordinacionHub {
+/** El contrato que usa el servidor (F4, ADR-161): SQLite lo cumple síncrono y Postgres con promesas. */
+export type CoordinacionHub = Asincronico<CoordinacionHubSqlite>;
+
+export function abrirCoordinacion(sqlite: BetterSqlite3.Database, o: { vigenciaMs?: number } = {}): CoordinacionHubSqlite {
   const vigencia = o.vigenciaMs ?? VIGENCIA_COORDINADORA_MS;
   const stActual = sqlite.prepare('SELECT origin_id, vence_en_ms FROM hub_coordinadora WHERE id = 1');
   const stOtorgar = sqlite.prepare(
