@@ -10,7 +10,7 @@ export { columnasQueNoViajan, combinarRegistros, registroSyncCore, verificarRegi
 export { columnasRealesNoDeclaradas } from './__boundary__/columnas-reales';
 export { problemasDeConvivencia } from './__boundary__/migraciones-aditivas';
 export type { EntradaSync, RegistroSync, TipoSync } from './__boundary__/registro-sync';
-export { columnasBooleanas, ddlPostgres, traducirIndicePostgres } from './__boundary__/ddl-postgres';
+export { columnasBooleanas, ddlPostgres, defaultsPostgres, tiposPostgres, traducirIndicePostgres } from './__boundary__/ddl-postgres';
 export {
   aplicandoCambiosRecibidos,
   desinstalarTriggersSync,

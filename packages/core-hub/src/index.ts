@@ -24,3 +24,12 @@ export type {
 } from './servicio';
 export type { OpcionesHub, HubEnMarcha } from './arranque';
 export { hub_cambio, hub_recibido, hub_conflicto, hub_en_espera, hub_terminal, hub_codigo, hub_coordinadora, hub_bloque, hub_caja_compartida, hub_epoca } from './schema';
+// F4 (ADR-161): el almacén del hub en Postgres, detrás del mismo contrato.
+export { clienteSobreConexion } from './postgres/cliente';
+export type { ClienteSql, ConexionSql, ResultadoSql } from './postgres/cliente';
+export { prepararEsquemaPostgres, indicesDeMigraciones } from './postgres/esquema';
+export type { IndiceApp, OpcionesEsquemaPostgres } from './postgres/esquema';
+export { abrirAlmacenHubPostgres } from './postgres/almacen';
+export type { AlmacenHubPostgres } from './postgres/almacen';
+export { abrirTerminalesPostgres, abrirCoordinacionPostgres } from './postgres/terminales-coordinacion';
+export type { RegistroTerminalesPostgres, CoordinacionHubPostgres } from './postgres/terminales-coordinacion';

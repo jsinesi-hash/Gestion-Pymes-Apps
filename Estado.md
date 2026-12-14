@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-14 (**Versiones publicadas** — rama `docs/releases`: catálogo `docs/RELEASES.md` con el alcance, la fecha, el tag y los ADRs de cada versión de Retail y Elaborados. Tags y releases nuevos con instalador: `retail-v2.0.0-beta` (pre-release), `retail-v2.0.0` (Latest) y `elaborados-v1.0.0`; `retail-v1.2.0` suma su instalador. El feed de auto-update (`Ferreteria-releases`) ofrece 2.0.0, probada actualizando una base de 1.1.1. → siguiente: F4 PR2, el almacén Postgres.)
+**Última actualización:** 2026-12-14 (**F4 · PR2 — El almacén del hub en Postgres** (ADR-161) — rama `feat/f4-almacen-postgres`: almacén, terminales y coordinación en Postgres con las mismas reglas que SQLite, el esquema que se prepara y se completa solo al abrir, y los tests de contrato contra los dos motores (PGlite); con el esquema real de Retail y de Elaborados los dos hubs quedan iguales. → siguiente: PR3, varios negocios.)
+
+**Anterior:** 2026-12-14 (**Versiones publicadas** — rama `docs/releases`: catálogo `docs/RELEASES.md` con el alcance, la fecha, el tag y los ADRs de cada versión de Retail y Elaborados. Tags y releases nuevos con instalador: `retail-v2.0.0-beta` (pre-release), `retail-v2.0.0` (Latest) y `elaborados-v1.0.0`; `retail-v1.2.0` suma su instalador. El feed de auto-update (`Ferreteria-releases`) ofrece 2.0.0, probada actualizando una base de 1.1.1. → siguiente: F4 PR2, el almacén Postgres.)
 
 **Anterior:** 2026-12-14 (**F4 · PR1 — Contratos del hub que aceptan Postgres** (ADR-161) — rama `feat/f4-hub-asincrono`: F4 lleva el hub a la nube (Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, alta por comando). Este PR deja los contratos del almacenamiento del hub listos para una implementación asíncrona, sin cambiar el comportamiento. → siguiente: PR2, el almacén Postgres.)
 
@@ -270,7 +272,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 - ✅ **2.0.0-beta — F2 de la fase online** (ADR-158): varias cajas con un hub en la red local (emparejar, sync, coordinadora, bloques de SKU, alertas, el hub como servicio). Retail en `2.0.0-beta`, sin publicar.
 - ✅ **2.0.0 — F3 de la fase online** (ADR-155, ADR-159): conflictos consultables y resolubles, indicador de sync, caja compartida, backup del hub y convivencia de versiones. Retail en `2.0.0`, sin publicar (el tag se decide aparte).
 - ✅ **Época del hub** (ADR-160): las cajas detectan una restauración del hub y se recuperan solas.
-- **Fase online, pendiente:** verificar el hub en Linux y macOS (`docs/hub-linux-macos-checklist.md`); la nube (F4, ADR-161, en curso: PR1).
+- **Fase online, pendiente:** verificar el hub en Linux y macOS (`docs/hub-linux-macos-checklist.md`); la nube (F4, ADR-161, en curso: PR1 y PR2).
 - **R5** reportes consolidados, preparación multi-sucursal
 - ✅ **1.1.0 — Remitos + Presupuestos** (ADR-044/045/046): integrado en `main`, detrás de flags independientes.
 
@@ -383,7 +385,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 158 | Fase online F2: hub dentro de cada app, multiplataforma, HTTPS autofirmado (generado sin dependencias); caja compartida a F3 | Aceptado — implementado (F2 PR1 a PR7; caja compartida a F3) |
 | 159 | Fase online F3: conflictos desde cualquier caja (`sync.conflictos`), unicidad por renombre, cambios en espera en hub y caja, Linux y macOS con checklist | Aceptado — implementado (F3 PR1 a PR7; Linux y macOS sin verificar) |
 | 160 | Época del hub: las cajas detectan una restauración, reenvían todo lo que tienen (cada fila con su caja de origen) y siguen trabajando; la restauración trae del hub previo cajas, bloques y turno | Aceptado — implementado (PR1 hub, PR2 caja) |
-| 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — en implementación (PR1) |
+| 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — en implementación (PR1 y PR2) |
 
 > Detalle completo en `docs/ADR-Log-ferreteria.md`. **Nota:** esta tabla saltea 052–063 (el
 > ADR-Log está más adelantado que este Estado; pendiente de reconciliar).
@@ -444,6 +446,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-14` — **F4 · PR2 — El almacén del hub en Postgres (ADR-161)** (rama `feat/f4-almacen-postgres`). `postgres/` en `@core/hub`: `ClienteSql` (transacciones y savepoints, encolado), `prepararEsquemaPostgres` (DDL del hub, tablas de la app por `ddlPostgres`, valores por defecto con `defaultsPostgres` y los índices leídos de las migraciones; agrega lo que falta al abrir), y almacén, terminales y coordinación. Tests de contrato contra SQLite y PGlite (hub 68 → 116) y paridad con el esquema real de Retail y Elaborados. `pg` pasa al PR4.
 - `2026-12-14` — **Versiones publicadas** (rama `docs/releases`). Catálogo `docs/RELEASES.md` (alcance, fecha, tag y ADRs de cada versión, incluidas 1.0.0–1.1.1 del repo anterior). Tags nuevos `retail-v2.0.0-beta` (`6a6d379`), `retail-v2.0.0` (`d9656f1`) y `elaborados-v1.0.0` (`ae57455`), con su release e instalador construido desde el tag y probado con el humo del paquete; `retail-v1.2.0` suma su instalador. Feed `Ferreteria-releases`: v1.2.0, v2.0.0-beta (pre-release) y v2.0.0 (Latest). Antes del feed se probó 2.0.0 sobre una base de 1.1.1 generada con su `seed:dev` (50 → 64 migraciones, datos y montos intactos).
 - `2026-12-14` — **F4 · PR1 — Contratos del hub que aceptan Postgres (ADR-161)** (rama `feat/f4-hub-asincrono`). Plan de F4 aprobado (`docs/superpowers/plans/2026-12-08-fase-online-f4.md`, 5 PRs). `AlmacenHub`, `RegistroTerminales` y `CoordinacionHub` pasan a `Asincronico<…Sqlite>` (cada método devuelve el valor o una promesa); las implementaciones de SQLite siguen síncronas y el servidor hace `await` de todo. Sin cambios de comportamiento.
 - `2026-12-01` — **Época del hub · PR2 — Caja (ADR-160)** (rama `feat/epoca-hub-pr2`). El cliente de sync compara la época de cada respuesta con `sync_epoca_hub`: si cambió, corta la operación y recupera (reenvía toda la base por `/v1/reponer` con sus bloques, cursor a `min(cursor, cursor_al_restaurar)`, guarda la época); si nunca vio una, solo recupera si el hub está detrás de su cursor. La época se guarda también al emparejar y al rebajar la base. Indicador «Recuperando el servidor…» y fila «Hub restaurado». Tests: `epoca.db.test.ts` (núcleo) y `restauracion-hub.test.ts` (Retail, hub real). Prueba de punta a punta en la app: A apagada durante la restauración, B se recupera sola, A al volver también y no se saltea lo nuevo; 0 conflictos. Checklist de Linux y macOS sin el paso manual. ADR-160 cerrado.
