@@ -24,12 +24,23 @@ export interface ConexionSql {
   exec(sql: string): Promise<unknown>;
 }
 
+/** Un cliente que además da clientes para el esquema de cada negocio (F4 PR3), con la misma cola. */
+export interface ClienteSqlConEsquemas extends ClienteSql {
+  /**
+   * Cliente que trabaja en ese esquema de Postgres: cada operación corre en una transacción que empieza con
+   * `SET LOCAL search_path`. Comparte la cola con este cliente: dos negocios no intercalan sentencias en la conexión.
+   */
+  enEsquema(esquema: string): ClienteSql;
+}
+
+/** Nombre de esquema válido para un negocio (también lo valida quien da de alta). */
+export const ESQUEMA_VALIDO = /^[a-z][a-z0-9_]{0,62}$/;
+
 /**
  * Cliente sobre una sola conexión. Las transacciones se encolan: dos pedidos del servidor no pueden intercalar sus
  * sentencias en la misma conexión. Lo que corre dentro de una transacción usa el cliente que recibe `fn`.
- * `alAbrir` corre al empezar cada transacción (F4 PR3: el `search_path` del negocio).
  */
-export function clienteSobreConexion(conexion: ConexionSql, o: { alAbrir?: string } = {}): ClienteSql {
+export function clienteSobreConexion(conexion: ConexionSql): ClienteSqlConEsquemas {
   let cola: Promise<unknown> = Promise.resolve();
   let savepoints = 0;
 
@@ -62,20 +73,32 @@ export function clienteSobreConexion(conexion: ConexionSql, o: { alAbrir?: strin
     return p;
   }
 
+  const transaccion = <T>(fn: (c: ClienteSql) => Promise<T>, alAbrir?: string): Promise<T> => enCola(async () => {
+    await conexion.exec('BEGIN');
+    try {
+      if (alAbrir) await conexion.exec(alAbrir);
+      const r = await fn(enTransaccion);
+      await conexion.exec('COMMIT');
+      return r;
+    } catch (e) {
+      await conexion.exec('ROLLBACK').catch(() => undefined);
+      throw e;
+    }
+  });
+
   return {
     consulta: (sql, params) => enCola(() => correr(sql, params)),
     ejecutar: (sql) => enCola(async () => { await conexion.exec(sql); }),
-    transaccion: (fn) => enCola(async () => {
-      await conexion.exec('BEGIN');
-      try {
-        if (o.alAbrir) await conexion.exec(o.alAbrir);
-        const r = await fn(enTransaccion);
-        await conexion.exec('COMMIT');
-        return r;
-      } catch (e) {
-        await conexion.exec('ROLLBACK').catch(() => undefined);
-        throw e;
-      }
-    }),
+    transaccion: (fn) => transaccion(fn),
+    enEsquema(esquema) {
+      if (!ESQUEMA_VALIDO.test(esquema)) throw new Error(`ESQUEMA_INVALIDO: ${esquema}`);
+      const alAbrir = `SET LOCAL search_path TO "${esquema}"`;
+      return {
+        // Sin transacción el search_path no se puede fijar solo para esta operación: todo va en una.
+        consulta: (sql, params) => transaccion((tx) => tx.consulta(sql, params), alAbrir),
+        ejecutar: (sql) => transaccion((tx) => tx.ejecutar(sql), alAbrir),
+        transaccion: (fn) => transaccion(fn, alAbrir),
+      };
+    },
   };
 }

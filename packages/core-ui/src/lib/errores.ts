@@ -67,7 +67,7 @@ const CODIGOS: Record<string, Formateador> = {
   RESTORE_LOCAL_NO_DISPONIBLE_EN_DISTRIBUIDO: msg('Esta terminal sincroniza con un hub: para restaurarla, volvé a bajar la base desde Configuración → Sincronización.'),
   DEMO_VACIAR_NO_DISPONIBLE_EN_DISTRIBUIDO: msg('En una terminal que sincroniza no se puede quitar el catálogo demo: daría de baja filas en todas las terminales.'),
   // Sincronización (F2 PR4)
-  URL_HUB_INVALIDA: msg('La dirección del hub no es válida. Escribí la IP o el nombre de la PC del hub, por ejemplo 192.168.0.10.'),
+  URL_HUB_INVALIDA: msg('La dirección del hub no es válida. En la red local, escribí la IP o el nombre de la PC del hub (por ejemplo 192.168.0.10); en la nube, la dirección completa que te dieron (por ejemplo https://servidor:7443/n/mi-negocio).'),
   HUB_INALCANZABLE: msg('No se pudo conectar con el hub. Revisá que esté encendido, en la misma red, y la dirección.'),
   TIEMPO_AGOTADO: msg('El hub no respondió a tiempo. Revisá la red y volvé a intentar.'),
   HUB_SIN_CERTIFICADO: msg('El hub no presentó un certificado. Revisá la dirección.'),

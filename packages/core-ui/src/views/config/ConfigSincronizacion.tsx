@@ -153,12 +153,15 @@ export function ConfigSincronizacion() {
         <section className="panel" style={{ padding: '1rem', maxWidth: 640 }} aria-label="Emparejar con el hub">
           <p style={{ margin: '0 0 8px', fontSize: 13 }}>
             Esta terminal trabaja sola (terminal <strong>{estado.origin_id}</strong>). Para que comparta los datos con otras
-            cajas, emparejala con el hub de la red local.
+            cajas, emparejala con el hub: el de la red local o el de la nube.
           </p>
           <form onSubmit={buscar}>
             <div className="field"><label htmlFor="sy-url">Dirección del hub</label>
-              <input id="sy-url" className="input" value={url} onChange={(e) => { setUrl(e.target.value); setSondeo(null); }} placeholder="192.168.0.10" />
-              <div style={ayuda}>La IP o el nombre de la PC donde corre el hub. El puerto por defecto es 7443.</div></div>
+              <input id="sy-url" className="input" value={url} onChange={(e) => { setUrl(e.target.value); setSondeo(null); }} placeholder="192.168.0.10" aria-describedby="sy-url-ayuda" />
+              <div id="sy-url-ayuda" style={ayuda}>
+                En la red local, la IP o el nombre de la PC donde corre el hub (el puerto por defecto es 7443). En la nube, la
+                dirección completa que te dieron, con <code>/n/</code> y el nombre del negocio.
+              </div></div>
             <button type="submit" className="btn-secondary" disabled={ocupado || !url.trim()}>Buscar el hub</button>
           </form>
 
