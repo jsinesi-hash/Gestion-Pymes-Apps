@@ -2,6 +2,9 @@
 // ECDSA-SHA256, armado en DER con node:crypto, sin dependencias. La terminal no valida la cadena: fija
 // la huella SHA-256 que ve al emparejarse (como SSH), así que alcanza con un certificado bien formado.
 import { createHash, generateKeyPairSync, randomBytes, sign, X509Certificate } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 export interface CertificadoHub {
   readonly certPem: string;
@@ -101,4 +104,25 @@ export function generarCertificado(opts: OpcionesCertificado): CertificadoHub {
 export function huellaDe(certPem: string): string {
   const der = new X509Certificate(certPem).raw;
   return createHash('sha256').update(der).digest('hex').toUpperCase().match(/.{2}/g)!.join(':');
+}
+
+/** Diez años: el certificado se fija en cada caja al emparejar; cambiarlo obliga a volver a emparejarlas. */
+export const VIGENCIA_CERTIFICADO_DIAS = 3650;
+
+/**
+ * El certificado del hub guardado en su carpeta (`hub-cert.pem` y `hub-key.pem`) o, la primera vez, uno nuevo; la clave
+ * queda solo para el dueño. Lo usan el hub de la red local y el de la nube (F4 PR4).
+ */
+export function certificadoEnCarpeta(carpeta: string, nombre: string): { certPem: string; keyPem: string; huella: string } {
+  fs.mkdirSync(carpeta, { recursive: true });
+  const rutaCert = path.join(carpeta, 'hub-cert.pem');
+  const rutaClave = path.join(carpeta, 'hub-key.pem');
+  if (fs.existsSync(rutaCert) && fs.existsSync(rutaClave)) {
+    const certPem = fs.readFileSync(rutaCert, 'utf8');
+    return { certPem, keyPem: fs.readFileSync(rutaClave, 'utf8'), huella: huellaDe(certPem) };
+  }
+  const c = generarCertificado({ nombre, dias: VIGENCIA_CERTIFICADO_DIAS, dns: [os.hostname()] });
+  fs.writeFileSync(rutaClave, c.keyPem, { mode: 0o600 });
+  fs.writeFileSync(rutaCert, c.certPem);
+  return c;
 }

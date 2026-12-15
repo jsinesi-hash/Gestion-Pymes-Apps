@@ -1,7 +1,7 @@
 # Plan: F4 de la fase online — el hub en la nube
 
 **Origen:** análisis `docs/Revisiones/2026-11-16-analisis-fase-online.md` §5 (F4 · SaaS), ADR-149 (Postgres en la nube detrás de la misma interfaz), ADR-150 (protocolo), ADR-156 (acceso remoto = una caja más contra el hub en la nube). **ADR nuevo:** ADR-161.
-**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 a PR3 hechos.
+**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 a PR4 hechos.
 
 ## Decisiones del usuario (2026-12-08)
 
@@ -113,7 +113,10 @@ Las dos implementaciones corren **los mismos tests de contrato**: los de `almace
   - un negocio dado de baja responde 401;
   - el alta devuelve un código.
 
-### PR4 — Despliegue
+### PR4 — Despliegue — hecho (2026-12-15)
+
+> `pg` no entra al monorepo: lo instala el `package.json` del paquete en el servidor, y la entrada de cada app lo carga
+> al conectarse. El cliente del pool serializa las transacciones de cada negocio con `pg_advisory_xact_lock`.
 - **Qué agrega:**
   - el build Node de `hub-nube` de Retail y de Elaborados;
   - el servicio systemd;
