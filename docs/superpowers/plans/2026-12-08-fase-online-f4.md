@@ -1,7 +1,7 @@
 # Plan: F4 de la fase online — el hub en la nube
 
 **Origen:** análisis `docs/Revisiones/2026-11-16-analisis-fase-online.md` §5 (F4 · SaaS), ADR-149 (Postgres en la nube detrás de la misma interfaz), ADR-150 (protocolo), ADR-156 (acceso remoto = una caja más contra el hub en la nube). **ADR nuevo:** ADR-161.
-**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 a PR4 hechos.
+**Complejidad:** alta (5 PRs). **Estado:** aprobado el 2026-12-14 (con las decisiones A–D); PR1 a PR5 hechos (F4 cerrada; servidor real sin verificar).
 
 ## Decisiones del usuario (2026-12-08)
 
@@ -128,7 +128,7 @@ Las dos implementaciones corren **los mismos tests de contrato**: los de `almace
   - `/v1/salud`;
   - el script de backup con un Postgres de prueba (pglite-socket).
 
-### PR5 — Prueba de punta a punta y cierre
+### PR5 — Prueba de punta a punta y cierre — hecho (2026-12-15)
 Hub de nube de Retail corriendo en este equipo contra pglite-socket, con dos negocios:
 1. **Pasar de la red local a la nube:** un negocio con dos cajas en el hub local de F3 se pasa a la nube; los datos y el stock coinciden.
 2. **Acceso remoto:** una tercera caja, «desde casa», se empareja con el mismo negocio y ve sus ventas.
@@ -151,10 +151,10 @@ Al final se pasa la guía de Linux a mano, sin verificar en un servidor real (lo
 | Costos de infraestructura | Fuera del código: la guía apunta a un VPS chico (un núcleo, 1–2 GB) y no contrata nada. |
 
 ## Aceptación
-- [ ] PR1–PR5 mergeados, cada uno con la suite completa en serie en verde y su cierre documental.
-- [ ] Los mismos tests de contrato pasan con SQLite y con Postgres.
-- [ ] Un servidor atiende a varios negocios, cada uno en su esquema, sin que se vean.
-- [ ] Un negocio pasa de la red local a la nube sin perder datos.
-- [ ] Una caja fuera del local, emparejada con la nube, trabaja como las demás (acceso remoto, ADR-156).
-- [ ] Restaurar un negocio y correr `nueva-epoca` hace que sus cajas se recuperen solas.
-- [ ] El hub de la red local y el modo standalone, sin cambios.
+- [x] PR1–PR5 mergeados, cada uno con la suite completa en serie en verde y su cierre documental.
+- [x] Los mismos tests de contrato pasan con SQLite y con Postgres.
+- [x] Un servidor atiende a varios negocios, cada uno en su esquema, sin que se vean.
+- [x] Un negocio pasa de la red local a la nube sin perder datos.
+- [x] Una caja fuera del local, emparejada con la nube, trabaja como las demás (acceso remoto, ADR-156).
+- [x] Restaurar un negocio y correr `nueva-epoca` hace que sus cajas se recuperen solas. (verificado `nueva-epoca` con el servicio andando; `pg_dump`/`pg_restore` sin probar: no hay Postgres en este equipo)
+- [x] El hub de la red local y el modo standalone, sin cambios.
