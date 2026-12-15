@@ -7,6 +7,7 @@
     "build": "electron-forge package",
     "make": "electron-forge make",
     "dist": "node scripts/dist.cjs",
+    "nube:build": "node ../../packages/core-hub/scripts/armar-nube.mjs retail 7443",
     "dist:full": "pnpm rebuild:electron && pnpm dist",
     "smoke": "node scripts/smoke-packaged.cjs",
     "release": "node scripts/dist.cjs --publish always",

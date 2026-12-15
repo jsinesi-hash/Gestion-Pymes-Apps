@@ -28,6 +28,11 @@ export interface OpcionesServidor extends Partial<ServiciosHub> {
    * no revelar qué negocios hay). Sin esta opción, el hub de la red local atiende `/v1/...` con sus propios servicios.
    */
   readonly negocio?: (id: string) => Promise<ServiciosHub | null>;
+  /**
+   * F4 PR4: `GET /v1/salud`, sin credencial ni versión, para un monitor externo. Devuelve lo que informa (versión, si la
+   * base responde) con 200, o 503 si falla.
+   */
+  readonly salud?: () => Promise<Record<string, unknown>>;
   /** Pedidos por segundo por dirección antes de responder 429 (F4 PR3). */
   readonly maxPedidosPorSegundo?: number;
   readonly tls: { readonly certPem: string; readonly keyPem: string };
@@ -135,6 +140,14 @@ export function crearServidorHub(opts: OpcionesServidor): https.Server {
   async function atender(req: IncomingMessage, res: ServerResponse): Promise<void> {
     limitarPedidos(req.socket.remoteAddress ?? '?');
     const url = new URL(req.url ?? '/', 'https://hub');
+    if (req.method === 'GET' && url.pathname === '/v1/salud' && opts.salud) {
+      try {
+        return await responderCon(res, 200, { estado: 'ok', ...(await opts.salud()) });
+      } catch (e) {
+        registrar(`salud: ${e instanceof Error ? e.message : String(e)}`);
+        return await responderCon(res, 503, { estado: 'error' });
+      }
+    }
     const versiones = versionesDe(req);
     const { s, camino, negocio } = await resolver(url.pathname);
     const ruta = `${req.method} ${camino}`;

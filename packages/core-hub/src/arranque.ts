@@ -10,7 +10,7 @@ import type { RegistroSync } from '@core/db';
 import { abrirAlmacenHub } from './almacen';
 import { abrirTerminales } from './terminales';
 import { abrirCoordinacion } from './coordinacion';
-import { generarCertificado, huellaDe } from './certificado';
+import { certificadoEnCarpeta, huellaDe } from './certificado';
 import { crearServidorHub } from './servidor';
 import { PROTOCOLO_VERSION, versionEsquema } from './protocolo';
 import { aplicarRestauracionPendiente, listarRespaldos, respaldarHub, respaldoVencido, restaurarRespaldo, type RestauracionAplicada } from './respaldo';
@@ -21,7 +21,6 @@ import {
 } from './servicio';
 
 export const PUERTO_POR_DEFECTO = 7443;
-const VIGENCIA_CERTIFICADO_DIAS = 3650;
 
 export interface OpcionesHub {
   /** Nombre del hub (CN del certificado), p. ej. `hub-retail`. */
@@ -113,19 +112,8 @@ function servicio(o: OpcionesHub, accion: 'instalar' | 'desinstalar', puerto: nu
 }
 
 /** Lee el certificado de la carpeta o, la primera vez, lo genera; la clave queda solo para el dueño. */
-function certificado(o: OpcionesHub): { certPem: string; keyPem: string; huella: string } {
-  fs.mkdirSync(o.carpeta, { recursive: true });
-  const rutaCert = path.join(o.carpeta, 'hub-cert.pem');
-  const rutaClave = path.join(o.carpeta, 'hub-key.pem');
-  if (fs.existsSync(rutaCert) && fs.existsSync(rutaClave)) {
-    const certPem = fs.readFileSync(rutaCert, 'utf8');
-    return { certPem, keyPem: fs.readFileSync(rutaClave, 'utf8'), huella: huellaDe(certPem) };
-  }
-  const c = generarCertificado({ nombre: o.nombre, dias: VIGENCIA_CERTIFICADO_DIAS, dns: [os.hostname()] });
-  fs.writeFileSync(rutaClave, c.keyPem, { mode: 0o600 });
-  fs.writeFileSync(rutaCert, c.certPem);
-  return c;
-}
+/** Lee el certificado de la carpeta o, la primera vez, lo genera (`certificadoEnCarpeta`). */
+const certificado = (o: OpcionesHub) => certificadoEnCarpeta(o.carpeta, o.nombre);
 
 function opcion(argv: readonly string[], nombre: string): string | undefined {
   const i = argv.indexOf(`--${nombre}`);

@@ -9,7 +9,8 @@ import { abrirTerminales } from '../terminales';
 import { abrirCoordinacion } from '../coordinacion';
 import { abrirAlmacenHubPostgres, type AlmacenHubPostgres } from '../postgres/almacen';
 import { abrirCoordinacionPostgres, abrirTerminalesPostgres, type CoordinacionHubPostgres, type RegistroTerminalesPostgres } from '../postgres/terminales-coordinacion';
-import { clienteSobreConexion } from '../postgres/cliente';
+import { clienteSobreConexion, type ClienteSql } from '../postgres/cliente';
+import { clienteSobrePool, type PoolPg } from '../postgres/pool';
 import { esquemaPrueba, registroPrueba } from './esquema';
 
 export const MIGRACIONES_PRUEBA = path.resolve(__dirname, 'migraciones');
@@ -62,8 +63,21 @@ function hubSqlite(sqlite: Database.Database): HubDePrueba {
   };
 }
 
-async function hubPostgres(pg: PGlite): Promise<HubDePrueba> {
-  const c = clienteSobreConexion(pg);
+/**
+ * Un `Pool` de `pg` sobre PGlite (una sola conexión real): alcanza para probar el cliente del pool (transacciones por
+ * conexión, savepoints y el lock por negocio) con los mismos tests, en serie.
+ */
+export function poolSobre(pg: PGlite): PoolPg {
+  // Como `pg`: sin parámetros va por el protocolo simple, que acepta varias sentencias (el DDL); con, por el extendido.
+  const query = async (sql: string, params?: unknown[]) => {
+    const r = params?.length ? await pg.query(sql, params) : (await pg.exec(sql)).at(-1);
+    return { rows: r?.rows ?? [], rowCount: r?.affectedRows ?? null };
+  };
+  return { query, connect: async () => ({ query, release: () => undefined }), end: async () => undefined };
+}
+
+async function hubPostgres(pg: PGlite, conPool = false): Promise<HubDePrueba> {
+  const c: ClienteSql = conPool ? clienteSobrePool(poolSobre(pg)) : clienteSobreConexion(pg);
   return {
     hub: await abrirAlmacenHubPostgres(c, opciones),
     terminales: abrirTerminalesPostgres(c),
@@ -72,7 +86,7 @@ async function hubPostgres(pg: PGlite): Promise<HubDePrueba> {
     una: async (sql, params) => (await c.consulta(sql, params)).filas[0] as never,
     todas: async (sql) => (await c.consulta(sql)).filas,
     ejecutar: (sql) => c.ejecutar(sql),
-    reabrir: () => hubPostgres(pg),
+    reabrir: () => hubPostgres(pg, conPool),
     cerrar: () => pg.close(),
   };
 }
@@ -80,4 +94,6 @@ async function hubPostgres(pg: PGlite): Promise<HubDePrueba> {
 export const MOTORES: readonly Motor[] = [
   { nombre: 'SQLite', abrir: async () => hubSqlite(new Database(':memory:')) },
   { nombre: 'Postgres (PGlite)', abrir: async () => hubPostgres(new PGlite()) },
+  // F4 PR4: el cliente del pool de `pg` (el del servidor en la nube), sobre PGlite.
+  { nombre: 'Postgres con pool (PGlite)', abrir: async () => hubPostgres(new PGlite(), true) },
 ];
