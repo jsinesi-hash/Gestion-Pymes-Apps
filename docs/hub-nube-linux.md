@@ -98,6 +98,19 @@ Una PC fuera del local (por ejemplo, en la casa del dueño) se empareja igual qu
 
 Al arrancar, el hub agrega a cada negocio las tablas, columnas e índices nuevos (las migraciones son aditivas). **Primero se actualiza el hub y después las cajas:** el hub acepta cajas de su versión y de la anterior.
 
+## Lo verificado en la PC de desarrollo (F4 PR5, 2026-12-15)
+
+El paquete instalado como en el servidor, contra un Postgres servido por la red (PGlite con `pglite-socket`) y con cajas reales de Retail:
+
+- `iniciar`, `/v1/salud`, `alta-negocio` y `codigo`.
+- Emparejar dos cajas (semilla y snapshot) y sincronizar entre ellas.
+- La sección 5 de esta guía: las dos cajas pasan a otro negocio con los mismos productos y el mismo stock.
+- Un negocio inexistente y una credencial mala responden 401.
+- `nueva-epoca` con el servicio andando: las cajas se recuperan solas en unos segundos.
+- Elaborados: el paquete, `/v1/salud` y el alta de un negocio.
+
+No se probó: systemd, el firewall, `pg_dump`/`pg_restore` y el acceso desde otra red.
+
 ## Resultado de la verificación en un servidor real
 
 | Paso | Resultado | Fecha |

@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-15 (**F4 · PR4 — Despliegue del hub en la nube** (ADR-161) — rama `feat/f4-despliegue`: cliente del pool de `pg` con un lock por negocio, línea de comandos de la nube (`iniciar`, `/v1/salud`, comandos del operador), `pnpm nube:build` en Retail y Elaborados (un archivo para Node con sus migraciones, `package.json` y los archivos de systemd y de la copia) y la guía `docs/hub-nube-linux.md`, sin verificar en un servidor real. → siguiente: PR5, prueba de punta a punta y cierre de F4.)
+**Última actualización:** 2026-12-15 (**F4 · PR5 — Prueba de punta a punta y cierre de F4** (ADR-161) — rama `feat/f4-cierre`: el paquete de la nube contra un Postgres real por la red y cajas reales de Retail: semilla, snapshot, sincronización, pasar de un hub a la nube con el mismo stock, 401 para un negocio ajeno y `nueva-epoca` con recuperación sola; Elaborados en versión corta. Dos correcciones del hub en Postgres (el snapshot fallaba en cada caja nueva; la época nueva no se veía sin reiniciar). **F4 cerrada;** queda verificar en un servidor Linux real y decidir el número de versión.)
+
+**Anterior:** 2026-12-15 (**F4 · PR4 — Despliegue del hub en la nube** (ADR-161) — rama `feat/f4-despliegue`: cliente del pool de `pg` con un lock por negocio, línea de comandos de la nube (`iniciar`, `/v1/salud`, comandos del operador), `pnpm nube:build` en Retail y Elaborados (un archivo para Node con sus migraciones, `package.json` y los archivos de systemd y de la copia) y la guía `docs/hub-nube-linux.md`, sin verificar en un servidor real. → siguiente: PR5, prueba de punta a punta y cierre de F4.)
 
 **Anterior:** 2026-12-14 (**F4 · PR3 — Varios negocios en el hub en la nube** (ADR-161) — rama `feat/f4-varios-negocios`: un esquema de Postgres por negocio, las cajas de cada uno entran por `/n/<negocio>`, comandos del operador para dar de alta, listar, revocar y dar de baja, y la caja acepta esa URL al emparejar. Verificado con cajas reales de Retail contra la nube en PGlite. → siguiente: PR4, despliegue en Linux con `pg`.)
 
@@ -276,7 +278,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 - ✅ **2.0.0-beta — F2 de la fase online** (ADR-158): varias cajas con un hub en la red local (emparejar, sync, coordinadora, bloques de SKU, alertas, el hub como servicio). Retail en `2.0.0-beta`, sin publicar.
 - ✅ **2.0.0 — F3 de la fase online** (ADR-155, ADR-159): conflictos consultables y resolubles, indicador de sync, caja compartida, backup del hub y convivencia de versiones. Retail en `2.0.0`, sin publicar (el tag se decide aparte).
 - ✅ **Época del hub** (ADR-160): las cajas detectan una restauración del hub y se recuperan solas.
-- **Fase online, pendiente:** verificar el hub en Linux y macOS (`docs/hub-linux-macos-checklist.md`); la nube (F4, ADR-161, en curso: PR1 a PR4; guía `docs/hub-nube-linux.md` sin verificar en un servidor real).
+- **Fase online, pendiente:** verificar el hub en Linux y macOS (`docs/hub-linux-macos-checklist.md`); la nube (F4, ADR-161, cerrada: PR1 a PR5) en un servidor Linux real con la guía `docs/hub-nube-linux.md`; el número de versión de Retail con la nube (`2.x`).
 - **R5** reportes consolidados, preparación multi-sucursal
 - ✅ **1.1.0 — Remitos + Presupuestos** (ADR-044/045/046): integrado en `main`, detrás de flags independientes.
 
@@ -389,7 +391,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 158 | Fase online F2: hub dentro de cada app, multiplataforma, HTTPS autofirmado (generado sin dependencias); caja compartida a F3 | Aceptado — implementado (F2 PR1 a PR7; caja compartida a F3) |
 | 159 | Fase online F3: conflictos desde cualquier caja (`sync.conflictos`), unicidad por renombre, cambios en espera en hub y caja, Linux y macOS con checklist | Aceptado — implementado (F3 PR1 a PR7; Linux y macOS sin verificar) |
 | 160 | Época del hub: las cajas detectan una restauración, reenvían todo lo que tienen (cada fila con su caja de origen) y siguen trabajando; la restauración trae del hub previo cajas, bloques y turno | Aceptado — implementado (PR1 hub, PR2 caja) |
-| 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — en implementación (PR1 a PR4) |
+| 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — implementado (PR1 a PR5; servidor real sin verificar) |
 
 > Detalle completo en `docs/ADR-Log-ferreteria.md`. **Nota:** esta tabla saltea 052–063 (el
 > ADR-Log está más adelantado que este Estado; pendiente de reconciliar).
@@ -450,6 +452,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-15` — **F4 · PR5 — Prueba de punta a punta y cierre (ADR-161)** (rama `feat/f4-cierre`). Paquete `dist-nube` contra Postgres por la red (`pglite-socket`) con cajas reales: semilla, snapshot, sync, pasar de un hub a la nube (15 productos, stock 1333 → 1340 en las dos), 401 para negocio ajeno, `nueva-epoca` en caliente con recuperación sola, Elaborados corto; ~40 ms por sync con cambio. Corregido: `SET TRANSACTION` después del lock rompía el snapshot (500), y la época se relee cada 5 s. Test `pool-pg-real.db.test.ts`. Sin verificar en un servidor Linux real.
 - `2026-12-15` — **F4 · PR4 — Despliegue (ADR-161)** (rama `feat/f4-despliegue`). `clienteSobrePool` con `pg_advisory_xact_lock` por negocio (tercer motor de los tests de contrato, 135 tests); `ejecutarHubNube` (`iniciar` con `/v1/salud`, `huella`, `sistema`, comandos del operador); `certificadoEnCarpeta` compartido; `pnpm nube:build` en Retail (7443) y Elaborados (7444) con `dist-nube/` probado al armarlo; systemd, entorno de ejemplo y copia diaria con `pg_dump`; guía `docs/hub-nube-linux.md` sin verificar en un servidor real.
 - `2026-12-14` — **F4 · PR3 — Varios negocios (ADR-161)** (rama `feat/f4-varios-negocios`). `public.hub_negocio` y un esquema `n_<id>` por negocio (`abrirHubNube`); ruteo `/n/<negocio>` en el servidor con 401 para uno inexistente o dado de baja; `enEsquema` con `SET LOCAL search_path` y la cola compartida; semillas y reenvíos por negocio y caja; límite de pedidos por segundo; comandos del operador (`ejecutarComandoNube`); `normalizarUrlHub` acepta `/n/<negocio>`. Tests de aislamiento por HTTPS y cajas reales de Retail contra la nube. Pantalla de emparejar verificada en la app.
 - `2026-12-14` — **F4 · PR2 — El almacén del hub en Postgres (ADR-161)** (rama `feat/f4-almacen-postgres`). `postgres/` en `@core/hub`: `ClienteSql` (transacciones y savepoints, encolado), `prepararEsquemaPostgres` (DDL del hub, tablas de la app por `ddlPostgres`, valores por defecto con `defaultsPostgres` y los índices leídos de las migraciones; agrega lo que falta al abrir), y almacén, terminales y coordinación. Tests de contrato contra SQLite y PGlite (hub 68 → 116) y paridad con el esquema real de Retail y Elaborados. `pg` pasa al PR4.

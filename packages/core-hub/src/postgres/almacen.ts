@@ -309,6 +309,10 @@ export async function abrirAlmacenHubPostgres(c: ClienteSql, opts: Omit<Opciones
     return { epoca: f.epoca, desde_ms: Number(f.desde_ms), cursor_al_restaurar: f.cursor_al_restaurar == null ? null : Number(f.cursor_al_restaurar) };
   };
   let epocaVigente = await leerEpoca(c);
+  // F4 PR5: en la nube, `nueva-epoca` corre en otro proceso mientras el servidor atiende. La época se vuelve a leer de
+  // la base cada pocos segundos, así las cajas ven el cambio sin reiniciar el servicio.
+  let epocaLeidaMs = Date.now();
+  const RELEER_EPOCA_MS = 5_000;
 
   const aConflicto = (f: Record<string, unknown>): ConflictoHub => ({
     ...(f as unknown as ConflictoHub), id: Number(f['id']), fecha: Number(f['fecha']), resuelto: Number(f['resuelto']),
@@ -342,9 +346,11 @@ export async function abrirAlmacenHubPostgres(c: ClienteSql, opts: Omit<Opciones
     },
 
     async snapshot() {
-      // El cursor y las filas son de un mismo instante: REPEATABLE READ ve la base como estaba al empezar.
+      // El cursor y las filas son de un mismo instante: con el pool, la transacción toma el mismo lock del negocio que sus
+      // escrituras (`clienteSobrePool`), así que nada del negocio se confirma mientras se lee; con una sola conexión, las
+      // transacciones van en cola. (F4 PR5: `SET TRANSACTION ISOLATION LEVEL` acá fallaba en un Postgres real, porque el
+      // pool ya corrió el lock; PGlite no lo detectaba.)
       return c.transaccion(async (tx) => {
-        await tx.ejecutar('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         const cursor = await ultimoCursorEn(tx);
         const out: { tabla: string; filas: Record<string, unknown>[] }[] = [];
         for (const n of [...tablas.keys()].sort()) {
@@ -392,7 +398,10 @@ export async function abrirAlmacenHubPostgres(c: ClienteSql, opts: Omit<Opciones
 
     ultimoCursor: () => ultimoCursorEn(c),
 
-    async epoca() { return epocaVigente; },
+    async epoca() {
+      if (Date.now() - epocaLeidaMs > RELEER_EPOCA_MS) { epocaVigente = await leerEpoca(c); epocaLeidaMs = Date.now(); }
+      return epocaVigente;
+    },
 
     async nuevaEpoca(ahoraMs = Date.now()) {
       await c.transaccion(async (tx) => {
