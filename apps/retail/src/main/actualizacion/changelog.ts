@@ -9,6 +9,14 @@ export interface NotasVersion {
  * Al preparar un release nuevo, agregar acá la entrada de esa versión.
  */
 export const CHANGELOG: Record<string, NotasVersion> = {
+  '2.1.0': {
+    titulo: 'Novedades de la versión 2.1.0',
+    notas: [
+      'Servidor en internet: en vez de una PC del local, las cajas pueden sincronizar con un servidor en la nube. Sirve para negocios sin una PC fija que haga de servidor o con cajas fuera del local.',
+      'Para emparejar una caja con la nube se usa la dirección completa que te dan (por ejemplo https://servidor:7443/n/mi-negocio); en la red local sigue alcanzando con la IP o el nombre de la PC.',
+      'Un negocio que ya trabaja con el servidor del local puede pasarse a la nube sin perder datos.',
+    ],
+  },
   '2.0.0': {
     titulo: 'Novedades de la versión 2.0.0',
     notas: [
