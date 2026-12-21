@@ -10,7 +10,7 @@ El mapa de versiones vigente es el de ADR-148. Cada app tiene su propia línea d
   la última versión publicada ahí.
 - **Antes del monorepo (hasta 1.1.1):** el código vivía en `jsinesi-hash/ferreteria-app`.
 
-**Estado del feed (2026-12-14):** ofrece **2.0.0**. Antes de publicarla se probó la actualización sobre una base de 1.1.1 con
+**Estado del feed (2026-12-21):** ofrece **2.1.0** (antes, 2.0.0 desde el 2026-12-14). Antes de publicarla se probó la actualización sobre una base de 1.1.1 con
 datos: pasa de 50 a 64 migraciones y conserva productos, clientes, ventas, movimientos, stock e integridad; los montos
 pasan exactos a centavos. En el feed también quedaron 1.2.0 y 2.0.0-beta (como versión de prueba).
 
@@ -27,6 +27,7 @@ firmados (Windows muestra «Windows protegió tu PC»).
 | 1.2.0 | 2026-11-16 | `retail-v1.2.0` | **Cierre de Retail offline:** base multi-rubro, seguridad y RBAC editable | ADR-091…148 |
 | 2.0.0-beta | 2026-11-23 | `retail-v2.0.0-beta` | **Versión distribuida (red local):** varias cajas con un servidor en el local | ADR-149…158 |
 | 2.0.0 | 2026-12-08 | `retail-v2.0.0` | **Operación distribuida:** conflictos, indicador, caja compartida, backup del servidor y recuperación tras restaurarlo | ADR-155, 159, 160 |
+| 2.1.0 | 2026-12-21 | `retail-v2.1.0` | **Servidor en la nube:** las cajas sincronizan con un servidor en internet, con varios negocios por servidor | ADR-161 |
 
 ### 1.0.0 — Estable pre-ARCA (R1 + R3)
 - **Núcleo local:** se vende y se trabaja sin internet. Incluye:
@@ -87,11 +88,19 @@ firmados (Windows muestra «Windows protegió tu PC»).
 - **Backup diario del servidor,** y recuperación automática de las cajas si se lo restaura (ADR-160).
 - Sigue funcionando sola, sin servidor, si no se empareja.
 
+### 2.1.0 — Servidor en la nube
+- **Hub en internet (ADR-161):** un servidor Linux con Postgres atiende a varios negocios, cada uno con sus datos aparte.
+- **En la caja:** se empareja con la dirección del negocio (`https://servidor:7443/n/<negocio>`); el resto funciona igual que con el servidor del local.
+- **Pasar de la red local a la nube** sin perder datos, y cajas fuera del local (acceso remoto, ADR-156).
+- **El servidor** se arma con `pnpm nube:build` y se instala con la guía `docs/hub-nube-linux.md` (systemd, copias diarias con `pg_dump`). Probado de punta a punta en la PC de desarrollo; **sin verificar todavía en un servidor real**.
+- Es un hub o el otro: un negocio usa el servidor del local o el de la nube, no los dos.
+
 ## Elaborados (`elaborados-client`, heladería)
 
 | Versión | Fecha | Tag | Alcance | ADRs |
 |---|---|---|---|---|
 | 1.0.0 | 2026-10-15 | `elaborados-v1.0.0` | Primera versión: POS con sabores, producción, compras, listas de precio, reportes | ADR-092…113 |
+| 2.0.0 | 2026-12-21 | `elaborados-v2.0.0` | **Versión distribuida:** varias cajas con un servidor en el local o en la nube, dinero en centavos | ADR-149…161 |
 
 ### 1.0.0 — Primera versión
 - **POS:** categorías, sabores con mínimo, máximo y recargo, pedidos en espera y para llevar, anulación con Supervisor.
@@ -101,7 +110,15 @@ firmados (Windows muestra «Windows protegió tu PC»).
 - **Datos demo** gestionables.
 - **Instalación manual** con NSIS; no tiene feed de actualización.
 
+### 2.0.0 — Versión distribuida
+El mismo salto que hizo Retail al pasar a varias cajas (1.2 → 2.0).
+- **Varias cajas con los mismos datos:** un servidor en una PC del local («Servidor en esta PC») o en la nube.
+- Cada caja sigue vendiendo sin red y se pone al día sola.
+- **Conflictos** para el Supervisor, **indicador de sync**, **caja compartida** y **backup del servidor** con recuperación de las cajas tras restaurarlo.
+- **Dinero en centavos** (ADR-157): al actualizar, la base se migra sola y los montos pasan exactos.
+- Sin servidor, funciona sola como 1.0.0.
+- **Instalación manual** con NSIS, como 1.0.0: no tiene feed de actualización.
+
 ## Pendiente
 - **Retail 1.3.0:** fiscal ARCA (R2; ADR-013 sigue abierto).
-- **F4, el hub en la nube (ADR-161):** en curso. Va a salir en una versión `2.x` de Retail.
-- **Elaborados:** en `main` ya tiene la fase online (cajas en red local, conflictos, caja compartida), pero su versión sigue en 1.0.0. Falta decidir qué número lleva.
+- **Servidor en la nube:** verificar la instalación en un servidor Linux real con `docs/hub-nube-linux.md`.

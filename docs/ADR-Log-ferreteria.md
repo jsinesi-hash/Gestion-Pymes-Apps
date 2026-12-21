@@ -5163,6 +5163,8 @@ Tercer lote de la migración de ADR-125. **Alcance:** 13 modales en 8 archivos d
 
 **Alternativas.** `1.1.2` sin tocar el mapa → descartada: escondería un salto de funcionalidades como si fueran solo correcciones.
 
+**Actualización (2026-12-21): números de la fase online.** Publicadas Retail **2.0.0-beta** (F2) y **2.0.0** (F3 y época) el 2026-12-14. El hub en la nube (F4, ADR-161) sale como Retail **2.1.0**: funcionalidad nueva y compatible (la caja solo suma la URL `/n/<negocio>`; el servidor es un paquete aparte), no un salto mayor. Elaborados, que seguía en 1.0.0 con la fase online y los centavos ya en `main`, pasa a **2.0.0**: el mismo salto que hizo Retail al volverse multi-caja, con migración de datos. Decisión del usuario. `R5` sigue en `2.x`; el fiscal ARCA (1.3.0 en el mapa original) queda con número a decidir, como ya anotaba el mapa.
+
 ---
 
 ## ADR-149 — Fase online F0: base de datos del hub y verificación automática de B3
