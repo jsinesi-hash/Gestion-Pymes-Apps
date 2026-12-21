@@ -789,9 +789,9 @@ electrónicos.
 
 ---
 
-## 13. Auditoría de mejoras UX / Seguridad (backlog vigente)
+## 13. Auditoría de mejoras UX / Seguridad (ejecutada)
 
-Hay una auditoría de mejoras priorizadas (carga de productos/precios, manejo de errores,
+Las tres fases se implementaron (ADR-077 a ADR-080); esta sección queda como referencia. Hubo una auditoría de mejoras priorizadas (carga de productos/precios, manejo de errores,
 búsqueda, navegación, perfil y seguridad) con su backlog y plan de ejecución por fases:
 
 - `docs/prompts-fases-mejoras-ux.md` — prompts autónomos por fase (Fase 1/2/3) para ejecutar
@@ -799,4 +799,4 @@ búsqueda, navegación, perfil y seguridad) con su backlog y plan de ejecución 
 - `docs/research-ux-best-practices.md` — buenas prácticas de la industria y fuentes que
   respaldan cada mejora (errores de formulario, importación de datos, paleta Ctrl+K, patrones POS).
 
-Al retomar cualquiera de esas mejoras, empezar por esos dos archivos.
+Para una mejora nueva del mismo tipo, esos dos archivos siguen sirviendo de punto de partida.

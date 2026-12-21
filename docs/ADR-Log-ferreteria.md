@@ -5498,6 +5498,8 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 **Cierre de F3 y de la fase online en la red local (2026-11-30).** Con F1 (preparación local), F2 (hub, emparejar, sync, coordinadora, bloques, el hub como servicio) y F3 (conflictos consultables y resolubles, indicador, caja compartida, backup del hub, convivencia de versiones), un negocio puede trabajar con varias cajas y un servidor en su red local. Pendientes de la fase: verificar Linux y macOS con el checklist, la época del hub para la restauración y la nube (F4, PostgreSQL).
 
+**Corrección (2026-12-21): el chip de caja.** El chip «Caja activa» de la barra superior, anotado en el cierre de F3 como fijo, ahora refleja el estado real: `ChipCaja` (`@core/ui`, `shell/ChipCaja.tsx`) lee `caja.getActiva` —en caja compartida, el turno abierto del negocio (ADR-155 §3)— y muestra «Caja abierta» o «Caja cerrada». Se relee al cambiar de pantalla y cada 5 s, igual que el indicador de sync; si la consulta falla no dibuja nada. Con `caja.operar` es un botón que lleva a Caja; sin el permiso, solo muestra el estado.
+
 ## ADR-160 — Época del hub: las cajas detectan una restauración y reenvían lo que tienen
 
 **Estado:** Aceptado (decisiones del usuario del 2026-12-01) · **Fecha:** 2026-12-01 · **Fase:** fase online, después de F3 (plan `docs/superpowers/plans/2026-12-01-epoca-del-hub.md`) · **Corrige:** el hallazgo de F3 PR7 sobre `restaurar-backup`.
