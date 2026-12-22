@@ -31,11 +31,11 @@ describe('AvisoCertificado', () => {
 
   it('cuenta las facturas pendientes, con o sin aviso del certificado', async () => {
     montar({ dias: 400, pendientes: 1 });
-    expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('1 factura pendiente');
+    expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('1 comprobante pendiente');
     expect(screen.queryByTestId('aviso-certificado')).toBeNull();
     cleanup();
     montar({ dias: null, pendientes: 3 });
-    expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('3 facturas pendientes');
+    expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('3 comprobantes pendientes');
     expect(screen.getByTestId('aviso-certificado')).toBeInTheDocument();
   });
 

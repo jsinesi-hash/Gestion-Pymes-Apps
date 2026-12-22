@@ -12,6 +12,7 @@ import { iniciarSimuladorArca, type SimuladorArca } from '../arca/simulador/serv
 import { confirmarVenta } from '../venta/confirmar-venta';
 import { anularVenta } from '../venta/anular-venta';
 import { getSession } from '../auth/session';
+import { texto, todos } from '../arca/xml';
 import { crearServicioArca, simuladorDesdeEntorno, type DepsArca } from './arca';
 
 const CUIT = '30711111111';
@@ -361,19 +362,141 @@ describe('facturar al vender', () => {
     expect(s.aviso()).toMatchObject({ pendientes: 0 });
   });
 
-  it('anular una facturada, una en duda o la de otra caja: no, y la venta queda como estaba', async () => {
-    const s = await lista();
-    const facturada = vender();
-    await s.procesar();
-    expect(() => anular(facturada)).toThrow('VENTA_FACTURADA');
-    const enDuda = vender();
-    sim.fallar('corte_despues');
-    await s.procesar();
-    expect(() => anular(enDuda)).toThrow('FACTURA_EN_CURSO');
-    expect(() => s.guardarEmisor({ ...completo, cuit: '20-11111111-2' })).toThrow('ARCA_ENVIO_EN_CURSO');
-    db.delete(schema.comprobante_envio).run();
-    expect(() => anular(enDuda)).toThrow('FACTURA_DE_OTRA_CAJA');
-    expect(db.select().from(schema.venta).all().map((v) => v.estado)).toEqual(['confirmada', 'confirmada']);
+  describe('notas', () => {
+    const CREDENCIALES = { nombre_usuario: 'admin', password: 'admin1234' };
+    const notas = () => facturas().filter((c) => c.tipo === 'nota_credito' || c.tipo === 'nota_debito');
+    const asociado = (n: number) => {
+      const a = todos(sim.comprobantes[n]!.detalle, 'CbtesAsoc', 'CbteAsoc')[0]!;
+      return ['Tipo', 'PtoVta', 'Nro'].map((k) => Number(texto(a, k)));
+    };
+    const debito = (venta_id: string, extra = {}) => ({ venta_id, importe_centavos: 1_210, alicuota: 21, motivo: 'Flete', medio_pago: 'efectivo', supervisor_credenciales: CREDENCIALES, ...extra });
+    const movimientos = (tipo: string) => db.select().from(schema.movimiento_caja).where(eq(schema.movimiento_caja.referencia_tipo, tipo)).all().map((m) => [m.tipo, m.forma_pago, m.monto_centavos]);
+
+    it('anular una facturada: sale la nota de crédito por el total, asociada, una sola vez', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      anular(id);
+      expect(notas()).toMatchObject([{ tipo: 'nota_credito', cbte_tipo: 8, estado: 'pendiente_cae', numero: null, cae: null, motivo: 'error' }]);
+      const f = (await s.factura({ venta_id: id, esperar: true }))!;
+      expect(f).toMatchObject({ estado: 'autorizado', venta_anulada: true, notas: [{ estado: 'autorizado', cbte_tipo: 8, numero: 1, importe_total_centavos: 12_100 }] });
+      await s.procesar();
+      await s.procesar();
+      expect(sim.comprobantes).toHaveLength(2);
+      expect(asociado(1)).toEqual([6, 4, 1]);
+      const iva = db.select().from(schema.comprobante_iva).where(eq(schema.comprobante_iva.comprobante_id, notas()[0]!.id)).all();
+      expect(iva).toMatchObject([{ alicuota_id: 5, base_centavos: 10_000, importe_centavos: 2_100 }]);
+    });
+
+    it('en duda y había quedado autorizada: primero se resuelve y después sale la nota', async () => {
+      const s = await lista();
+      const id = vender();
+      sim.fallar('corte_despues');
+      await s.procesar();
+      expect(() => s.guardarEmisor({ ...completo, cuit: '20-11111111-2' })).toThrow('ARCA_ENVIO_EN_CURSO');
+      anular(id);
+      expect(notas()).toEqual([]);
+      await s.probar(); // saltea la espera
+      await s.procesar();
+      expect(facturas().map((c) => [c.cbte_tipo, c.estado])).toEqual([[6, 'autorizado'], [8, 'autorizado']]);
+      expect(sim.comprobantes).toHaveLength(2);
+    });
+
+    it('en duda y ARCA nunca la otorgó: queda anulada, sin pedirla de nuevo', async () => {
+      const s = await lista();
+      const id = vender();
+      sim.fallar('corte_antes');
+      await s.procesar();
+      anular(id);
+      await s.probar();
+      await s.procesar();
+      expect(facturas().map((c) => c.estado)).toEqual(['anulado']);
+      expect(sim.comprobantes).toEqual([]);
+    });
+
+    it('anulada desde otra caja: la nota la pide la que facturó, cuando se entera; las demás no hacen nada', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      const marca = db.select().from(schema.comprobante_envio).get()!;
+      db.delete(schema.comprobante_envio).run(); // esta caja no facturó
+      anular(id);
+      await s.procesar();
+      expect(notas()).toEqual([]);
+      expect(await s.factura({ venta_id: id })).toMatchObject({ estado: 'autorizado', venta_anulada: true, notas: [] });
+      db.insert(schema.comprobante_envio).values(marca).run(); // la que facturó
+      await s.procesar();
+      expect(notas()).toMatchObject([{ estado: 'autorizado' }]);
+    });
+
+    it('la nota de crédito impresa: comprobante asociado y las líneas de la venta', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      anular(id);
+      const f = (await s.factura({ venta_id: id, esperar: true }))!;
+      expect(s.facturaImpresa({ venta_id: id, comprobante_id: f.notas[0]!.id })).toMatchObject({ cbte_tipo: 8, numero: 1, concepto: null, asociado: { cbte_tipo: 6, punto_venta: 4, numero: 1 } });
+      expect(s.facturaImpresa({ venta_id: id })).toMatchObject({ cbte_tipo: 6, asociado: null });
+      expect(s.facturaImpresa({ venta_id: 'otra', comprobante_id: f.notas[0]!.id })).toBeNull();
+    });
+
+    it('nota de débito al contado: sale asociada y suma un ingreso de caja', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      s.notaDebito(debito(id));
+      const f = (await s.factura({ venta_id: id, esperar: true }))!;
+      expect(f.notas).toMatchObject([{ estado: 'autorizado', cbte_tipo: 7, importe_total_centavos: 1_210, motivo: 'Flete' }]);
+      expect(asociado(1)).toEqual([6, 4, 1]);
+      expect(movimientos('nota_debito')).toEqual([['ingreso', 'efectivo', 1_210]]);
+      expect(s.facturaImpresa({ venta_id: id, comprobante_id: f.notas[0]!.id })).toMatchObject({ concepto: 'Flete', medios_pago: ['efectivo'], importes: { netoCentavos: 1_000, ivaCentavos: 210 } });
+    });
+
+    it('nota de débito en cuenta corriente: suma un cargo; sobre el límite, no', async () => {
+      const s = await lista();
+      const id = vender('ri');
+      await s.procesar();
+      expect(() => s.notaDebito(debito(id, { medio_pago: 'cuenta_corriente' }))).toThrow('CCC_NO_DISPONIBLE');
+      const now = new Date();
+      db.insert(schema.cuenta_corriente_cliente).values({ id: 'cc', cliente_id: 'ri', saldo_centavos: 100, limite_credito_centavos: 0, origin_id: 'C1', updated_at: now }).run();
+      s.notaDebito(debito(id, { medio_pago: 'cuenta_corriente' }));
+      expect(db.select().from(schema.movimiento_cuenta_corriente).all()).toMatchObject([{ tipo: 'cargo', motivo: 'nota_debito', monto_centavos: 1_210, saldo_resultante_centavos: 1_310 }]);
+      expect(movimientos('nota_debito')).toEqual([]);
+    });
+
+    it('anular una venta con nota de débito: acredita las dos y devuelve también lo cobrado por la nota', async () => {
+      const s = await lista();
+      const id = vender('ri');
+      await s.procesar();
+      const now = new Date();
+      db.insert(schema.cuenta_corriente_cliente).values({ id: 'cc', cliente_id: 'ri', saldo_centavos: 0, limite_credito_centavos: 0, origin_id: 'C1', updated_at: now }).run();
+      s.notaDebito(debito(id));
+      s.notaDebito(debito(id, { medio_pago: 'cuenta_corriente' }));
+      await s.procesar();
+      anular(id);
+      await s.procesar();
+      expect(notas().filter((c) => c.tipo === 'nota_credito').map((c) => [c.cbte_tipo, c.estado, c.importe_total_centavos]).sort()).toEqual([[3, 'autorizado', 1_210], [3, 'autorizado', 1_210], [3, 'autorizado', 12_100]]);
+      expect(movimientos('anulacion_venta')).toEqual([['egreso', 'efectivo', 12_100], ['egreso', 'efectivo', 1_210]]);
+      expect(db.select().from(schema.cuenta_corriente_cliente).get()!.saldo_centavos).toBe(0);
+    });
+
+    it('nota de débito: qué se controla antes de hacer nada', async () => {
+      const s = await lista();
+      const id = vender();
+      expect(() => s.notaDebito(debito(id))).toThrow('FACTURA_SIN_CAE');
+      await s.procesar();
+      expect(() => s.notaDebito(debito(id, { importe_centavos: 0 }))).toThrow('VALIDATION:importe_centavos');
+      expect(() => s.notaDebito(debito(id, { alicuota: 19 }))).toThrow('VALIDATION:alicuota');
+      expect(() => s.notaDebito(debito(id, { motivo: ' ' }))).toThrow('VALIDATION:motivo');
+      expect(() => s.notaDebito(debito(id, { importe_centavos: 1_000_000 }))).toThrow('RECEPTOR_SIN_IDENTIFICAR');
+      expect(() => s.notaDebito(debito(id, { supervisor_credenciales: { nombre_usuario: 'admin', password: 'x' } }))).toThrow('SUPERVISOR_INVALIDO');
+      db.update(schema.caja).set({ estado: 'cerrada' }).run();
+      expect(() => s.notaDebito(debito(id))).toThrow('CAJA_REQUERIDA');
+      loginAsOperador(db);
+      expect(() => s.notaDebito(debito(id))).toThrow('FORBIDDEN');
+      expect(notas()).toEqual([]);
+      expect(movimientos('nota_debito')).toEqual([]);
+    });
   });
 
   it('apagarla no abandona lo pendiente', async () => {

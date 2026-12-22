@@ -62,6 +62,7 @@ export const POLITICAS_CANALES_CORE: PoliticasCanales = {
   'arca:encender': 'permiso:config.fiscal',
   'arca:factura': 'sesion',
   'arca:facturaImpresa': 'sesion',
+  'arca:notaDebito': 'permiso:comprobante.nota_debito',
   'arca:aviso': 'sesion',
 
   'caja:abrir': 'permiso:caja.operar',

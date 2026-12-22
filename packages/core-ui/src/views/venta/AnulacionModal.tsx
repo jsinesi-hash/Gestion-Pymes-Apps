@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { SupervisorAuthModal } from '../caja/SupervisorAuthModal';
 import { bridge } from '../../bridge';
+import { useFacturaVenta } from './FacturaVenta';
 
 type Props = {
   ventaId: string;
@@ -15,6 +16,7 @@ export function AnulacionModal({ ventaId, onSuccess, onCancel }: Readonly<Props>
   const [motivo, setMotivo] = useState('');
   const [step, setStep] = useState<Step>('motivo');
   const [error, setError] = useState<string | null>(null);
+  const { factura } = useFacturaVenta(ventaId);
 
   function handleContinuar() {
     if (!motivo.trim()) { setError('El motivo es obligatorio'); return; }
@@ -38,7 +40,7 @@ export function AnulacionModal({ ventaId, onSuccess, onCancel }: Readonly<Props>
   return (
     <Modal titulo="Anular venta" onClose={onCancel} ocultarCerrar>
       <div className="modal-body">
-        <p className="text-muted text-sm">Esta acción es irreversible. Se revertirán stock y caja.</p>
+        <p className="text-muted text-sm">Esta acción es irreversible. Se revertirán stock y caja.{factura?.estado === 'autorizado' && ' La venta está facturada: sale una nota de crédito por el total.'}</p>
         <div className="field">
           <label htmlFor="anulacion-motivo">Motivo</label>
           <input id="anulacion-motivo" className="input" type="text" placeholder="Motivo de anulación"

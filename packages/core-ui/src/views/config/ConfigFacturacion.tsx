@@ -3,6 +3,7 @@ import type { EmisorArca, EstadoArca, PruebaArca } from '@core/preload';
 import type { FormatoFactura } from '@ferreteria/shared';
 import { useAuth } from '../../auth/AuthContext';
 import { bridge } from '../../bridge';
+import { aCentavos } from '../../lib/importe';
 import { traducirError } from '../../lib/errores';
 import { QUE_HACER } from '../../lib/facturaArca';
 import { rutearCampoError } from '../../lib/rutearCampoError';
@@ -25,13 +26,6 @@ const IDS: Record<string, string> = {
 const fecha = (ms: number) => new Date(ms).toLocaleDateString('es-AR');
 const enPesos = (centavos: number | null) => (centavos === null ? '' : (centavos / 100).toLocaleString('es-AR', { minimumFractionDigits: 2 }));
 
-/** «10.000,50» → 1000050. Vacío = sin cargar. */
-function aCentavos(texto: string): number | null {
-  const t = texto.trim();
-  if (!t) return null;
-  if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$/.test(t)) throw new Error('VALIDATION:monto_identificar_centavos:TIPO');
-  return Math.round(Number(t.replaceAll('.', '').replace(',', '.')) * 100);
-}
 
 const PASOS: Record<PruebaArca['pasos'][number]['paso'], { nombre: string; ok: (m: string) => string; falta: string }> = {
   servidor: { nombre: 'Servidor de ARCA', ok: () => 'ARCA responde.', falta: 'Sin probar.' },
@@ -127,7 +121,9 @@ export function ConfigFacturacion() {
   }
 
   const guardarEmisor = (ev: React.FormEvent) => { ev.preventDefault(); void accion('emisor', async () => {
-    const e: EstadoArca = await bridge().arca.guardarEmisor({ ...form, monto_identificar_centavos: aCentavos(monto) });
+    const centavos = aCentavos(monto);
+    if (Number.isNaN(centavos)) throw new Error('VALIDATION:monto_identificar_centavos:TIPO');
+    const e: EstadoArca = await bridge().arca.guardarEmisor({ ...form, monto_identificar_centavos: centavos });
     setForm(e.emisor); setMonto(enPesos(e.emisor.monto_identificar_centavos));
     return e;
   }, 'Datos del negocio guardados.'); };

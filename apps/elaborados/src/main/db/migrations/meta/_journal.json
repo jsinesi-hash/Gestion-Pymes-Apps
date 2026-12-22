@@ -176,6 +176,13 @@
       "when": 1797984000000,
       "tag": "0024_adr162_factura_impresa",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798070400000,
+      "tag": "0025_adr162_notas",
+      "breakpoints": true
     }
   ]
 }

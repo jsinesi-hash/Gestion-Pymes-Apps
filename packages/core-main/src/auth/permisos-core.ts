@@ -21,6 +21,8 @@ export const PERMISOS_CORE: readonly PermisoDef[] = [
   { codigo: 'ctacte.autorizar_exceso',   modulo: 'cuentas' },
   // F3 PR1 (ADR-159): revisar y resolver los conflictos de sincronización. Solo Supervisor.
   { codigo: 'sync.conflictos',           modulo: 'admin' },
+  // R2 PR6 (ADR-162): cobrar un importe más sobre una venta facturada. Solo Supervisor.
+  { codigo: 'comprobante.nota_debito',   modulo: 'ventas' },
 ];
 
 export const OPERADOR_PERMISOS_CORE: readonly string[] = [
