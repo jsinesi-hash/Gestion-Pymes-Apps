@@ -167,8 +167,8 @@ Esquema ([WSAA-ET] «Generación del documento del TRA»):
   certificado agregado, firmante con **SHA-256** y atributos firmados `contentType` (data),
   `messageDigest` y `signingTime`; salida DER en Base64.
 - **Conclusión:** SHA-256 funciona en la práctica (lo usan la librería y el ejemplo del propio manual de
-  ARCA); la especificación 1.2.2 todavía menciona SHA1. Usamos SHA-256 y lo confirmamos con la primera
-  llamada real a homologación. Lo que se manda a `loginCms` es el Base64 del DER, sin las líneas
+  ARCA); la especificación 1.2.2 todavía menciona SHA1. Usamos SHA-256. **Confirmado el 2026-12-22** en homologación con un
+  certificado inventado: con la firma bien hecha WSAA responde `cms.cert.untrusted`, y alterada, `cms.sign.invalid`. Lo que se manda a `loginCms` es el Base64 del DER, sin las líneas
   `-----BEGIN CMS-----` ([WSAA-MD] §9, notas).
 
 ### 3.3 `loginCms`
@@ -293,7 +293,7 @@ Campos de `FECAEDetRequest` ([FE] «Mensaje de solicitud» de FECAESolicitar):
 | `FchServDesde`, `FchServHasta`, `FchVtoPago` | N | Solo concepto 2/3. |
 | `MonId`, `MonCotiz` | S / N | `PES` y cotización 1 (`10039`). |
 | `CanMisMonExt` | N | Con `PES`, no se informa o va `N` (`10241`). |
-| `CondicionIVAReceptorId` | **S (RG 5616)** | El manual lo lista como N, pero el código `10246` rechaza si falta, y el historial 4.0 dice que es opcional desde el 6/4/2025 «hasta tanto entre en vigencia su obligatoriedad». Valores por clase en la tabla de §4.6. |
+| `CondicionIVAReceptorId` (va después de `CanMisMonExt` y antes de `CbtesAsoc`, WSDL vigente leído el 2026-12-22) | **S (RG 5616)** | El manual lo lista como N, pero el código `10246` rechaza si falta, y el historial 4.0 dice que es opcional desde el 6/4/2025 «hasta tanto entre en vigencia su obligatoriedad». Valores por clase en la tabla de §4.6. |
 | `CbtesAsoc` | N | Ver §4.5. |
 | `Tributos` | N | Obligatorio si `ImpTrib` > 0 (`10024`). |
 | `Iva` (`AlicIva`: `Id`, `BaseImp`, `Importe`) | N | **No se informa en C.** Un registro por alícuota, sin repetir `Id` (`10022`). Si `ImpIVA` = 0 en A/B, solo con `Id` 3 (0 %). |
@@ -341,7 +341,7 @@ Tabla de [FE] «Condición Frente al IVA del receptor» (qué códigos acepta ca
 
 \* La tabla impresa alinea mal las columnas en la extracción de texto: las marcas de C para 1, 6, 13 y 16
 caen bajo la columna «49 – Bienes usados». **HUECO:** confirmar con `FEParamGetCondicionIvaReceptor`
-(parámetro opcional `Cmp_Clase`: A, B, C, ALEY o 49; `10244`) en homologación.
+(parámetro opcional `ClaseCmp` en el WSDL vigente; `Cmp_Clase` es el campo de la respuesta: A, B, C, ALEY o 49; `10244`) en homologación.
 
 Nuestro `cliente.condicion_fiscal` tiene cuatro valores (RI, Monotributo, Consumidor Final, Exento): se
 mapean a 1, 6, 5 y 4. Los demás códigos no tienen equivalente en el esquema actual.
@@ -471,7 +471,7 @@ suite nunca le pega a ARCA.
 1. Vigencia de los certificados (§2.5).
 2. Trámite exacto de alta del punto de venta para web services (§2.3).
 3. Dominios `afip.gov.ar` vs `arca.gov.ar` (§3.3).
-4. SHA-256 vs el «SHA1+RSA» de la especificación 1.2.2 (§3.2): confirmar en la primera llamada.
+4. ~~SHA-256 vs el «SHA1+RSA» de la especificación 1.2.2~~: cerrado, WSAA acepta SHA-256 (§3.2).
 5. Códigos de comprobante y alícuotas: verificar contra las tablas de referencia (§4.4).
 6. ~~Obligatoriedad de `CbtesAsoc`~~: cerrado, es obligatorio (§4.5).
 7. Columna C de la tabla de condición IVA (§4.6).

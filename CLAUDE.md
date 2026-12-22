@@ -66,7 +66,7 @@ packages/
   core-db/         # @core/db     — esquema Drizzle universal + factory createDb/runMigrations
   core-ui/         # @core/ui     — design system + AppShell/vistas universales (renderer-only)
   core-main/       # @core/main   — plomería del main: auth/RBAC, runSeed, registerCoreHandlers,
-                    #   caja/cta-cte/cliente/backup/restore/export/geo (main-only)
+                    #   caja/cta-cte/cliente/backup/restore/export/geo (main-only); `arca/` = cliente de ARCA (ADR-162)
   core-preload/    # @core/preload — createBridge (único contextBridge.exposeInMainWorld universal)
   core-hub/        # @core/hub    — hub de sync de la fase online (ADR-158): almacén genérico que recibe
                     #   el esquema, las migraciones y el registro de sync de la app (solo Node)

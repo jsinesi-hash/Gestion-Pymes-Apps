@@ -4,6 +4,7 @@ import { defineConfig } from 'vitest/config';
 // y corren aparte con `scripts/test-node.cjs` (vitest.node.config.ts).
 export default defineConfig({
   test: {
+    setupFiles: ['src/testing/sin-red.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/*.db.test.ts'],
   },
 });

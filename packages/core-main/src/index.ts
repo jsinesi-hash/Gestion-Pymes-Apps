@@ -64,3 +64,4 @@ export * from './caja-tardios';
 export * from './sync/coordinacion';
 export * from './sync/hub-local';
 export * from './ipc/sync';
+export * from './arca/index';
