@@ -19,6 +19,14 @@ export const CLAVES_NEGOCIO_CORE = [
   'pos.ventas_en_espera.ttl_horas',
   'bloqueo_inactividad_habilitado',
   'bloqueo_inactividad_minutos',
+  // R2 (ADR-162): datos del emisor. El flag, el punto de venta y el ambiente son de cada terminal.
+  'arca_condicion_iva',
+  'arca_cuit',
+  'arca_domicilio_comercial',
+  'arca_ingresos_brutos',
+  'arca_inicio_actividades',
+  'arca_monto_identificar_centavos',
+  'arca_razon_social',
 ] as const;
 
 /** Valor de una clave: primero la configuración del negocio, después la de la terminal. */
@@ -31,10 +39,10 @@ export function leerParametro(db: DbConfig, clave: string): string | null {
   return local?.valor ?? null;
 }
 
-/** Lee una clave numérica; si falta o no es un número, devuelve `def`. */
+/** Lee una clave numérica; si falta, está vacía o no es un número, devuelve `def`. */
 export function leerParametroNumero(db: DbConfig, clave: string, def: number): number {
   const v = leerParametro(db, clave);
-  const n = v == null ? Number.NaN : Number(v);
+  const n = v == null || v.trim() === '' ? Number.NaN : Number(v);
   return Number.isFinite(n) ? n : def;
 }
 

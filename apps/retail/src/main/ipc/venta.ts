@@ -180,6 +180,9 @@ function aplicarLineasRetail(tx: Tx, payload: VentaConfirmarPayload, ctx: Aplica
   for (const linea of payload.lineas) {
     const factorAplicado = linea.factor_a_stock_aplicado ?? 1.0;
     const cantidadStockLinea = linea.cantidad * factorAplicado;
+    const impuesto = tx.select({ tipo: schema.impuesto.tipo }).from(schema.producto)
+      .innerJoin(schema.impuesto, eq(schema.impuesto.id, schema.producto.impuesto_id))
+      .where(eq(schema.producto.id, linea.producto_id)).get();
 
     tx.insert(schema.venta_detalle).values({
       id: generateId(),
@@ -190,6 +193,7 @@ function aplicarLineasRetail(tx: Tx, payload: VentaConfirmarPayload, ctx: Aplica
       precio_unitario_centavos: linea.precio_unitario_centavos,
       descuento_linea: linea.descuento_linea,
       alicuota_iva: linea.alicuota_iva,
+      impuesto_tipo: impuesto?.tipo ?? null,
       subtotal_centavos: linea.subtotal_centavos,
       presentacion_id: linea.presentacion_id ?? null,
       factor_a_stock_aplicado: factorAplicado,

@@ -104,7 +104,7 @@ describe('registroSyncCore', () => {
       .filter(([, e]) => e.tipo === 'libro')
       .map(([t]) => t)
       .sort();
-    expect(libros).toEqual(['movimiento_caja', 'movimiento_cuenta_corriente', 'venta_pago']);
+    expect(libros).toEqual(['comprobante_iva', 'movimiento_caja', 'movimiento_cuenta_corriente', 'venta_pago']);
   });
 
   it('el último acceso del usuario es local: entrar en dos cajas no es un conflicto (F3 PR1)', () => {

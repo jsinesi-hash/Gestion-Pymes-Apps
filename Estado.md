@@ -3,7 +3,11 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-21 (**Chip de caja y pendientes** — rama `fix/chip-caja-y-pendientes`: el chip de la barra superior decía «Caja activa» siempre; ahora `ChipCaja` (`@core/ui`) lee `caja.getActiva` y dice «Caja abierta» o «Caja cerrada», se relee al cambiar de pantalla y cada 5 s (caja compartida), y lleva a Caja con un clic a quien tiene `caja.operar`. Verificado en la app: con la caja cerrada dice «Caja cerrada»; al abrirla pasa a «Caja abierta» en medio segundo. Se corrigieron dos textos viejos: §13 de `CLAUDE.md` (la auditoría de UX ya se ejecutó, ADR-077 a 080) y el pendiente del número de versión con la nube (es 2.1.0, publicada).)
+**Última actualización:** 2026-12-22 (**R2 · PR1 — Datos e importes** (ADR-162) — rama `feat/r2-pr1-datos-importes`: plan aprobado. Letra, códigos, documento e importes fiscales en `@ferreteria/shared` (la suma da exactamente el total de la venta); columnas fiscales de `comprobante`, `comprobante_iva`, cola local `comprobante_envio`, tipo de impuesto en la línea de venta y configuración `arca_*` en las dos apps, con migraciones aditivas. Flag `facturacion_arca_habilitada` apagado, sin efecto visible. Una caja que se actualiza tarde no pisa los datos del emisor. → siguiente: PR2, cliente de ARCA y simulador.)
+
+**Anterior:** 2026-12-21 (**R2 fiscal: diseño y plan** — sin código. ADR-013 cerrado: cada caja habla con ARCA con su punto de venta y su certificado; sin internet, ticket interno y la factura después. ADR-162: integración directa que replica el flujo de Afip SDK sin depender de él. Referencia en `docs/arca-referencia-wsaa-wsfe.md` y plan de 8 PRs en `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`, aprobado el 2026-12-22. Verificado: `FEDummy` responde desde el Electron del proyecto en los dos ambientes. Falta un certificado de homologación. → siguiente: aprobar el plan y PR1, datos e importes.)
+
+**Anterior:** 2026-12-21 (**Chip de caja y pendientes** — rama `fix/chip-caja-y-pendientes`: el chip de la barra superior decía «Caja activa» siempre; ahora `ChipCaja` (`@core/ui`) lee `caja.getActiva` y dice «Caja abierta» o «Caja cerrada», se relee al cambiar de pantalla y cada 5 s (caja compartida), y lleva a Caja con un clic a quien tiene `caja.operar`. Verificado en la app: con la caja cerrada dice «Caja cerrada»; al abrirla pasa a «Caja abierta» en medio segundo. Se corrigieron dos textos viejos: §13 de `CLAUDE.md` (la auditoría de UX ya se ejecutó, ADR-077 a 080) y el pendiente del número de versión con la nube (es 2.1.0, publicada).)
 
 **Anterior:** 2026-12-21 (**Versiones Retail 2.1.0 y Elaborados 2.0.0** — rama `release/retail-2.1.0-elaborados-2.0.0`: Retail 2.1.0 suma el hub en la nube (F4, ADR-161); Elaborados 2.0.0 suma toda la fase online y el dinero en centavos (mismo salto que Retail 1.2 → 2.0; decisión del usuario). Tags, releases con instalador y feed de Retail, con la prueba de actualización antes de publicar. Limpieza: todas las ramas mergeadas o ya contenidas en `main` borradas, locales y en GitHub, y los worktrees viejos.)
 
@@ -277,7 +281,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 - ~~Elaborados E4 — gestión~~: **hecho** (ADR-102…106, 112). La «deuda previa» del traspaso se auditó en ADR-144: las cinco entradas ya estaban resueltas.
 - **Corte multi-rubro, Fases 3 y 4** (ADR-091): capa de perfiles de rubro data-driven; guía "cómo nace una app de familia" + reframe de docs + numeración de ADR. Una tercera familia (Servicios) no tiene diseño todavía.
 - **Fase online (R4)**: análisis en `docs/Revisiones/2026-11-16-analisis-fase-online.md` e índice en `docs/Roadmap-fase-online-referencias.md`. F0 completa: ADR-149 a 156 aceptados. Próximo: plan de F1 (preparación local, en 1.x). F1 (preparación local) en 1.x; multi-terminal en 2.0.0.
-- **1.3.0 — R2 fiscal** (antes 1.2.0, ADR-148): facturación AFIP/ARCA (ADR-013 pendiente), CAE, comprobantes A/B/C. La interfaz B1 (`ComprobantePayload`, ADR-097) ya existe con el ticket interno como consumidor.
+- **R2 fiscal** (Retail 2.2.0 y Elaborados 2.1.0): facturación ARCA en cada caja (ADR-013, ADR-162), CAE, facturas y notas A/B/C. Plan de 8 PRs aprobado (2026-12-22); PR1 hecho. La interfaz B1 (`ComprobantePayload`, ADR-097) ya existe con el ticket interno como consumidor.
 - **R3** restante: CCteProv diferida (ADR-019), comprobantes de compra (tabla existe, sin UI)
 - ✅ **2.0.0-beta — F2 de la fase online** (ADR-158): varias cajas con un hub en la red local (emparejar, sync, coordinadora, bloques de SKU, alertas, el hub como servicio). Retail en `2.0.0-beta`, sin publicar.
 - ✅ **2.0.0 — F3 de la fase online** (ADR-155, ADR-159): conflictos consultables y resolubles, indicador de sync, caja compartida, backup del hub y convivencia de versiones. Retail en `2.0.0`, sin publicar (el tag se decide aparte).
@@ -313,7 +317,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 010 | Redondeo a $1 sobre el total con ajuste de redondeo | Aceptado |
 | 011 | Entrega incremental en cinco releases | Aceptado |
 | 012 | Política de resolución de conflictos de sincronización | Aceptado |
-| 013 | Ubicación de la integración fiscal (cliente vs nube) | Propuesto (pendiente R2) |
+| 013 | Ubicación de la integración fiscal: en cada caja, con su punto de venta y su certificado | Aceptado |
 | 014 | Unidad de compra vs. unidad de venta (factor de conversión) | Aceptado |
 | 015 | Formato de impresión de etiquetas y comprobantes | Aceptado |
 | 016 | ORM y herramienta de monorepo | Aceptado |
@@ -396,6 +400,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 159 | Fase online F3: conflictos desde cualquier caja (`sync.conflictos`), unicidad por renombre, cambios en espera en hub y caja, Linux y macOS con checklist | Aceptado — implementado (F3 PR1 a PR7; Linux y macOS sin verificar) |
 | 160 | Época del hub: las cajas detectan una restauración, reenvían todo lo que tienen (cada fila con su caja de origen) y siguen trabajando; la restauración trae del hub previo cajas, bloques y turno | Aceptado — implementado (PR1 hub, PR2 caja) |
 | 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — implementado (PR1 a PR5; servidor real sin verificar) |
+| 162 | R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), replicando el flujo de Afip SDK sin depender de él | Aceptado; en implementación (PR1 hecho) |
 
 > Detalle completo en `docs/ADR-Log-ferreteria.md`. **Nota:** esta tabla saltea 052–063 (el
 > ADR-Log está más adelantado que este Estado; pendiente de reconciliar).
@@ -424,7 +429,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Decisiones abiertas
 
-- ADR-013: ubicación integración fiscal (cliente vs nube) — decidir en R2.
+- Ninguna de arquitectura. R2 (ADR-162): puntos a validar con un contador.
 - ~~Comportamiento de venta POS que excede límite de crédito~~ → **cerrada:** override del Supervisor (matriz RBAC; `LIMITE_CREDITO_EXCEDIDO` + credenciales en `confirmarVenta`, ADR-095).
 - ~~Cobro en efectivo sin caja abierta~~ → **cerrada:** se bloquea (`CAJA_REQUERIDA`) en ambas apps.
 - Pantalla de Parámetros del sistema: ADR-061 cubrió solo los feature flags (`/config/funcionalidades`); el resto no existe todavía. Falta definir qué parámetros de `parametros_sistema` son editables desde UI (vs. solo seed/valor fijo) antes de agregarla al sidebar. Sacada del grupo Configuración en ADR-030 hasta que se especifique con su propio ADR.
@@ -456,6 +461,8 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-22` — **R2 · PR1: datos e importes (ADR-162)** (rama `feat/r2-pr1-datos-importes`). Plan aprobado. `shared/fiscal`: `importesFiscales` (barrido de 5000 carritos: la suma cierra al centavo), letra, códigos de ARCA y documento del receptor. Migraciones `0064` (Retail) y `0023` (Elaborados): columnas fiscales, `comprobante_iva`, `comprobante_envio`, `impuesto_tipo` en la línea (se guarda desde ahora) y claves `arca_*`. **Hallazgo corregido antes de publicar:** sembrar una clave del negocio por migración subía al hub y la última caja en actualizarse pisaba lo ya cargado; se siembra con la captura apagada. Sin efecto visible.
+- `2026-12-21` — **R2 fiscal: ADR-013 cerrado, ADR-162 y plan** (sin código). Leída `@afipsdk/afip.js` (desde la 1.0.0 todo pasa por sus servidores; guía: v0.7.3) y los manuales de ARCA. **Decisiones del usuario:** en cada caja; ticket interno ahora y factura después, sin CAEA; notas de débito incluidas. No tiene CUIT ni certificado: el plan avanza con un simulador local y bloquea producción hasta homologar. A validar con un contador: recargo de tarjeta, fecha de la factura tardía, monto para identificar al consumidor final.
 - `2026-12-21` — **Chip de caja (ADR-159, nota)** (rama `fix/chip-caja-y-pendientes`). `ChipCaja` reemplaza el texto fijo «Caja activa» de `AppShell`: lee `caja.getActiva` (que ya resuelve la caja compartida), al cambiar de pantalla y cada 5 s; sin respuesta o con error no dibuja nada; es botón a `/caja` solo con `caja.operar`. 7 tests nuevos. Verificado en Retail en desarrollo. Docs: §13 de `CLAUDE.md` marcada como ejecutada (ADR-077 a 080); el pendiente del número de versión con la nube, cerrado (2.1.0). El checklist de Linux y macOS sigue sin recorrer: hace falta una PC con esos sistemas (este equipo no tiene WSL con distribuciones).
 - `2026-12-15` — **F4 · PR5 — Prueba de punta a punta y cierre (ADR-161)** (rama `feat/f4-cierre`). Paquete `dist-nube` contra Postgres por la red (`pglite-socket`) con cajas reales: semilla, snapshot, sync, pasar de un hub a la nube (15 productos, stock 1333 → 1340 en las dos), 401 para negocio ajeno, `nueva-epoca` en caliente con recuperación sola, Elaborados corto; ~40 ms por sync con cambio. Corregido: `SET TRANSACTION` después del lock rompía el snapshot (500), y la época se relee cada 5 s. Test `pool-pg-real.db.test.ts`. Sin verificar en un servidor Linux real.
 - `2026-12-15` — **F4 · PR4 — Despliegue (ADR-161)** (rama `feat/f4-despliegue`). `clienteSobrePool` con `pg_advisory_xact_lock` por negocio (tercer motor de los tests de contrato, 135 tests); `ejecutarHubNube` (`iniciar` con `/v1/salud`, `huella`, `sistema`, comandos del operador); `certificadoEnCarpeta` compartido; `pnpm nube:build` en Retail (7443) y Elaborados (7444) con `dist-nube/` probado al armarlo; systemd, entorno de ejemplo y copia diaria con `pg_dump`; guía `docs/hub-nube-linux.md` sin verificar en un servidor real.
@@ -933,13 +940,13 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 | ADR | Título | Estado |
 |-----|--------|--------|
-| ADR-013 | Ubicación integración fiscal (cliente vs nube) | Propuesto — decidir en R2 |
+| — | Ninguno (ADR-013 se cerró el 2026-12-21) | — |
 
 ## ADR cerrados (no reabrir sin nuevo ADR)
 
 - ADR-001 a ADR-012, ADR-014 a ADR-016, ADR-017 a ADR-027, ADR-029, ADR-030, ADR-031, ADR-032, ADR-033, ADR-034, ADR-035, ADR-039
 - [x] ADR-036 — Vistas cruzadas producto↔proveedor definidas (Proveedor = dueño de la relación, Producto = solo lectura)
-- ADR-040 a ADR-101: aceptados e implementados (estado y PR en la tabla "ADRs de arquitectura"; el único abierto sigue siendo ADR-013).
+- ADR-040 a ADR-101: aceptados e implementados (estado y PR en la tabla "ADRs de arquitectura").
 
 
 ## En curso / próximo

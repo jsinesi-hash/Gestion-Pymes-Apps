@@ -11,6 +11,9 @@ export const venta_detalle = sqliteTable('venta_detalle', {
   precio_unitario_centavos: integer('precio_unitario_centavos').notNull(), // ADR-157 (PR-C2)
   descuento_linea: real('descuento_linea').notNull().default(0),
   alicuota_iva:            real('alicuota_iva').notNull(),
+  // R2 (ADR-162): tipo del impuesto al vender. Con alícuota 0 distingue exento, no gravado y 0 %, que ARCA
+  // pide por separado. Null en ventas anteriores.
+  impuesto_tipo:   text('impuesto_tipo', { enum: ['iva', 'exento', 'no_gravado'] }),
   subtotal_centavos:       integer('subtotal_centavos').notNull(), // ADR-157 (PR-C2)
   // ADR-040: nullable para ventas históricas anteriores a multi-presentación
   presentacion_id:         text('presentacion_id').references(() => producto_presentacion.id),

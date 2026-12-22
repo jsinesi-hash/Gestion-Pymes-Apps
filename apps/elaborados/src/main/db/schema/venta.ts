@@ -12,6 +12,9 @@ export const venta_linea = sqliteTable('venta_linea', {
   precio_unitario_centavos: integer('precio_unitario_centavos').notNull(),
   descuento_linea_pct:      real('descuento_linea_pct').notNull().default(0),
   alicuota_iva:             real('alicuota_iva').notNull(),
+  // R2 (ADR-162): tipo del impuesto al vender. Con alícuota 0 distingue exento, no gravado y 0 %, que ARCA
+  // pide por separado. Null en ventas anteriores.
+  impuesto_tipo:   text('impuesto_tipo', { enum: ['iva', 'exento', 'no_gravado'] }),
   subtotal_centavos:        integer('subtotal_centavos').notNull(),
   // ADR-150 §7: lápida. Lo que sale de un pedido o de una receta queda marcado, no se borra.
   deleted_at: integer('deleted_at', { mode: 'timestamp' }),

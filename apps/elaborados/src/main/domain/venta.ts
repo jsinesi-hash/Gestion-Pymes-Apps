@@ -1,4 +1,4 @@
-import { resolverPrecio, redondearPeso } from '@ferreteria/shared';
+import { resolverPrecio, redondearPeso, type ImpuestoTipo } from '@ferreteria/shared';
 import { calcularConsumo, type ComponenteFijo, type ConsumoLinea, type GrupoConfig, type ModoDescuento } from './consumo';
 
 export type OpcionCatalogo = {
@@ -9,7 +9,7 @@ export type GrupoProducto = {
   grupo_modificador_id: string; min: number; max: number; cantidad_total: number; modo_descuento: ModoDescuento;
 };
 export type ProductoCatalogo = {
-  id: string; nombre: string; precio_centavos: number; alicuota_iva: number;
+  id: string; nombre: string; precio_centavos: number; alicuota_iva: number; impuesto_tipo: ImpuestoTipo;
   componentes: ComponenteFijo[]; grupos: GrupoProducto[];
 };
 export type CarritoLinea = {
@@ -25,7 +25,7 @@ export type OpcionValorizada = {
 export type LineaValorizada = {
   producto_venta_id: string; descripcion: string; cantidad: number;
   /** base + recargos, ANTES del descuento de línea. */
-  precio_unitario_centavos: number; descuento_linea_pct: number; alicuota_iva: number;
+  precio_unitario_centavos: number; descuento_linea_pct: number; alicuota_iva: number; impuesto_tipo: ImpuestoTipo;
   subtotal_centavos: number; opciones: OpcionValorizada[]; consumo: ConsumoLinea[];
 };
 export type VentaValorizada = {
@@ -112,7 +112,7 @@ export function valorizarCarrito(
   const lineas: LineaValorizada[] = parciales.map((p, i) => ({
     producto_venta_id: p.prod.id, descripcion: p.prod.nombre, cantidad: p.l.cantidad,
     precio_unitario_centavos: p.precioLista, descuento_linea_pct: p.l.descuento_linea_pct,
-    alicuota_iva: p.prod.alicuota_iva, subtotal_centavos: precio.lineas[i].subtotalCentavos,
+    alicuota_iva: p.prod.alicuota_iva, impuesto_tipo: p.prod.impuesto_tipo, subtotal_centavos: precio.lineas[i].subtotalCentavos,
     opciones: p.opciones, consumo: p.consumo,
   }));
 

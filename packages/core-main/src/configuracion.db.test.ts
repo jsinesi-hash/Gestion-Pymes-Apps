@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as schema from '@core/db';
 import { setupCoreDb, loginAsAdmin, clearSession } from './testing/helpers';
-import { leerParametro, escribirParametro } from './configuracion';
+import { leerParametro, leerParametroNumero, escribirParametro } from './configuracion';
 import { parametrosGetHandler, parametrosSetHandler, parametrosListFlagsHandler } from './ipc/parametros';
 import { invalidateCachedParametro } from './ipc/parametros-cache';
 
@@ -50,6 +50,13 @@ describe('configuración del negocio y de la terminal', () => {
     escribirParametro(db, 'remito_correlativo_C2', '1');
     expect(local('remito_correlativo_C2')?.valor).toBe('1');
     expect(negocio('remito_correlativo_C2')).toBeUndefined();
+  });
+
+  it('leerParametroNumero: una clave sembrada vacía es «sin cargar», no cero', () => {
+    escribirParametro(db, 'arca_monto_identificar_centavos', '');
+    expect(leerParametroNumero(db, 'arca_monto_identificar_centavos', -1)).toBe(-1);
+    escribirParametro(db, 'arca_monto_identificar_centavos', '0');
+    expect(leerParametroNumero(db, 'arca_monto_identificar_centavos', -1)).toBe(0);
   });
 
   it('los handlers IPC leen, escriben y listan flags de las dos tablas', () => {

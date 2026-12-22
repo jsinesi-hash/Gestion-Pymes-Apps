@@ -121,7 +121,7 @@ describe('venta handlers (Elaborados)', () => {
       expect(r.advertencias).toEqual([]);
 
       expect(r.lineas).toHaveLength(1);
-      expect(r.lineas[0]).toMatchObject({ descripcion: 'Pote 1/4', precio_unitario_centavos: 170000, subtotal_centavos: 170000, alicuota_iva: 21 });
+      expect(r.lineas[0]).toMatchObject({ descripcion: 'Pote 1/4', precio_unitario_centavos: 170000, subtotal_centavos: 170000, alicuota_iva: 21, impuesto_tipo: 'iva' });
       expect(r.lineas[0].modificadores.map((m) => m.descripcion).sort()).toEqual(['Chocolate', 'Dulce de leche']);
       expect(r.lineas[0].modificadores.find((m) => m.descripcion === 'Dulce de leche')).toMatchObject({ recargo_centavos: 20000 });
 
