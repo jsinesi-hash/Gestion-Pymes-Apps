@@ -5544,7 +5544,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
 
-**Estado:** Aceptado en sus decisiones de alcance (usuario, 2026-12-21); plan propuesto, sin aprobar ni implementar · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 hecho) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
 
 **Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
 
@@ -5553,7 +5553,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 2. **Alcance:** facturas, notas de crédito y notas de débito A, B y C.
 3. **Sin internet:** ticket interno ahora, factura después. Sin CAEA.
 
-**Decisiones de diseño (se confirman al aprobar el plan).**
+**Decisiones de diseño (confirmadas con el plan, 2026-12-22).** Se facturan todas las ventas, automáticamente, con el flag encendido; una clave y un certificado por caja; versiones Retail 2.2.0 y Elaborados 2.1.0.
 - **Un cliente propio detrás de una interfaz** (`ClienteArca`, `@core/main`), sin dependencias nuevas: sobres SOAP a mano, CMS en DER con `node:crypto` (el enfoque del certificado del hub, ADR-158) y un lector XML mínimo. Alternativas descartadas: `soap` + `node-forge` + `xml2js`, las tres de la librería.
 - **La venta no espera a ARCA:** la factura nace `pendiente_cae` en la transacción de la venta; el CAE se pide después, en una cola por terminal (tarea `local`, ADR-152).
 - **El número se guarda antes de mandar el pedido** y, ante la duda, se consulta a ARCA antes de reenviar.
@@ -5564,5 +5564,13 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 **Consecuencias.** Mantener el cliente al día con los cambios de ARCA pasa a ser trabajo nuestro. ARCA no ofrece CUIT ni certificado genérico: se avanza con un simulador local y respuestas armadas desde el manual, y **no se publica** hasta grabar las respuestas reales con el certificado de alguien con clave fiscal.
 
 **Verificado (2026-12-21).** `FEDummy` responde desde Node y desde el Electron 32 del proyecto, en homologación y en producción: no hay problema de TLS. WSAA de homologación responde `cms.bad` a un CMS inválido. Nada más se probó contra ARCA.
+
+**Implementación (PR1, 2026-12-22): datos e importes.** Sin efecto visible.
+- **`@ferreteria/shared` (`fiscal/`)**, funciones puras: `importesFiscales` reparte el total de la venta (ya con descuento global y redondeo) entre alícuotas, exento y no gravado por mayor resto, y recién ahí separa el IVA: la suma da exactamente `ImpTotal` (`10048`) y cada IVA queda dentro del margen de ARCA (`10051`). En C, todo es neto. `letraComprobante`, `cbteTipo`, `condicionIvaReceptorId` y `documentoReceptor` (el Consumidor Final sembrado va como 99/0; sin el monto de identificación cargado, error: no se supone uno). `ivaPorAlicuota` no cambia.
+- **Datos** (migraciones `0064` de Retail y `0023` de Elaborados, aditivas): 11 columnas nullable en `comprobante`, `comprobante_iva` (libro), `comprobante_envio` (local, sin FK porque al bajar de nuevo la base del hub se reemplazan los comprobantes) e `impuesto_tipo` en la línea de venta de cada app. El tipo lo pone el proceso principal desde el producto y **se guarda desde ahora**, con el flag apagado. Una venta anterior con alícuota 0 no dice si era exenta: `importesFiscales` la rechaza en vez de adivinar.
+- **Configuración:** 7 claves `arca_*` del negocio, vacías; flag, punto de venta y ambiente en cada terminal. El flag no aparece en Funcionalidades: se encenderá desde la pantalla de facturación (PR3).
+- **Siembra de una clave del negocio con varias cajas.** Son las primeras claves nuevas desde que hay hub. Cada caja corre la migración al actualizarse, con los triggers de captura ya instalados: la siembra subía con hora nueva y la última caja en actualizarse habría borrado, por last-write-wins, el CUIT que cargó otra. La migración siembra con la captura apagada (`sync_aplicando`) y hora 0. **Regla para las próximas:** sembrar claves del negocio así. Test en las dos apps; sin la protección, falla.
+- `leerParametroNumero` trata una clave vacía como «sin cargar» (antes daba 0).
+- **Límite conocido:** una caja que sigue en la versión anterior ignora las tablas y columnas que no conoce y su cursor avanza, así que no verá después el detalle de IVA de facturas emitidas por otra en ese lapso. No afecta emitir ni anular (lo hace la caja de origen); la guía de actualización del PR8 tiene que pedir actualizar todas las cajas antes de encender el flag.
 
 **Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final. Técnicos: los huecos de la referencia §8.

@@ -119,6 +119,8 @@ export function registroSyncCore(): RegistroSync {
     // escritor (ADR-155 §2); su monto esperado pasa a proyectado solo en modo compartido (F2).
     venta: { tipo: 'maestro' },
     comprobante: { tipo: 'maestro' },
+    comprobante_iva: { tipo: 'libro' },
+    comprobante_envio: { tipo: 'local' }, // cola de pedidos a ARCA de cada terminal (ADR-162)
     caja: { tipo: 'maestro' },
     movimiento_caja: { tipo: 'libro' },
     venta_pago: { tipo: 'libro' },

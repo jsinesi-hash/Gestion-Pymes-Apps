@@ -1,4 +1,4 @@
-import { sqliteTable, text, real, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, real, integer, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { usuario } from './seguridad';
 import { cliente } from './personas';
 
@@ -20,10 +20,50 @@ export const comprobante = sqliteTable('comprobante', {
   importe_total_centavos:    integer('importe_total_centavos').notNull().default(0),
   estado:                    text('estado', { enum: ['pendiente_cae', 'autorizado', 'rechazado', 'anulado'] }).notNull().default('pendiente_cae'),
   comprobante_referencia_id: text('comprobante_referencia_id'),
+  // R2 (ADR-162): datos fiscales del pedido a ARCA. Null en el ticket interno. `cbte_tipo` es el código de
+  // ARCA y da la letra de las notas, que `tipo` no guarda.
+  cbte_tipo:                 integer('cbte_tipo'),
+  ambiente:                  text('ambiente', { enum: ['homologacion', 'produccion'] }),
+  doc_tipo:                  integer('doc_tipo'),
+  doc_numero:                text('doc_numero'),
+  receptor_nombre:           text('receptor_nombre'),
+  receptor_domicilio:        text('receptor_domicilio'),
+  condicion_iva_receptor:    integer('condicion_iva_receptor'),
+  importe_no_gravado_centavos: integer('importe_no_gravado_centavos'),
+  importe_exento_centavos:   integer('importe_exento_centavos'),
+  observaciones_arca:        text('observaciones_arca'),
+  motivo:                    text('motivo'),
   version:    integer('version').notNull().default(1),
   origin_id:  text('origin_id').notNull(),
   sync_state: text('sync_state', { enum: ['pending', 'synced', 'conflict'] }).notNull().default('pending'),
   updated_at: integer('updated_at', { mode: 'timestamp' }).notNull(),
+});
+
+/** IVA de un comprobante fiscal por alícuota (`AlicIva` de ARCA, ADR-162). Solo inserción: es un libro. */
+export const comprobante_iva = sqliteTable('comprobante_iva', {
+  id:               text('id').primaryKey(),
+  comprobante_id:   text('comprobante_id').notNull().references(() => comprobante.id),
+  alicuota_id:      integer('alicuota_id').notNull(), // código de ARCA (5 = 21 %)
+  base_centavos:    integer('base_centavos').notNull(),
+  importe_centavos: integer('importe_centavos').notNull(),
+  version:    integer('version').notNull().default(1),
+  origin_id:  text('origin_id').notNull(),
+  sync_state: text('sync_state', { enum: ['pending', 'synced', 'conflict'] }).notNull().default('pending'),
+  updated_at: integer('updated_at', { mode: 'timestamp' }).notNull(),
+}, (t) => [uniqueIndex('ux_comprobante_iva_alicuota').on(t.comprobante_id, t.alicuota_id)]);
+
+/**
+ * Cola de envío a ARCA de esta terminal (ADR-162). Local: no sincroniza. `numero_enviado` se guarda antes de
+ * mandar el pedido, para poder consultar qué pasó si no llega la respuesta. Sin FK a propósito: al bajar de
+ * nuevo la base del hub se reemplazan los comprobantes y esta tabla no se toca.
+ */
+export const comprobante_envio = sqliteTable('comprobante_envio', {
+  comprobante_id:     text('comprobante_id').primaryKey(),
+  numero_enviado:     integer('numero_enviado'),
+  enviado_en:         integer('enviado_en', { mode: 'timestamp' }),
+  intentos:           integer('intentos').notNull().default(0),
+  proximo_intento_at: integer('proximo_intento_at', { mode: 'timestamp' }),
+  ultimo_error:       text('ultimo_error'),
 });
 
 export const caja = sqliteTable('caja', {

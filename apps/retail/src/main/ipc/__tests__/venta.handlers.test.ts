@@ -102,6 +102,19 @@ describe('venta handlers', () => {
       expect(result.comprobante.tipo).toBe('ticket_interno');
     });
 
+    it('guarda el tipo de impuesto del producto en la línea (R2: 0 % no distingue exento de no gravado)', () => {
+      const { prod } = crearProductoConStock();
+      const caja = abrirCaja();
+      expect(ventaConfirmarHandler(db, makePayload(caja.id, prod.id)).detalles[0]!.impuesto_tipo).toBe('iva');
+
+      const exento = db.select().from(schema.impuesto).where(eq(schema.impuesto.tipo, 'exento')).get()!;
+      db.update(schema.producto).set({ impuesto_id: exento.id }).where(eq(schema.producto.id, prod.id)).run();
+      const p = makePayload(caja.id, prod.id);
+      p.lineas[0]!.alicuota_iva = 0;
+      p.importe_iva_centavos = 0;
+      expect(ventaConfirmarHandler(db, p).detalles[0]!.impuesto_tipo).toBe('exento');
+    });
+
     it('descuenta stock al confirmar', () => {
       const { prod } = crearProductoConStock(10);
       const caja = abrirCaja();

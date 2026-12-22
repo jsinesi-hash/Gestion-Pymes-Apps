@@ -101,7 +101,7 @@ export function cargarCatalogo(db: Db, productoIds: string[], clienteId?: string
         });
       }
     }
-    productos.set(pv.id, { id: pv.id, nombre: pv.nombre, precio_centavos: pv.precio_centavos, alicuota_iva: imp.alicuota, componentes, grupos });
+    productos.set(pv.id, { id: pv.id, nombre: pv.nombre, precio_centavos: pv.precio_centavos, alicuota_iva: imp.alicuota, impuesto_tipo: imp.tipo, componentes, grupos });
   }
   // ADR-104: el precio base se reemplaza por el de la lista del cliente (si tiene una activa).
   const precios = resolverPreciosCliente(db, clienteId, new Map([...productos].map(([id, pr]) => [id, pr.precio_centavos])));
@@ -174,7 +174,7 @@ export function guardarLineasElaborados(tx: Tx, v: VentaValorizada, ctx: Aplicar
       id: lineaId, venta_id: ctx.ventaId, producto_venta_id: l.producto_venta_id,
       descripcion: l.descripcion, cantidad: l.cantidad,
       precio_unitario_centavos: l.precio_unitario_centavos, descuento_linea_pct: l.descuento_linea_pct,
-      alicuota_iva: l.alicuota_iva, subtotal_centavos: l.subtotal_centavos, ...ctx.sync,
+      alicuota_iva: l.alicuota_iva, impuesto_tipo: l.impuesto_tipo, subtotal_centavos: l.subtotal_centavos, ...ctx.sync,
     }).run();
     for (const o of l.opciones) {
       tx.insert(schema.venta_linea_modificador).values({

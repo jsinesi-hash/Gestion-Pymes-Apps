@@ -394,7 +394,7 @@ sin `activo`** — es dato de referencia, no dato de usuario.
 - **`localidad`**: `id`, `nombre`, `nombre_norm`, `provincia_id`, `departamento_id`,
   `codigo_postal`.
 
-### Ventas (`schema/ventas.ts` — 6 tablas)
+### Ventas (`schema/ventas.ts` — 8 tablas)
 
 - **`venta`**: `id`, `numero_interno` (`V-C1-000001`, único), `fecha`, `cliente_id`,
   `usuario_id`, `caja_id`, `subtotal_centavos`, `descuento_global` (porcentaje),
@@ -438,7 +438,15 @@ sin `activo`** — es dato de referencia, no dato de usuario.
   `importe_neto_centavos`, `importe_iva_centavos`, `importe_total_centavos`, `estado` (`pendiente_cae`|`autorizado`|
   `rechazado`|`anulado`), `comprobante_referencia_id`, sync.
   *Hoy se usa **solo** para `ticket_interno`. Los campos fiscales están reservados para R2
-  (ARCA); ADR-013 cerrado: cada caja pide su CAE; diseño en ADR-162, sin implementar.*
+  (ARCA); ADR-013 cerrado: cada caja pide su CAE; diseño en ADR-162. Desde R2 PR1 tiene
+  las columnas fiscales (`cbte_tipo`, `ambiente`, `doc_tipo`, `doc_numero`, `receptor_*`,
+  `condicion_iva_receptor`, `importe_no_gravado_centavos`, `importe_exento_centavos`,
+  `observaciones_arca`, `motivo`), null en el ticket interno; la emisión todavía no existe.*
+- **`comprobante_iva`** (libro, ADR-162): `comprobante_id`, `alicuota_id` (código de ARCA),
+  `base_centavos`, `importe_centavos`, sync. Única por comprobante y alícuota.
+- **`comprobante_envio`** (local, no sincroniza, sin FK): cola de pedidos a ARCA de la terminal:
+  `comprobante_id` (PK), `numero_enviado`, `enviado_en`, `intentos`, `proximo_intento_at`,
+  `ultimo_error`.
 
 ### Precios (`schema/precios.ts` — 6 tablas, ADR-034)
 
@@ -748,7 +756,7 @@ refactor. La conversión de presupuesto a venta la gatea `venta.crear`.
 **Mapa de versiones vigente (ADR-148, corrige a ADR-044/042):** `1.0.x` = R1+R3 ·
 `1.1.x` = Remitos + Presupuestos + Agenda + Motor de Precios v2 · `1.2.0` = base multi-rubro +
 seguridad + RBAC editable (**publicado**, tag `retail-v1.2.0`) · `1.3.0` = sin usar (era el fiscal ARCA) ·
-`1.x` = F1 de la fase online (preparación local) · `2.0.0-beta` = F2: varias cajas con un hub en la red local (Retail, sin publicar) · `2.0.0` = R4 multi-terminal (publicada) · `2.1.0` = hub en la nube (F4, ADR-161) · `2.2.0` = fiscal ARCA (R2, ADR-162; a confirmar) · `2.x` = R5. Elaborados: `1.0.0` = primera versión · `2.0.0` = fase online (varias cajas y nube).
+`1.x` = F1 de la fase online (preparación local) · `2.0.0-beta` = F2: varias cajas con un hub en la red local (Retail, sin publicar) · `2.0.0` = R4 multi-terminal (publicada) · `2.1.0` = hub en la nube (F4, ADR-161) · `2.2.0` = fiscal ARCA (R2, ADR-162) · `2.x` = R5. Elaborados: `1.0.0` = primera versión · `2.0.0` = fase online (varias cajas y nube).
 Tags por app (`retail-vX.Y.Z`; Elaborados tiene su propia línea). Al preparar un release de Retail,
 agregar su entrada en `apps/retail/src/main/actualizacion/changelog.ts` (un test lo exige). Toda feature nueva va a `main`/feature
 branch detrás de flag en `parametros_sistema` (default `false`), migraciones
@@ -764,7 +772,7 @@ electrónicos.
 ## 11. Decisiones abiertas (no cerrar sin confirmación)
 
 - Ninguna de arquitectura. El plan de R2 (`docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`)
-  espera aprobación y tiene puntos a validar con un contador (ADR-162).
+  está aprobado y tiene puntos a validar con un contador (ADR-162).
 
 > Cerradas: ADR-012 (conflictos: last-write-wins + log), ADR-013 (fiscal: en cada caja, con su punto de
 > venta y su certificado), ADR-014 (unidades: venta/compra +

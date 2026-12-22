@@ -17,13 +17,13 @@ const OPCIONES = new Map<string, OpcionCatalogo>([
 
 function pote(modo: 'reparto' | 'por_opcion' | 'sin_descuento' = 'reparto'): ProductoCatalogo {
   return {
-    id: 'p-pote', nombre: 'Pote 1/4', precio_centavos: 150000, alicuota_iva: 21,
+    id: 'p-pote', nombre: 'Pote 1/4', precio_centavos: 150000, alicuota_iva: 21, impuesto_tipo: 'iva',
     componentes: [{ articulo_id: 'a-envase', cantidad: 1 }],
     grupos: [{ grupo_modificador_id: GRUPO, min: 1, max: 3, cantidad_total: 0.25, modo_descuento: modo }],
   };
 }
 const palito: ProductoCatalogo = {
-  id: 'p-palito', nombre: 'Palito', precio_centavos: 100000, alicuota_iva: 21,
+  id: 'p-palito', nombre: 'Palito', precio_centavos: 100000, alicuota_iva: 21, impuesto_tipo: 'iva',
   componentes: [{ articulo_id: 'a-palito', cantidad: 1 }], grupos: [],
 };
 const catalogo = (...ps: ProductoCatalogo[]) => new Map(ps.map((p) => [p.id, p]));
