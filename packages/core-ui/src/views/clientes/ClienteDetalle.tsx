@@ -132,7 +132,7 @@ export function ClienteDetalle({ cargarListasPrecio }: Readonly<Props>) {
       <div className="cards-grid">
         <div className="card">
           <div className="card-title">Datos del cliente</div>
-          <div className="kv"><span className="k">Documento</span><span className="v">{cliente.tipo_documento} {cliente.numero_documento}</span></div>
+          <div className="kv"><span className="k">Documento</span><span className="v">{cliente.numero_documento ? `${cliente.tipo_documento} ${cliente.numero_documento}` : '—'}</span></div>
           {cliente.nombre_fantasia && <div className="kv"><span className="k">Nombre fantasía</span><span className="v">{cliente.nombre_fantasia}</span></div>}
           <div className="kv"><span className="k">Condición fiscal</span><span className="v">{cliente.condicion_fiscal}</span></div>
           {cargarListasPrecio && (

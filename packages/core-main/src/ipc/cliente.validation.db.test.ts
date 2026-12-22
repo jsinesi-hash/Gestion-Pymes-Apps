@@ -53,6 +53,19 @@ describe('clienteUpsertHandler — validación de payload (ADR-082)', () => {
     expect(row.apellido).toBe('Perez');
   });
 
+  it('al editar guarda el documento nuevo; si no viene, conserva el que había', () => {
+    const base = { tipo_documento: 'DNI', nombre: 'Luz', apellido: 'Paz', condicion_fiscal: 'Consumidor Final' };
+    const { id } = clienteUpsertHandler(db, { ...base, numero_documento: '' });
+    const doc = () => {
+      const c = clienteGetHandler(db, id)!;
+      return `${c.tipo_documento} ${c.numero_documento}`;
+    };
+    clienteUpsertHandler(db, { ...base, id, tipo_documento: 'CUIT', numero_documento: '20-12345678-6' });
+    expect(doc()).toBe('CUIT 20-12345678-6');
+    clienteUpsertHandler(db, { ...base, id, nombre: 'Lucía' });
+    expect(doc()).toBe('CUIT 20-12345678-6');
+  });
+
   it('acepta numero_documento vacío (opcional en el form)', () => {
     const { id } = clienteUpsertHandler(db, { ...valido, numero_documento: '' } as any);
     const row = clienteGetHandler(db, id)!;

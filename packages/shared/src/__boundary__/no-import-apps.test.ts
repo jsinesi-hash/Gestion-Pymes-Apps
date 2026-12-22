@@ -17,7 +17,7 @@ describe('invariante: ningún paquete del core importa de apps/*', () => {
   it('sin imports a apps/ ni a paquetes de app', () => {
     const malos = archivos(PKGS).filter((f) => {
       const src = fs.readFileSync(f, 'utf8');
-      return /from\s+['"][^'"]*\/apps\/|from\s+['"](ferreteria-client|elaborados-client)['"]/.test(src);
+      return /from\s+['"][^'"]*\/apps\/|from\s+['"](ferreteria-client|elaborados-client|servicios-client)['"]/.test(src);
     });
     expect(malos).toEqual([]);
   });

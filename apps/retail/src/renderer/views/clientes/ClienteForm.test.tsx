@@ -42,6 +42,31 @@ beforeEach(() => {
   };
 });
 
+describe('ClienteForm — documento (ADR-163)', () => {
+  const cargarNombre = () => {
+    fireEvent.change(screen.getByPlaceholderText('Juan Carlos'), { target: { value: 'Luz' } });
+    fireEvent.change(screen.getByPlaceholderText('García'), { target: { value: 'Paz' } });
+    fireEvent.click(screen.getByRole('button', { name: /crear cliente/i }));
+  };
+
+  it('es obligatorio por defecto', async () => {
+    renderForm();
+    cargarNombre();
+    expect(await screen.findByText('El número de documento es obligatorio.')).toBeInTheDocument();
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it('con documentoOpcional se puede crear sin documento, pero uno mal escrito se sigue rechazando', async () => {
+    render(<MemoryRouter><ClienteForm documentoOpcional /></MemoryRouter>);
+    fireEvent.change(screen.getByPlaceholderText('12345678'), { target: { value: '12' } });
+    cargarNombre();
+    expect(mockUpsert).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText('12345678'), { target: { value: '' } });
+    cargarNombre();
+    await waitFor(() => expect(mockUpsert).toHaveBeenCalledWith(expect.objectContaining({ numero_documento: '' })));
+  });
+});
+
 describe('ClienteForm — nombre y apellido separados (ADR-050)', () => {
   it('muestra inputs separados de Nombre y Apellido, no uno de razón social', () => {
     renderForm();

@@ -1,0 +1,13 @@
+import type { PermisoDef, SeedAuthOpts } from '@core/main';
+
+// Por ahora la app usa solo los permisos del core. Los de turnos, ficha y comisiones se suman con cada módulo.
+export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [];
+
+export const OPERADOR_PERMISOS_SERVICIOS: readonly string[] = [];
+
+/** PROFESIONAL atiende y ve solo lo suyo: no opera la caja ni ve las cuentas de los clientes. */
+export const SEED_AUTH_SERVICIOS: SeedAuthOpts = {
+  permisos: PERMISOS_SERVICIOS,
+  operador: OPERADOR_PERMISOS_SERVICIOS,
+  roles: [{ nombre: 'PROFESIONAL', descripcion: 'Atiende turnos y ve solo su agenda', permisos: [] }],
+};

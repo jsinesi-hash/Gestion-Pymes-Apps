@@ -201,7 +201,7 @@ export function ConfigMiCuenta() {
                 onChange={e => guardarInicio(e.target.value === '' ? null : e.target.value)}
               >
                 <option value="">Automático (según rol)</option>
-                {opcionesInicio.map(r => <option key={r.path} value={r.path}>{r.path}</option>)}
+                {opcionesInicio.map(r => <option key={r.path} value={r.path}>{r.label ?? r.path}</option>)}
               </select>
             </div>
           </div>

@@ -38,6 +38,16 @@ describe('ConfigSmtp', () => {
     expect(screen.getByText(/guardada/i)).toBeInTheDocument();
   });
 
+  it('sin la clave del aviso de cierre (app sin bandeja de avisos) no lo ofrece ni lo guarda', async () => {
+    paramGet.mockResolvedValue(null);
+    renderSmtp();
+    await screen.findByDisplayValue('smtp.x');
+    expect(screen.queryByLabelText(/avisar los cierres/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /guardar/i }));
+    await screen.findByText('Configuración guardada.');
+    expect(paramSet).not.toHaveBeenCalled();
+  });
+
   it('probar conexión muestra el resultado', async () => {
     renderSmtp();
     await waitFor(() => expect(getConfig).toHaveBeenCalled());

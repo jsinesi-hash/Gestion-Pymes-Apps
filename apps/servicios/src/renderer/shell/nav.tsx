@@ -1,0 +1,49 @@
+import type { NavGroup } from '@core/ui';
+
+const I = (d: string) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d={d} />
+  </svg>
+);
+
+// Íconos multi-trazo (círculos + paths): `I(d)` solo dibuja UN path y deja ícono truncado.
+const S = (children: JSX.Element | JSX.Element[]) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">{children}</svg>
+);
+const SVG_CLIENTES = S([<path key="a" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />, <circle key="b" cx="9" cy="7" r="4" />, <path key="c" d="M23 21v-2a4 4 0 00-3-3.87" />, <path key="d" d="M16 3.13a4 4 0 010 7.75" />]);
+const SVG_MI_CUENTA = S([<path key="a" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />, <circle key="b" cx="12" cy="7" r="4" />]);
+const SVG_SISTEMA = S(<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />);
+const SVG_BACKUP = S([<ellipse key="a" cx="12" cy="5" rx="9" ry="3" />, <path key="b" d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />, <path key="c" d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />]);
+
+export const NAV_SERVICIOS: NavGroup[] = [
+  {
+    key: 'caja',
+    label: 'Caja',
+    icon: I('M2 5h20v14H2zM2 10h20'),
+    standalone: true,
+    permiso: 'caja.operar',
+    items: [{ label: 'Caja', to: '/caja', icon: I('M2 5h20v14H2zM2 10h20'), permiso: 'caja.operar' }],
+  },
+  {
+    key: 'clientes',
+    label: 'Clientes',
+    icon: SVG_CLIENTES,
+    permiso: 'ctacte.cobrar',
+    items: [
+      { label: 'Clientes', to: '/clientes', icon: SVG_CLIENTES, permiso: 'ctacte.cobrar' },
+      { label: 'Cuentas corrientes', to: '/credito', icon: I('M1 4h22v16H1zM1 10h22'), permiso: 'ctacte.cobrar' },
+    ],
+  },
+  {
+    key: 'sistema',
+    label: 'Sistema',
+    icon: SVG_SISTEMA,
+    items: [
+      { label: 'Mi cuenta', to: '/config/mi-cuenta', icon: SVG_MI_CUENTA },
+      { label: 'Usuarios', to: '/config/usuarios', icon: SVG_CLIENTES, permiso: 'usuario.administrar' },
+      { label: 'Roles y permisos', to: '/config/roles-permisos', icon: SVG_CLIENTES, permiso: 'usuario.administrar' },
+      { label: 'Backup/Restore', to: '/config/backup-restore', icon: SVG_BACKUP, permiso: 'backup.crear' },
+      { label: 'Email / SMTP', to: '/config/smtp', icon: SVG_SISTEMA, permiso: 'config.fiscal' },
+    ],
+  },
+];

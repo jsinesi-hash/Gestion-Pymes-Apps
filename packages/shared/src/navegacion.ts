@@ -1,6 +1,6 @@
 // ADR-080 (PERF-1) + Elaborados E1: mecánica pura de pantalla de inicio/favoritos. Las RUTAS son
 // configuración de cada app (apps/<app>/src/common/navegacion.ts); acá solo vive la lógica.
-export type RutaNavegable = { path: string; permiso?: string };
+export type RutaNavegable = { path: string; permiso?: string; /** Nombre para mostrar; sin él se ve la ruta. */ label?: string };
 export type ConfigNavegacion = {
   rutas: readonly RutaNavegable[];
   inicioPorRol: Readonly<Record<string, string>>;

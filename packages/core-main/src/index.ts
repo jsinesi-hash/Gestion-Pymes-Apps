@@ -34,6 +34,7 @@ export { configurarFirmaBackup } from './backup/firma-config';
 export * from './export/csv-writer';
 export * from './export/xlsx-writer';
 export * from './seed/geo';
+export * from './seed/base';
 export * from './ipc/print';
 export * from './tareas';
 export * from './auth/intentos';

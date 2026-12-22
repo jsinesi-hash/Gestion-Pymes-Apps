@@ -72,6 +72,8 @@ export function clienteUpsertHandler(db: Db, payload: unknown) {
 
   if (v_id) {
     db.update(schema.cliente).set({
+      // Sin la clave en el payload se conserva el documento cargado.
+      ...(p['numero_documento'] === undefined ? {} : { tipo_documento: v_tipo_documento, numero_documento: v_numero_documento }),
       nombre: v_nombre,
       apellido: v_apellido,
       nombre_fantasia: v_nombre_fantasia ?? null,
