@@ -14,7 +14,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     include: ['src/**/*.db.test.ts'],
-    setupFiles: ['src/testing/setup-db.ts'],
+    setupFiles: ['src/testing/sin-red.ts', 'src/testing/setup-db.ts'],
     // El seed hashea con scrypt (a propósito lento): el primer test de cada archivo en frío pasa de 5 s.
     testTimeout: 30000,
     hookTimeout: 30000,

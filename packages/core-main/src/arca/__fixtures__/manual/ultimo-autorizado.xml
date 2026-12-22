@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
+<FECompUltimoAutorizadoResponse xmlns="http://ar.gov.afip.dif.FEV1/"><FECompUltimoAutorizadoResult>
+<PtoVta>12</PtoVta><CbteTipo>1</CbteTipo><CbteNro>41</CbteNro>
+</FECompUltimoAutorizadoResult></FECompUltimoAutorizadoResponse>
+</soap:Body></soap:Envelope>

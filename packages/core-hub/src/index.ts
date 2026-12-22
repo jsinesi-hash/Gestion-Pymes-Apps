@@ -10,6 +10,8 @@ export type { RegistroTerminales, RegistroTerminalesSqlite, TerminalHub } from '
 export type { Asincronico } from './asincronico';
 export { generarCertificado, huellaDe } from './certificado';
 export type { CertificadoHub, OpcionesCertificado } from './certificado';
+export * as der from './der';
+export type { ElementoDer } from './der';
 export { abrirCoordinacion, VIGENCIA_COORDINADORA_MS } from './coordinacion';
 export type { CoordinacionHub, CoordinacionHubSqlite, PermisoCoordinadora, BloqueAsignado, BloqueHub, AperturaCajaCompartida, CierreCajaCompartida, TurnoCompartido } from './coordinacion';
 export { crearServidorHub } from './servidor';

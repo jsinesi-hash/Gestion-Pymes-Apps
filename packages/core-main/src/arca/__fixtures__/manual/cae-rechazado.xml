@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
+<FECAESolicitarResponse xmlns="http://ar.gov.afip.dif.FEV1/"><FECAESolicitarResult>
+<FeCabResp><Cuit>20111111112</Cuit><PtoVta>12</PtoVta><CbteTipo>1</CbteTipo><FchProceso>20100902120000</FchProceso><CantReg>1</CantReg><Resultado>R</Resultado><Reproceso>N</Reproceso></FeCabResp>
+<FeDetResp><FECAEDetResponse><Concepto>1</Concepto><DocTipo>80</DocTipo><DocNro>20111111112</DocNro><CbteDesde>1</CbteDesde><CbteHasta>1</CbteHasta><CbteFch>20100903</CbteFch><Resultado>R</Resultado><Observaciones><Obs><Code>10030</Code><Msg>Para comprobantes de Bienes Usados, Concepto debe ser igual a 1 – PRODUCTOS</Msg></Obs><Obs><Code>10076</Code><Msg>Si el comprobante es CbteTipo = 49 (Bienes Usados), es obligatorio informar opcionales.</Msg></Obs></Observaciones><CAE/><CAEFchVto/></FECAEDetResponse></FeDetResp>
+</FECAESolicitarResult></FECAESolicitarResponse>
+</soap:Body></soap:Envelope>

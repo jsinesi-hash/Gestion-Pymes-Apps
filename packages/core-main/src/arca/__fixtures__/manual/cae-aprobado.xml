@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>
+<FECAESolicitarResponse xmlns="http://ar.gov.afip.dif.FEV1/"><FECAESolicitarResult>
+<FeCabResp><Cuit>20111111112</Cuit><PtoVta>12</PtoVta><CbteTipo>1</CbteTipo><FchProceso>20100902120000</FchProceso><CantReg>1</CantReg><Resultado>A</Resultado><Reproceso>N</Reproceso></FeCabResp>
+<FeDetResp><FECAEDetResponse><Concepto>1</Concepto><DocTipo>80</DocTipo><DocNro>20111111112</DocNro><CbteDesde>1</CbteDesde><CbteHasta>1</CbteHasta><CbteFch>20100903</CbteFch><Resultado>A</Resultado><CAE>41124578989845</CAE><CAEFchVto>20100913</CAEFchVto></FECAEDetResponse></FeDetResp>
+</FECAESolicitarResult></FECAESolicitarResponse>
+</soap:Body></soap:Envelope>

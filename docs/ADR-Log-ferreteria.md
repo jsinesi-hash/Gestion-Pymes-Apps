@@ -5544,7 +5544,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
 
-**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 hecho) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 y PR2 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
 
 **Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
 
@@ -5574,5 +5574,17 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Límite conocido:** una caja que sigue en la versión anterior ignora las tablas y columnas que no conoce y su cursor avanza, así que no verá después el detalle de IVA de facturas emitidas por otra en ese lapso. No afecta emitir ni anular (lo hace la caja de origen); la guía de actualización del PR8 tiene que pedir actualizar todas las cajas antes de encender el flag.
 
 **Verificación (PR1).** Suite completa en serie en verde. En las dos apps, con datos aislados: abrir, vender desde el POS y ver el ticket de siempre; la línea queda con `impuesto_tipo` y el comprobante, sin datos fiscales. En Funcionalidades no aparece nada nuevo. Una base de la versión anterior con datos se actualiza sin cambios en lo existente. Nada se probó contra ARCA: este PR no la llama.
+
+**Implementación (PR2, 2026-12-22): cliente de ARCA y simulador.** Sin efecto visible: ninguna app lo llama todavía. Sin dependencias nuevas.
+- **`packages/core-main/src/arca/`:** `crearClienteArca` arma el cliente (`ClienteArca`: estado, último autorizado, pedir CAE, consultar, puntos de venta) y su autenticador. `cms.ts` firma el pedido de ticket; `xml.ts` lee y escribe (rechaza DOCTYPE); `soap.ts` transporta. El codificador DER del hub pasa a `@core/hub` `der.ts`, sin cambiar el certificado del hub.
+- **Lo que importa del transporte es si el pedido salió.** Cada llamada abre su conexión: si falla antes de conectarse es `sin_conexion` (se puede repetir); después, `desconocido` (el CAE puede existir). El tiempo de espera es total: 30 s para WSAA y 15 s para WSFE.
+- **Los errores salen con categoría** (`ErrorArca.categoria`), que dice qué hacer. Un rechazo no es un error sino un resultado, con todos sus motivos. Una aprobación sin CAE, de otro número o que no se entiende queda `desconocido`; un error con `CbteNro` 0 nunca se lee como «no hay comprobantes». Los mensajes tapan token, firma y CMS.
+- **Un ticket por ventana:** se reusa hasta 10 minutos antes de vencer, se puede renovar por adelantado y sirve entre reinicios si lo guarda `AlmacenTicket` (cifrado: PR3). Tras un error, espera lo que pide WSAA: 60 s si es de ARCA, la ventana si ya hay un ticket vigente, y hasta que alguien lo resuelva si es del certificado, los permisos o el reloj (`olvidarError`, para el botón de «probar conexión»).
+- **Simulador** (`arca/simulador/`): WSAA y WSFE en esta PC, con numeración, validaciones y fallas a pedido. No se exporta y un test comprueba que ningún código de la app lo importe. Falta poder arrancarlo para usar la app: va con el PR que la conecte.
+- **Producción bloqueada** en `crearClienteArca` hasta el PR8. Sin TLS solo se habla con esta misma PC.
+- **La suite no puede salir a internet:** `testing/sin-red.ts` corta en el socket cualquier host que no sea local, en los dos runners de `@core/main`. Las apps lo suman cuando usen el cliente (PR4).
+- **Para el PR4:** con un número ya guardado, consultar antes de reenviar **siempre**, también después de un error 500, 501 o 502: el manual no dice que ese comprobante no se haya otorgado.
+
+**Verificación (PR2).** Contra homologación, sin certificado de ARCA: con uno inventado, WSAA responde `cms.cert.untrusted`, y con la firma alterada, `cms.sign.invalid`. O sea que lee nuestro CMS y da por buena la firma SHA-256; solo objeta quién emitió el certificado. WSFE entiende nuestros sobres (contesta `600` al token inventado). Esas respuestas quedaron grabadas en los tests. OpenSSL también valida la firma. El ciclo completo (A, B y C con sus notas, cortes antes y después de autorizar) pasa contra el simulador con el Electron del proyecto. Suite completa en serie en verde. **Sin probar contra ARCA:** obtener un ticket y un CAE reales.
 
 **Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final. Técnicos: los huecos de la referencia §8.
