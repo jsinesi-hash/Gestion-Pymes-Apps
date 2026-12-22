@@ -441,7 +441,7 @@ sin `activo`** — es dato de referencia, no dato de usuario.
   (ARCA); ADR-013 cerrado: cada caja pide su CAE; diseño en ADR-162. Desde R2 PR1 tiene
   las columnas fiscales (`cbte_tipo`, `ambiente`, `doc_tipo`, `doc_numero`, `receptor_*`,
   `condicion_iva_receptor`, `importe_no_gravado_centavos`, `importe_exento_centavos`,
-  `observaciones_arca`, `motivo`), null en el ticket interno. Desde R2 PR4, con `facturacion_arca_habilitada`, la venta crea además su factura (N comprobantes por `venta_id`; `venta.comprobante_id` sigue siendo el ticket interno).*
+  `observaciones_arca`, `motivo`, y desde PR5 `emisor_*`: con qué datos se emitió), null en el ticket interno. Desde R2 PR4, con `facturacion_arca_habilitada`, la venta crea además su factura (N comprobantes por `venta_id`; `venta.comprobante_id` sigue siendo el ticket interno).*
 - **`comprobante_iva`** (libro, ADR-162): `comprobante_id`, `alicuota_id` (código de ARCA),
   `base_centavos`, `importe_centavos`, sync. Única por comprobante y alícuota.
 - **`comprobante_envio`** (local, no sincroniza, sin FK): cola de pedidos a ARCA de la terminal:

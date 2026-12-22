@@ -26,6 +26,7 @@ describe('facturación con ARCA: datos (elaborados)', () => {
     const local = db.$client.prepare("select clave, valor from parametros_sistema where clave like 'arca_%' or clave = 'facturacion_arca_habilitada' order by clave").all();
     expect(local).toEqual([
       { clave: 'arca_ambiente', valor: 'homologacion' },
+      { clave: 'arca_formato_impresion', valor: 'rollo' },
       { clave: 'arca_punto_venta', valor: '' },
       { clave: 'facturacion_arca_habilitada', valor: 'false' },
     ]);

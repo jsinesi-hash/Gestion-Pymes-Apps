@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AnulacionModal, FacturaVenta, useFacturaVenta, bridge, formatPesos, traducirError, useAuth, Modal } from '@core/ui';
+import { AnulacionModal, FacturaVenta, facturaDeVentaHtml, useFacturaVenta, bridge, formatPesos, traducirError, useAuth, Modal } from '@core/ui';
+import { ticketDesdeVentaElaborados, type ResultadoVentaElaborados } from '../pos/ticketElaborados';
 
 type Modificador = { id: string; descripcion: string };
 type Linea = {
@@ -19,9 +20,27 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [anulando, setAnulando] = useState(false);
+  const [errorImpresion, setErrorImpresion] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const { can } = useAuth();
+  const [imprimiendo, setImprimiendo] = useState(false);
   const factura = useFacturaVenta(ventaId);
+
+  async function imprimirFactura() {
+    setImprimiendo(true); setErrorImpresion(null);
+    try {
+      let html: string;
+      try {
+        // `venta:get` devuelve las líneas completas, igual que `venta:confirmar`.
+        html = await facturaDeVentaHtml(ventaId, ticketDesdeVentaElaborados(detalle as unknown as ResultadoVentaElaborados, { nombre: '' }, []).items);
+      } catch (e) { setErrorImpresion(traducirError(e).mensaje); return; }
+      await bridge().print.html(html);
+    } catch {
+      // impresión cancelada: no hay nada que hacer
+    } finally {
+      setImprimiendo(false);
+    }
+  }
 
   useEffect(() => {
     let vivo = true;
@@ -72,6 +91,10 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
           )}
         </div>
         <div className="modal-footer">
+          {errorImpresion && <span className="field-error" role="alert" style={{ marginRight: 'auto' }}>{errorImpresion}</span>}
+          {factura.factura?.estado === 'autorizado' && detalle?.venta.estado === 'confirmada' && (
+            <button type="button" className="btn-secondary" onClick={imprimirFactura} disabled={imprimiendo}>{imprimiendo ? 'Abriendo...' : 'Imprimir factura'}</button>
+          )}
           {can('venta.anular') && detalle?.venta.estado === 'confirmada' && (
             <button type="button" className="btn-danger" onClick={() => setAnulando(true)}>Anular venta</button>
           )}

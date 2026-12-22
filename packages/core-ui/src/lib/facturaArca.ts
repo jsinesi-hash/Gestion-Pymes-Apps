@@ -55,9 +55,7 @@ export function textoFactura(f: FacturaArca, pidiendo: boolean): { tono: 'ok' | 
   }
 }
 
-/** Línea para el ticket interno impreso. */
+/** Línea para el ticket interno impreso, que sale mientras la factura no tiene CAE. */
 export function leyendaTicket(f: FacturaArca | null): string | undefined {
-  if (f?.estado === 'pendiente_cae') return 'Factura pendiente';
-  if (f?.estado === 'autorizado') return `${nombreFactura(f)}${f.de_prueba ? ' - PRUEBA, SIN VALIDEZ FISCAL' : ''}`;
-  return undefined;
+  return f?.estado === 'pendiente_cae' ? 'Factura pendiente' : undefined;
 }

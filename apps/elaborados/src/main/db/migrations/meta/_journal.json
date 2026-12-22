@@ -169,6 +169,13 @@
       "when": 1797897600000,
       "tag": "0023_adr162_facturacion_arca",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0024_adr162_factura_impresa",
+      "breakpoints": true
     }
   ]
 }

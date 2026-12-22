@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import type { ComprobantePayload } from '@ferreteria/shared';
 import { Modal } from '../../components/Modal';
+import { traducirError } from '../../lib/errores';
 import { leyendaTicket } from '../../lib/facturaArca';
 import { FacturaVenta, useFacturaVenta } from './FacturaVenta';
+import { facturaDeVentaHtml } from './facturaHtml';
 import { buildTicketHtml, etiquetaMedio, formatPesos } from './ticketHtml';
 
 type Props = {
@@ -20,12 +22,18 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, an
   const [showAnulacion, setShowAnulacion] = useState(false);
   const [anulada, setAnulada] = useState(!!comprobante.anulado);
   const [printing, setPrinting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const factura = useFacturaVenta(ventaId);
+  const conFactura = factura.factura?.estado === 'autorizado' && !anulada;
 
   async function handleImprimir() {
-    setPrinting(true);
+    setPrinting(true); setError(null);
     try {
-      await onImprimir?.(buildTicketHtml({ ...comprobante, anulado: anulada }, leyendaTicket(factura.factura)));
+      let html: string;
+      try {
+        html = conFactura ? await facturaDeVentaHtml(ventaId!, comprobante.items) : buildTicketHtml({ ...comprobante, anulado: anulada }, leyendaTicket(factura.factura));
+      } catch (e) { setError(traducirError(e).mensaje); return; }
+      await onImprimir?.(html);
     } catch {
       // print cancelled or failed — no action needed
     } finally {
@@ -80,13 +88,14 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, an
         </div>
 
         <div className="modal-footer" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          {error && <div className="alert-danger" role="alert">{error}</div>}
           <button type="button" onClick={onNuevaVenta} className="btn-primary" style={{ justifyContent: 'center', fontSize: 15 }}>
             Nueva venta
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             {onImprimir && (
               <button type="button" className="btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={handleImprimir} disabled={printing}>
-                {printing ? 'Abriendo...' : 'Imprimir'}
+                {printing ? 'Abriendo...' : conFactura ? 'Imprimir factura' : 'Imprimir'}
               </button>
             )}
             {anulacion && !anulada && (

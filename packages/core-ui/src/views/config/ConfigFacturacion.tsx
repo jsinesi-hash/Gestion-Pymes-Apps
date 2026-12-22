@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { EmisorArca, EstadoArca, PruebaArca } from '@core/preload';
+import type { FormatoFactura } from '@ferreteria/shared';
 import { useAuth } from '../../auth/AuthContext';
 import { bridge } from '../../bridge';
 import { traducirError } from '../../lib/errores';
@@ -68,7 +69,7 @@ function ResultadoPrueba({ prueba }: { prueba: PruebaArca }) {
 /** Nombres de `EstadoArca.falta`. */
 const FALTA: Record<string, string> = {
   cuit: 'CUIT', razon_social: 'razón social', domicilio_comercial: 'domicilio comercial', condicion_iva: 'condición frente al IVA',
-  inicio_actividades: 'inicio de actividades', monto_identificar_centavos: 'importe para identificar al comprador', punto_venta: 'punto de venta', certificado: 'certificado vigente',
+  ingresos_brutos: 'Ingresos Brutos', inicio_actividades: 'inicio de actividades', monto_identificar_centavos: 'importe para identificar al comprador', punto_venta: 'punto de venta', certificado: 'certificado vigente',
 };
 
 type Seccion = 'encender' | 'emisor' | 'caja' | 'pedido' | 'certificado' | 'probar';
@@ -94,6 +95,7 @@ export function ConfigFacturacion() {
   const [form, setForm] = useState<EmisorArca | null>(null);
   const [monto, setMonto] = useState('');
   const [pv, setPv] = useState('');
+  const [formato, setFormato] = useState<FormatoFactura>('rollo');
   const [nombre, setNombre] = useState('');
   const [cert, setCert] = useState('');
   const [clave, setClave] = useState('');
@@ -108,7 +110,7 @@ export function ConfigFacturacion() {
   const cargar = useCallback(async () => {
     try {
       const e: EstadoArca = await bridge().arca.estado();
-      setEstado(e); setForm(e.emisor); setMonto(enPesos(e.emisor.monto_identificar_centavos)); setPv(e.punto_venta ? String(e.punto_venta) : '');
+      setEstado(e); setForm(e.emisor); setMonto(enPesos(e.emisor.monto_identificar_centavos)); setPv(e.punto_venta ? String(e.punto_venta) : ''); setFormato(e.formato);
     } catch (e) { setErr({ mensaje: traducirError(e).mensaje }); }
   }, []);
   useEffect(() => { if (acceso) void cargar(); }, [acceso, cargar]);
@@ -131,7 +133,7 @@ export function ConfigFacturacion() {
   }, 'Datos del negocio guardados.'); };
 
   const guardarCaja = (ev: React.FormEvent) => { ev.preventDefault(); void accion('caja',
-    () => bridge().arca.guardarCaja({ punto_venta: Number(pv) }), 'Punto de venta guardado.'); };
+    () => bridge().arca.guardarCaja({ punto_venta: Number(pv), formato }), 'Datos de esta caja guardados.'); };
 
   const generar = () => {
     const reemplazar = !!estado.pedido;
@@ -218,7 +220,7 @@ export function ConfigFacturacion() {
           </select>
           {de('condicion_iva') && <span className="field-error">Elegí la condición frente al IVA.</span>}
         </div>
-        {texto('ingresos_brutos', 'Ingresos Brutos (opcional)', { maxLength: 40 })}
+        {texto('ingresos_brutos', 'Ingresos Brutos', { maxLength: 40 }, 'Número de inscripción. Si no estás inscripto, escribí «No contribuyente».')}
         {texto('inicio_actividades', 'Inicio de actividades', { type: 'date' })}
         <div className="field">
           <label htmlFor="f-monto">Identificar al comprador desde ($)</label>
@@ -231,14 +233,21 @@ export function ConfigFacturacion() {
       </form>
 
       <form onSubmit={guardarCaja} className="panel" style={panel}>
-        <h3 style={titulo}>Punto de venta de esta caja</h3>
+        <h3 style={titulo}>Punto de venta e impresión de esta caja</h3>
         <div className="field">
-          <label htmlFor="f-pv">Número</label>
+          <label htmlFor="f-pv">Punto de venta</label>
           <input id="f-pv" className="input" type="number" min={1} max={99999} value={pv} aria-invalid={!!de('punto_venta')} onChange={(e) => setPv(e.target.value)} style={{ maxWidth: 140 }} />
           {de('punto_venta') && <span className="field-error">{de('punto_venta')}</span>}
           <div style={ayuda}>Tiene que estar dado de alta en ARCA para web services. Cada caja lleva el suyo: dos cajas con el mismo número se pisan la numeración.</div>
         </div>
-        <button type="submit" className="btn-primary" style={boton} disabled={ocupado !== null}>Guardar punto de venta</button>
+        <div className="field">
+          <label htmlFor="f-formato">Papel de las facturas</label>
+          <select id="f-formato" className="input" value={formato} onChange={(e) => setFormato(e.target.value as FormatoFactura)} style={{ maxWidth: 240 }}>
+            <option value="rollo">Rollo de 80 mm</option>
+            <option value="a4">Hoja A4</option>
+          </select>
+        </div>
+        <button type="submit" className="btn-primary" style={boton} disabled={ocupado !== null}>Guardar datos de esta caja</button>
         {resultado('caja')}
       </form>
 

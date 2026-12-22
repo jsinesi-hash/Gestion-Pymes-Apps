@@ -4,7 +4,7 @@ export function formatPesos(centavos: number): string {
   return (centavos / 100).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-const esc = (s: string) => s
+export const esc = (s: string) => s
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const MEDIOS: Record<string, string> = {

@@ -76,6 +76,7 @@ export { RestoreWizard } from './views/config/RestoreWizard';
 // Venta universal (E3c1)
 export { TicketModal } from './views/venta/TicketModal';
 export { FacturaVenta, useFacturaVenta } from './views/venta/FacturaVenta';
+export { facturaDeVentaHtml } from './views/venta/facturaHtml';
 export { leyendaTicket } from './lib/facturaArca';
 export { buildTicketHtml, formatPesos, etiquetaMedio } from './views/venta/ticketHtml';
 export { AnulacionModal } from './views/venta/AnulacionModal';

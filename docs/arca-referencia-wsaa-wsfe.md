@@ -349,8 +349,9 @@ mapean a 1, 6, 5 y 4. Los demás códigos no tienen equivalente en el esquema ac
 ### 4.7 Factura B a consumidor final sin identificar
 
 `DocTipo` 99 con `DocNro` 0 se acepta mientras `ImpTotal` sea menor que el monto «resultante según RG
-4444»; por encima hay que identificar al comprador (`10014`, `10015`). **HUECO:** el monto no está en
-[FE] (cambia por resolución). Tiene que ser un parámetro configurable, no una constante.
+4444»; por encima hay que identificar al comprador (`10014`, `10015`). El monto no está en
+[FE] y cambia por resolución: es un parámetro configurable. Vigente: **$10.000.000** desde el 1/7/2026
+(RG 1415, Anexo II, inciso d, según la RG 5866; ver §4.12). A validar con un contador.
 
 ### 4.8 Respuesta, errores, observaciones y eventos
 
@@ -408,6 +409,31 @@ de a uno (`CantReg` = 1).
 - [LIB] `v0.7.3` no tiene CAEA; [LIB-1.3] agrega solo pedir y consultar (`createCAEA`, `getCAEA`).
 
 ---
+
+### 4.12 Comprobante impreso
+
+Fuentes: [RG 1415](https://www.argentina.gob.ar/normativa/nacional/norma-81316/actualizacion) (Anexo II y art. 15),
+[RG 4291](https://biblioteca.afip.gob.ar/dcp/REAG01004291_2018_08_02) (art. 15),
+[RG 4892](https://www.argentina.gob.ar/normativa/nacional/norma-345661/texto) y su
+[especificación del QR](https://www.afip.gob.ar/fe/qr/documentos/QRespecificaciones.pdf),
+[RG 5003](https://biblioteca.afip.gob.ar/dcp/REAG01005003_2021_05_31),
+[RG 5614](https://biblioteca.afip.gob.ar/dcp/REAG09005614_2024_12_12) y
+[RG 5866](https://biblioteca.afip.gob.ar/dcp/REAG09005866_2026_06_26).
+
+- **Emisor:** razón social, domicilio comercial, CUIT, condición frente al IVA, número de Ingresos Brutos o condición de no
+  contribuyente, inicio de actividades.
+- **Comprobante:** letra y código, «ORIGINAL», punto de venta (5 dígitos) y número (8), fecha de emisión, «C.A.E. N°» y
+  «Fecha Vto.:» (letra de 12 puntos o más).
+- **Comprador:** inscripto, exento o monotributista: nombre, domicilio, CUIT y condición. Consumidor final: «A CONSUMIDOR
+  FINAL», con sus datos desde el monto de §4.7.
+- **Operación:** descripción, cantidad, precio unitario, importe, todo concepto que cambie el total y condición de venta.
+- **IVA:** en A se discrimina por alícuota. En B, «Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)» con «IVA
+  Contenido» y «Otros Impuestos Nacionales Indirectos». En C no se discrimina.
+- **A a un monotributista:** leyenda del crédito fiscal de la Ley 27.618 (RG 1415 art. 15).
+- **Rollo:** admitido siguiendo el modelo Tique-Factura, con el CAE al pie; el título es «TRANSPARENCIA FISCAL».
+- **QR:** `https://www.arca.gob.ar/fe/qr/?p=` + JSON en base64, versión 1: `ver`, `fecha`, `cuit`, `ptoVta`, `tipoCmp`, `nroCmp`,
+  `importe`, `moneda`, `ctz`, `tipoDocRec` y `nroDocRec` (si corresponde), `tipoCodAut` (`E` = CAE), `codAut`. No reemplaza a los
+  datos impresos.
 
 ## 5. Dependencias: SOAP, XML y firma
 
@@ -475,9 +501,10 @@ suite nunca le pega a ARCA.
 5. Códigos de comprobante y alícuotas: verificar contra las tablas de referencia (§4.4).
 6. ~~Obligatoriedad de `CbtesAsoc`~~: cerrado, es obligatorio (§4.5).
 7. Columna C de la tabla de condición IVA (§4.6).
-8. Monto de la RG 4444 para identificar al consumidor final (§4.7).
+8. ~~Monto de la RG 4444~~: $10.000.000 (§4.7); a validar con un contador.
 9. Plazo para informar comprobantes CAEA (§4.11).
 10. ~~TLS con OpenSSL 3~~: cerrado, funciona (§5).
 11. Punto de venta en homologación (§6).
-12. Contenido obligatorio del comprobante impreso, QR y leyendas: sin investigar (PR5 del plan).
+12. ~~Contenido del comprobante impreso, QR y leyendas~~: cerrado (§4.12), salvo el modelo gráfico de Tique-Factura de la
+    RG 3561: no se encontró su anexo.
 13. Si para WSASS alcanza un CUIL en lugar de un CUIT (§6).

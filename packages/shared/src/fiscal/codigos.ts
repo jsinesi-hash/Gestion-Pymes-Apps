@@ -59,6 +59,12 @@ export function alicuotaIvaId(alicuota: number): number {
   return id;
 }
 
+/** `AlicIva.Id` → alícuota en %. */
+export function alicuotaDeId(id: number): number {
+  for (const [alicuota, suId] of ALICUOTA_ID) if (suId === id) return alicuota;
+  throw new Error(`ALICUOTA_NO_SOPORTADA: id ${id}`);
+}
+
 /** `CondicionIVAReceptorId` (RG 5616). */
 export function condicionIvaReceptorId(condicion: CondicionFiscalComprobante): number {
   return CONDICION_IVA_RECEPTOR[condicion];
