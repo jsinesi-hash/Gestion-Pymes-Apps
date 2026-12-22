@@ -329,17 +329,15 @@ y se deja constancia en la bitácora al final de este documento.
 
 ## ADR-013 — Ubicación de la integración fiscal (cliente vs nube)
 
-**Estado:** Propuesto (pendiente de decisión)
+**Estado:** Aceptado — en cada caja (decisión del usuario, 2026-12-21) · **Concreta:** ADR-162
 
-**Contexto.** La facturación electrónica (R2) requiere hablar con ARCA (WSAA/WSFEv1). Puede correr en cada terminal o centralizarse en la nube.
+**Contexto.** La facturación electrónica (R2) requiere hablar con ARCA (WSAA/WSFEv1). Puede correr en cada terminal o centralizarse en el hub o en la nube. ARCA numera por CUIT, punto de venta y tipo de comprobante, y dos emisores sobre el mismo punto de venta chocan. Opciones y criterios: `docs/Revisiones/2026-12-21-opciones-adr-013.md`.
 
-**Decisión.** _Pendiente._
-- **En el cliente:** cada terminal pide el CAE; funciona si la terminal tiene internet, pero distribuye certificados y complica la correlatividad con múltiples cajas.
-- **En la nube:** centraliza certificados y numeración fiscal; requiere conexión para emitir el comprobante autorizado.
+**Decisión.** Cada caja habla con ARCA, con su propio punto de venta y su propio certificado. Sin internet se entrega el ticket interno y la factura se pide al volver la conexión.
 
-**Consecuencias (a evaluar).** Impacta numeración fiscal, resguardo de certificados y comportamiento offline del comprobante (`pendiente_cae`).
+**Alternativas descartadas.** En el hub de la red local (no sirve para el negocio sin hub y contradice ADR-149 §1, hub sin lógica de dominio); en la nube (obliga a custodiar claves fiscales de terceros); la coordinadora pide los CAE de todas (dos escritores sobre la misma fila de `comprobante`); CAEA (desde la RG 5782/2025 es solo para contingencias).
 
-**Acción:** decidir al diseñar R2. Se solicita opinión (RFC-001 §8.2).
+**Consecuencias.** Una sola implementación para el negocio sin hub, con hub local o en la nube. El comercio hace un trámite por caja: punto de venta y certificado. La factura puede llegar después de la venta.
 
 ---
 
@@ -5541,3 +5539,30 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 **Implementación (PR4, 2026-12-15): despliegue en Linux.** `clienteSobrePool` (`@core/hub`) habla con un `Pool` de `pg` sin que el paquete dependa de `pg`: lo crea la entrada de cada app. Cada transacción de un negocio toma `pg_advisory_xact_lock` por su esquema, así sus cambios se confirman en orden (el riesgo anotado en el PR2); los negocios distintos van en paralelo. Los tests de contrato suman un tercer motor, el cliente del pool sobre PGlite (135 tests). `ejecutarHubNube`: `iniciar` (Postgres de `DATABASE_URL`, todos los negocios, `GET /v1/salud` sin credencial para un monitor), `huella`, `sistema <carpeta>` y los comandos del operador. Cada app tiene su entrada (`src/main/hub/nube.ts`) y `pnpm nube:build` arma `dist-nube/`: `hub-nube.cjs` (un archivo de ~300 KB para Node, sin Electron), sus migraciones, un `package.json` que solo instala `pg` y `better-sqlite3` (el núcleo lo importa al cargar; la nube no abre SQLite) y, en `sistema/`, el servicio de systemd, el entorno de ejemplo y la copia diaria con `pg_dump` por negocio y rotación (servicio + timer). El build comprueba que el paquete arranca. `pg` se carga recién al conectarse y convierte `bigint` a número, como lo esperan las cajas. Retail en el puerto 7443 y Elaborados en el 7444. Guía `docs/hub-nube-linux.md` (preparar el servidor, instalar, alta de negocios, pasar de la red local a la nube, acceso remoto, copias y restauración con `nueva-epoca`, actualizar), **sin verificar en un servidor real**. **Ajuste del plan:** `pg` no entra al monorepo (evita reinstalar dependencias); se instala en el servidor con el `package.json` del paquete.
 
 **Implementación (PR5, 2026-12-15): prueba de punta a punta y cierre.** El paquete `dist-nube` de Retail, instalado como en el servidor (`npm install --omit=dev`), corrió contra un Postgres real por la red (PGlite servido con `pglite-socket`, el mismo protocolo que usa `pg`) con cajas reales de la app. **Verificado:** `/v1/salud`; alta de negocio y códigos por comando; una caja sube su base como semilla y la otra baja el snapshot por la URL `/n/<negocio>`; lo que hace una (marca nueva, entrada de stock) le llega a la otra; **pasar de un hub a la nube** siguiendo la guía (desemparejar las dos, la más al día sube la semilla al negocio nuevo y la otra baja el snapshot): mismos 15 productos y el mismo stock (1333, y 1340 después de una entrada); un negocio inexistente y una credencial mala responden 401 igual; **`nueva-epoca` con el servidor andando:** las dos cajas reenvían lo suyo y se recuperan solas, sin conflictos; Elaborados en versión corta (paquete, `/v1/salud` y alta de negocio contra su propio Postgres). Una sincronización con un cambio tarda unos 40 ms en este equipo (sin la latencia de una red real), así que no hizo falta agrupar consultas. **Dos fallas encontradas y corregidas,** que PGlite en el mismo proceso no mostraba: (1) el snapshot ponía `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ` después del `SET LOCAL search_path` y del lock del pool, y Postgres lo rechaza: toda caja nueva recibía 500. Se quita: el snapshot corre con el lock del negocio, que ya impide que se confirme otro cambio del negocio mientras lee (corrige lo dicho en el PR2). (2) `nueva-epoca` corre en otro proceso y el servidor tenía la época en memoria hasta reiniciarse; ahora la vuelve a leer de la base cada 5 s. Test nuevo `postgres/pool-pg-real.db.test.ts` (rojo sin las correcciones, verde con ellas). **Sin verificar:** un servidor Linux real (systemd, firewall, `pg_dump` y la restauración de una copia); en este equipo no hay Postgres instalado. La tabla de la guía queda para anotarlo. **Versión:** Retail queda en 2.0.0 en el código; el número de la versión que lleve la nube (`2.x`, ADR-148) lo decide el usuario al publicar.
+
+---
+
+## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
+
+**Estado:** Aceptado en sus decisiones de alcance (usuario, 2026-12-21); plan propuesto, sin aprobar ni implementar · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+
+**Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
+
+**Decisión (del usuario).**
+1. **Replicamos el flujo de Afip SDK sin depender de él**, ni de la librería ni del servicio. La guía es la v0.7.3 (2021-12), la última que hablaba directo con ARCA y sin llamadas a terceros. **Si no coincide con los manuales de ARCA, mandan los manuales.** Motivos: la clave fiscal del comercio no sale de su PC, facturar no depende de que un tercero esté en línea ni de sus precios, y la versión directa está abandonada y le faltan cosas que necesitamos (condición de IVA del receptor de la RG 5616, tiempos de espera, recuperación tras un corte). La licencia es MIT: se reescribe con nuestras convenciones; un fragmento casi textual llevaría su aviso de copyright.
+2. **Alcance:** facturas, notas de crédito y notas de débito A, B y C.
+3. **Sin internet:** ticket interno ahora, factura después. Sin CAEA.
+
+**Decisiones de diseño (se confirman al aprobar el plan).**
+- **Un cliente propio detrás de una interfaz** (`ClienteArca`, `@core/main`), sin dependencias nuevas: sobres SOAP a mano, CMS en DER con `node:crypto` (el enfoque del certificado del hub, ADR-158) y un lector XML mínimo. Alternativas descartadas: `soap` + `node-forge` + `xml2js`, las tres de la librería.
+- **La venta no espera a ARCA:** la factura nace `pendiente_cae` en la transacción de la venta; el CAE se pide después, en una cola por terminal (tarea `local`, ADR-152).
+- **El número se guarda antes de mandar el pedido** y, ante la duda, se consulta a ARCA antes de reenviar.
+- **La nota de crédito la emite la caja que emitió la factura:** un solo escritor por comprobante.
+- **Certificado, clave y ticket de acceso** en archivos locales con `safeStorage` (como ADR-048 §6). Nunca en la base, los backups ni el repo.
+- **Flag `facturacion_arca_habilitada`** por terminal, default `false`. El ambiente de producción queda bloqueado en el código hasta validar en homologación.
+
+**Consecuencias.** Mantener el cliente al día con los cambios de ARCA pasa a ser trabajo nuestro. ARCA no ofrece CUIT ni certificado genérico: se avanza con un simulador local y respuestas armadas desde el manual, y **no se publica** hasta grabar las respuestas reales con el certificado de alguien con clave fiscal.
+
+**Verificado (2026-12-21).** `FEDummy` responde desde Node y desde el Electron 32 del proyecto, en homologación y en producción: no hay problema de TLS. WSAA de homologación responde `cms.bad` a un CMS inválido. Nada más se probó contra ARCA.
+
+**Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final. Técnicos: los huecos de la referencia §8.
