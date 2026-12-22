@@ -23,16 +23,15 @@ function montar(factura: ReturnType<typeof vi.fn>) {
 }
 
 describe('factura en el ticket', () => {
-  it('pide el CAE y muestra la factura; el ticket impreso la nombra', async () => {
+  it('pide el CAE y muestra la factura, lista para imprimir', async () => {
     let llegar!: (f: FacturaArca) => void;
     const factura = vi.fn().mockResolvedValueOnce(pendiente).mockReturnValueOnce(new Promise((r) => { llegar = r; }));
-    const onImprimir = montar(factura);
+    montar(factura);
     expect(await screen.findByText('Pidiendo la factura a ARCA…')).toBeInTheDocument();
     expect(factura).toHaveBeenLastCalledWith({ venta_id: 'v1', esperar: true });
     await act(async () => llegar(autorizada));
     expect(screen.getByTestId('factura-venta')).toHaveTextContent('Factura B 00004-00000012 (prueba, sin validez fiscal)CAE 70000000000001');
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
-    await waitFor(() => expect(onImprimir.mock.calls[0]![0]).toContain('Factura B 00004-00000012 - PRUEBA, SIN VALIDEZ FISCAL'));
+    expect(screen.getByRole('button', { name: 'Imprimir factura' })).toBeEnabled();
   });
 
   it('si no llega a tiempo queda pendiente, lo dice el ticket, y aparece cuando llega', async () => {

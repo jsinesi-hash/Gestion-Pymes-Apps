@@ -2,6 +2,7 @@
 // es no pedir dos veces el mismo comprobante: el número se guarda antes de mandarlo y, ante la duda, primero se consulta.
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import * as schema from '@core/db';
+import { leerParametro } from '../configuracion';
 import type { VentaDb } from '../venta/types';
 import { ErrorArca } from './errores';
 import type { AmbienteArca, ClienteArca, ComprobanteArca, MensajeArca, PedidoCae } from './tipos';
@@ -61,6 +62,9 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
   const autorizar = (id: string, puntoVenta: number, a: Autorizado, observaciones: readonly MensajeArca[] = []) => cerrar(id, {
     estado: 'autorizado', punto_venta: puntoVenta, numero: String(a.numero), cae: a.cae, cae_vencimiento: deDiaArca(a.caeVencimiento),
     fecha_emision: deDiaArca(a.fecha), observaciones_arca: enTexto(observaciones),
+    emisor_cuit: leerParametro(db, 'arca_cuit'), emisor_razon_social: leerParametro(db, 'arca_razon_social'),
+    emisor_domicilio: leerParametro(db, 'arca_domicilio_comercial'), emisor_ingresos_brutos: leerParametro(db, 'arca_ingresos_brutos'),
+    emisor_inicio_actividades: leerParametro(db, 'arca_inicio_actividades'),
   });
 
   /** ¿El comprobante que informa ARCA puede ser este? Los que ya están en la base son de otra venta. */

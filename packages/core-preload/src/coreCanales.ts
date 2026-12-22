@@ -1,4 +1,4 @@
-import type { ExportRequest } from '@ferreteria/shared';
+import type { ExportRequest, FacturaImpresa, FormatoFactura } from '@ferreteria/shared';
 export type Invoke = (canal: string, ...args: unknown[]) => Promise<any>;
 
 /**
@@ -30,6 +30,8 @@ export interface EstadoArca {
   pendientes: number;
   emisor: EmisorArca;
   punto_venta: number | null;
+  /** Cómo imprime las facturas esta caja. */
+  formato: FormatoFactura;
   ambiente: 'homologacion' | 'produccion';
   simulador: boolean;
   /** El que está en uso. `dias`: los que le quedan. */
@@ -247,12 +249,13 @@ export function coreCanales(invoke: Invoke) {
     arca: {
       estado: (): Promise<EstadoArca> => invoke('arca:estado'),
       guardarEmisor: (p: EmisorArca): Promise<EstadoArca> => invoke('arca:guardarEmisor', p),
-      guardarCaja: (p: { punto_venta: number }): Promise<EstadoArca> => invoke('arca:guardarCaja', p),
+      guardarCaja: (p: { punto_venta: number; formato?: FormatoFactura }): Promise<EstadoArca> => invoke('arca:guardarCaja', p),
       generarPedido: (p: { nombre: string; reemplazar?: boolean }): Promise<EstadoArca> => invoke('arca:generarPedido', p),
       cargarCertificado: (p: { certPem: string; keyPem?: string; aceptarOtroCuit?: boolean }): Promise<EstadoArca> => invoke('arca:cargarCertificado', p),
       probar: (): Promise<PruebaArca> => invoke('arca:probar'),
       encender: (p: { encendida: boolean }): Promise<EstadoArca> => invoke('arca:encender', p),
       factura: (p: { venta_id: string; esperar?: boolean }): Promise<FacturaArca | null> => invoke('arca:factura', p),
+      facturaImpresa: (p: { venta_id: string }): Promise<FacturaImpresa | null> => invoke('arca:facturaImpresa', p),
       aviso: (): Promise<{ dias: number | null; pendientes: number } | null> => invoke('arca:aviso'),
     },
     // F2 PR4: modo distribuido (Configuración → Sincronización). El estado lo ve cualquier sesión; el

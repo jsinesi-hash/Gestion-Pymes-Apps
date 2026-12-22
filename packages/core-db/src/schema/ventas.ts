@@ -33,6 +33,12 @@ export const comprobante = sqliteTable('comprobante', {
   importe_exento_centavos:   integer('importe_exento_centavos'),
   observaciones_arca:        text('observaciones_arca'),
   motivo:                    text('motivo'),
+  // Con qué datos se emitió: se completan al autorizar, para que una reimpresión no cambie con la configuración.
+  emisor_cuit:               text('emisor_cuit'),
+  emisor_razon_social:       text('emisor_razon_social'),
+  emisor_domicilio:          text('emisor_domicilio'),
+  emisor_ingresos_brutos:    text('emisor_ingresos_brutos'),
+  emisor_inicio_actividades: text('emisor_inicio_actividades'),
   version:    integer('version').notNull().default(1),
   origin_id:  text('origin_id').notNull(),
   sync_state: text('sync_state', { enum: ['pending', 'synced', 'conflict'] }).notNull().default('pending'),

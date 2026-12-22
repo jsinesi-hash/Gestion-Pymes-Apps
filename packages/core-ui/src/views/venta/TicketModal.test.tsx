@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ComprobantePayload } from '@ferreteria/shared';
+import { configurarBridge } from '../../bridge';
 import { TicketModal } from './TicketModal';
+
+configurarBridge('appDePrueba');
 
 const comp: ComprobantePayload = {
   tipo: 'ticket_interno', numero: 'V-C1-000001', fechaIso: '2026-10-13T15:30:00.000Z',
@@ -73,5 +76,37 @@ describe('TicketModal (core)', () => {
     fireEvent.click(screen.getByRole('button', { name: /imprimir/i }));
     await waitFor(() => expect(onImprimir).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByRole('button', { name: /imprimir/i })).toBeEnabled());
+  });
+
+  describe('con factura de ARCA', () => {
+    const autorizada = { estado: 'autorizado', cbte_tipo: 6, punto_venta: 4, numero: 12, cae: '70000000000001', cae_vencimiento: 1, de_prueba: true, observaciones: null, error: null };
+    const impresa = {
+      formato: 'rollo', cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01', numero_interno: 'V-C1-000001', de_prueba: true, qr: 'x',
+      emisor: { cuit: '30711111111', razon_social: 'Kiosco', domicilio_comercial: 'Mitre 1', condicion_iva: 'Responsable Inscripto', ingresos_brutos: '1', inicio_actividades: '2020-03-01' },
+      receptor: { nombre: 'Consumidor Final', domicilio: null, condicion_iva: 'Consumidor Final', doc_tipo: 99, doc_numero: '0' },
+      importes: { netoCentavos: 82645, ivaCentavos: 17355, exentoCentavos: 0, noGravadoCentavos: 0, totalCentavos: 100000, alicuotas: [] }, medios_pago: ['efectivo'],
+    };
+    const montar = (facturaImpresa: () => Promise<unknown>) => {
+      (globalThis as any).appDePrueba = { arca: { factura: async () => autorizada, facturaImpresa } };
+      const onImprimir = vi.fn().mockResolvedValue(undefined);
+      render(<TicketModal comprobante={comp} ventaId="v1" onNuevaVenta={vi.fn()} onImprimir={onImprimir} />);
+      return onImprimir;
+    };
+
+    it('imprime la factura en lugar del ticket interno', async () => {
+      const onImprimir = montar(async () => impresa);
+      fireEvent.click(await screen.findByRole('button', { name: 'Imprimir factura' }));
+      await waitFor(() => expect(onImprimir).toHaveBeenCalledTimes(1));
+      expect(onImprimir.mock.calls[0]![0]).toContain('FACTURA 00004-00000012');
+      expect(onImprimir.mock.calls[0]![0]).not.toContain('TICKET INTERNO');
+    });
+
+    it('si no se puede armar, lo dice y no imprime nada', async () => {
+      const onImprimir = montar(async () => { throw new Error('UNAUTHENTICATED'); });
+      fireEvent.click(await screen.findByRole('button', { name: 'Imprimir factura' }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(onImprimir).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Imprimir factura' })).toBeEnabled();
+    });
   });
 });

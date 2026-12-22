@@ -10,7 +10,7 @@ configurarBridge('appDePrueba');
 const vacio: EstadoArca = {
   habilitada: false, falta: ['cuit', 'certificado'], pendientes: 0,
   emisor: { cuit: '', razon_social: '', domicilio_comercial: '', condicion_iva: '', ingresos_brutos: '', inicio_actividades: '', monto_identificar_centavos: null },
-  punto_venta: null, ambiente: 'homologacion', simulador: false, certificado: null, certificado_ilegible: false, pedido: null,
+  punto_venta: null, formato: 'rollo', ambiente: 'homologacion', simulador: false, certificado: null, certificado_ilegible: false, pedido: null,
 };
 const emisor = { cuit: '30711111111', razon_social: 'Kiosco SRL', domicilio_comercial: 'Mitre 100', condicion_iva: 'Monotributo', ingresos_brutos: '', inicio_actividades: '2020-03-01', monto_identificar_centavos: 1_000_050 };
 const conPedido: EstadoArca = { ...vacio, emisor, pedido: { csrPem: '-----BEGIN CERTIFICATE REQUEST-----\nAAA', creado: 1 } };
@@ -165,5 +165,14 @@ describe('ConfigFacturacion', () => {
     montar({ ...vacio, emisor, certificado, punto_venta: 9 }, { probar });
     fireEvent.click(await screen.findByRole('button', { name: 'Probar conexión' }));
     expect(await screen.findByText(/Puntos de venta que informa ARCA: 1, 4/)).toBeInTheDocument();
+  });
+
+  it('guarda el punto de venta y el papel de esta caja', async () => {
+    const guardarCaja = vi.fn(async (p: { punto_venta: number; formato: 'a4' }) => ({ ...vacio, ...p }));
+    montar({ ...vacio, punto_venta: 4 }, { guardarCaja });
+    fireEvent.change(await screen.findByLabelText('Papel de las facturas'), { target: { value: 'a4' } });
+    clic('Guardar datos de esta caja');
+    expect(await screen.findByText('Datos de esta caja guardados.')).toBeInTheDocument();
+    expect(guardarCaja).toHaveBeenCalledWith({ punto_venta: 4, formato: 'a4' });
   });
 });

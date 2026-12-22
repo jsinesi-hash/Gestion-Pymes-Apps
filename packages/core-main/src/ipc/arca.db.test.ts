@@ -18,7 +18,7 @@ const CUIT = '30711111111';
 const NEGOCIO = ['arca_condicion_iva', 'arca_cuit', 'arca_domicilio_comercial', 'arca_ingresos_brutos', 'arca_inicio_actividades', 'arca_monto_identificar_centavos', 'arca_razon_social'];
 const emisor = {
   cuit: '30-71111111-1', razon_social: 'Kiosco SRL', domicilio_comercial: 'Mitre 100, Rosario', condicion_iva: 'Responsable Inscripto',
-  ingresos_brutos: '', inicio_actividades: '2020-03-01', monto_identificar_centavos: null,
+  ingresos_brutos: '901-123456-7', inicio_actividades: '2020-03-01', monto_identificar_centavos: null,
 };
 let db: ReturnType<typeof setupCoreDb>;
 let deps: DepsArca;
@@ -63,7 +63,7 @@ describe('datos del emisor y punto de venta', () => {
     s.guardarEmisor(emisor);
     s.guardarEmisor({ ...emisor, razon_social: 'Kiosco SA', monto_identificar_centavos: 1_000_000 });
     const v = (id: string) => db.select().from(schema.configuracion_negocio).where(eq(schema.configuracion_negocio.id, id)).get()!.version;
-    expect([v('arca_cuit'), v('arca_razon_social'), v('arca_monto_identificar_centavos'), v('arca_ingresos_brutos')]).toEqual([2, 3, 2, 1]);
+    expect([v('arca_cuit'), v('arca_razon_social'), v('arca_monto_identificar_centavos'), v('arca_ingresos_brutos')]).toEqual([2, 3, 2, 2]);
   });
 
   it.each([
@@ -85,6 +85,16 @@ describe('datos del emisor y punto de venta', () => {
     expect(() => s.guardarEmisor(emisor)).toThrow('FORBIDDEN');
     expect(() => s.cargarCertificado({ certPem: 'x' })).toThrow('FORBIDDEN');
     expect(s.aviso()).toBeNull();
+  });
+});
+
+describe('formato de la factura impresa', () => {
+  it('rollo de fábrica; se puede pasar a A4 y no se pierde al cambiar el punto de venta', () => {
+    const s = servicio();
+    expect(s.estado().formato).toBe('rollo');
+    expect(s.guardarCaja({ punto_venta: 4, formato: 'a4' }).formato).toBe('a4');
+    expect(s.guardarCaja({ punto_venta: 5 }).formato).toBe('a4');
+    expect(() => s.guardarCaja({ punto_venta: 5, formato: 'a5' })).toThrow('VALIDATION:formato:');
   });
 });
 
@@ -264,7 +274,7 @@ describe('facturar al vender', () => {
   });
 
   it('para encenderla tiene que estar todo cargado', async () => {
-    expect(servicio().estado().falta).toEqual(['cuit', 'razon_social', 'domicilio_comercial', 'condicion_iva', 'inicio_actividades', 'monto_identificar_centavos', 'punto_venta', 'certificado']);
+    expect(servicio().estado().falta).toEqual(['cuit', 'razon_social', 'domicilio_comercial', 'condicion_iva', 'ingresos_brutos', 'inicio_actividades', 'monto_identificar_centavos', 'punto_venta', 'certificado']);
     const s = await configurar();
     expect(s.estado().falta).toEqual(['monto_identificar_centavos']);
     expect(() => s.encender({ encendida: true })).toThrow('ARCA_CONFIGURACION_INCOMPLETA');
@@ -283,6 +293,26 @@ describe('facturar al vender', () => {
     expect(await s.factura({ venta_id: id, esperar: true })).toMatchObject({
       estado: 'autorizado', cbte_tipo: 6, punto_venta: 4, numero: 1, cae: sim.comprobantes[0]!.cae, de_prueba: true, error: null });
     expect(s.aviso()).toMatchObject({ pendientes: 0 });
+  });
+
+  it('la factura impresa sale con los datos con que se emitió, aunque después cambien', async () => {
+    const s = await lista();
+    s.guardarCaja({ punto_venta: 4, formato: 'a4' });
+    const venta_id = vender();
+    expect(s.facturaImpresa({ venta_id })).toBeNull(); // todavía sin CAE
+    const f = (await s.factura({ venta_id, esperar: true }))!;
+    s.guardarEmisor({ ...emisor, cuit: '20-11111111-2', razon_social: 'Otro SA', domicilio_comercial: 'Otro 1', ingresos_brutos: 'x', inicio_actividades: '2021-01-01', monto_identificar_centavos: 1 });
+    loginAsOperador(db);
+    const i = s.facturaImpresa({ venta_id })!;
+    expect(i).toMatchObject({
+      formato: 'a4', cbte_tipo: 6, punto_venta: 4, numero: 1, cae: f.cae, de_prueba: true, medios_pago: ['efectivo'],
+      emisor: { cuit: CUIT, razon_social: 'Kiosco SRL', domicilio_comercial: 'Mitre 100, Rosario', condicion_iva: 'Responsable Inscripto', ingresos_brutos: '901-123456-7', inicio_actividades: '2020-03-01' },
+      receptor: { condicion_iva: 'Consumidor Final', doc_tipo: 99 },
+    });
+    expect(i.importes.alicuotas).toMatchObject([{ alicuota: 21 }]);
+    expect(i.importes.netoCentavos + i.importes.ivaCentavos).toBe(i.importes.totalCentavos);
+    expect(i.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(JSON.parse(atob(i.qr.split('?p=')[1]!))).toMatchObject({ cuit: Number(CUIT), nroCmp: 1, fecha: i.fecha, codAut: Number(f.cae) });
   });
 
   it('si ARCA no contesta a tiempo, el mostrador sigue y el CAE llega después', async () => {

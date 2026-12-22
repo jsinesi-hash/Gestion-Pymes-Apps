@@ -3,7 +3,7 @@
 import { app, safeStorage, type IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { and, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
-import { cbteTipo, letraComprobante, normalizarCuit } from '@ferreteria/shared';
+import { alicuotaDeId, cbteTipo, letraComprobante, normalizarCuit, urlQrArca, type FacturaImpresa, type FormatoFactura } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { requirePermiso, requireSession } from '../auth/guard';
 import { crearClienteArca, ErrorArca, esLocal, estadoServidorArca, type AmbienteArca, type ParClave, type UrlsArca } from '../arca';
@@ -74,6 +74,7 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
     };
   }
   const puntoVenta = () => Number(leer('arca_punto_venta')) || null;
+  const formato = (): FormatoFactura => (leer('arca_formato_impresion') === 'a4' ? 'a4' : 'rollo');
 
   function escribir(valores: Record<string, string>, usuarioId: string) {
     // Solo lo que cambió: cada escritura del negocio viaja a las demás cajas.
@@ -99,7 +100,7 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
   function falta(par: ParClave | null): string[] {
     const e = emisor();
     return [
-      ...(['cuit', 'razon_social', 'domicilio_comercial', 'condicion_iva', 'inicio_actividades', 'monto_identificar_centavos'] as const).filter((k) => !e[k]),
+      ...(['cuit', 'razon_social', 'domicilio_comercial', 'condicion_iva', 'ingresos_brutos', 'inicio_actividades', 'monto_identificar_centavos'] as const).filter((k) => !e[k]),
       ...(puntoVenta() ? [] : ['punto_venta']),
       ...(par && leerCertificado(par.certPem).vence > Date.now() ? [] : ['certificado']),
     ];
@@ -136,6 +137,7 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
       pendientes: pendientes(),
       emisor: emisor(),
       punto_venta: puntoVenta(),
+      formato: formato(),
       ambiente: ambiente(),
       simulador: deps.simulador !== undefined,
       certificado: cert && { ...cert, dias: Math.ceil((cert.vence - Date.now()) / DIA_MS) },
@@ -169,7 +171,11 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
 
     guardarCaja(payload: unknown) {
       const { userId } = requirePermiso('config.fiscal');
-      escribir({ arca_punto_venta: String(entero((payload as Campos | null)?.['punto_venta'], 'punto_venta', 1, 99_999)) }, userId);
+      const p = (payload ?? {}) as Campos;
+      escribir({
+        arca_punto_venta: String(entero(p['punto_venta'], 'punto_venta', 1, 99_999)),
+        arca_formato_impresion: p['formato'] === undefined ? formato() : oneOf(p['formato'], 'formato', ['rollo', 'a4'] as const),
+      }, userId);
       return estado();
     },
 
@@ -307,6 +313,42 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
       };
     },
 
+    /** Lo que va en la factura impresa, salvo las líneas, que son de cada app. `null` si la venta no tiene una con CAE. */
+    facturaImpresa(payload: unknown): FacturaImpresa | null {
+      requireSession();
+      const ventaId = id(((payload ?? {}) as Campos)['venta_id'], 'venta_id');
+      const c = facturaDe(ventaId)?.c;
+      if (c?.estado !== 'autorizado') return null;
+      const dia = (d: Date) => d.toISOString().slice(0, 10); // el emisor las guarda al mediodía argentino
+      const ahora = emisor();
+      const de = c.emisor_cuit ? {
+        cuit: c.emisor_cuit, razon_social: c.emisor_razon_social ?? '', domicilio_comercial: c.emisor_domicilio ?? '',
+        ingresos_brutos: c.emisor_ingresos_brutos ?? '', inicio_actividades: c.emisor_inicio_actividades ?? '',
+      } : { cuit: ahora.cuit, razon_social: ahora.razon_social, domicilio_comercial: ahora.domicilio_comercial, ingresos_brutos: ahora.ingresos_brutos, inicio_actividades: ahora.inicio_actividades };
+      const comprobante = {
+        fecha: dia(c.fecha_emision), cae: c.cae!, numero: Number(c.numero),
+      };
+      const receptor = { doc_tipo: c.doc_tipo!, doc_numero: c.doc_numero! };
+      return {
+        ...comprobante, formato: formato(), cbte_tipo: c.cbte_tipo!, punto_venta: c.punto_venta!, cae_vencimiento: dia(c.cae_vencimiento!),
+        numero_interno: db.select({ n: schema.venta.numero_interno }).from(schema.venta).where(eq(schema.venta.id, ventaId)).get()!.n,
+        de_prueba: c.ambiente !== 'produccion',
+        emisor: { ...de, condicion_iva: c.condicion_fiscal_emisor ?? '' },
+        receptor: { ...receptor, nombre: c.receptor_nombre ?? '', domicilio: c.receptor_domicilio, condicion_iva: c.condicion_fiscal_receptor ?? '' },
+        importes: {
+          netoCentavos: c.importe_neto_centavos, ivaCentavos: c.importe_iva_centavos, exentoCentavos: c.importe_exento_centavos ?? 0,
+          noGravadoCentavos: c.importe_no_gravado_centavos ?? 0, totalCentavos: c.importe_total_centavos,
+          alicuotas: db.select().from(schema.comprobante_iva).where(eq(schema.comprobante_iva.comprobante_id, c.id)).orderBy(schema.comprobante_iva.alicuota_id).all()
+            .map((a) => ({ alicuota: alicuotaDeId(a.alicuota_id), baseCentavos: a.base_centavos, importeCentavos: a.importe_centavos })),
+        },
+        medios_pago: db.selectDistinct({ m: schema.venta_pago.medio_pago }).from(schema.venta_pago).where(eq(schema.venta_pago.venta_id, ventaId)).all().map((x) => x.m),
+        qr: urlQrArca({
+          fecha: comprobante.fecha, cuit: de.cuit, puntoVenta: c.punto_venta!, cbteTipo: c.cbte_tipo!, numero: comprobante.numero,
+          totalCentavos: c.importe_total_centavos, docTipo: receptor.doc_tipo, docNumero: receptor.doc_numero, cae: comprobante.cae,
+        }),
+      };
+    },
+
     /** Para la barra superior: facturas sin CAE y días que le quedan al certificado (`null` = no hay uno que sirva). */
     aviso(): { dias: number | null; pendientes: number } | null {
       const n = pendientes();
@@ -357,5 +399,6 @@ export function registerArcaHandlers(ipcMain: IpcMain, db: Db): void {
   ipcMain.handle('arca:probar', async () => servicio().probar());
   ipcMain.handle('arca:encender', async (_e, p) => servicio().encender(p));
   ipcMain.handle('arca:factura', async (_e, p) => servicio().factura(p));
+  ipcMain.handle('arca:facturaImpresa', async (_e, p) => servicio().facturaImpresa(p));
   ipcMain.handle('arca:aviso', async () => servicio().aviso());
 }

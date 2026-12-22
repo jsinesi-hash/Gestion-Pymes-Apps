@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useAuth, AnulacionModal, FacturaVenta, leyendaTicket, useFacturaVenta, bridge, Modal } from '@core/ui';
+import { useAuth, AnulacionModal, FacturaVenta, facturaDeVentaHtml, leyendaTicket, traducirError, useFacturaVenta, bridge, Modal } from '@core/ui';
 import { GenerarRemitoModal } from '../remitos/GenerarRemitoModal';
+import { ticketDesdeVentaRetail } from '../pos/ticketRetail';
 import { useRemitosHabilitado } from '../../hooks/useRemitos';
 
 type VentaData = {
@@ -69,7 +70,9 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
   const [showAnulacion, setShowAnulacion] = useState(false);
   const [anulada, setAnulada] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [errorImpresion, setErrorImpresion] = useState<string | null>(null);
   const factura = useFacturaVenta(ventaId);
+  const conFactura = factura.factura?.estado === 'autorizado' && !anulada;
 
 
   useEffect(() => {
@@ -85,9 +88,14 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
 
   async function handleImprimir() {
     if (!data) return;
-    setPrinting(true);
+    setPrinting(true); setErrorImpresion(null);
     try {
-      const html = buildTicketHtml(data.venta, data.detalles, leyendaTicket(factura.factura));
+      let html: string;
+      try {
+        html = conFactura
+          ? await facturaDeVentaHtml(ventaId, ticketDesdeVentaRetail(data, '').items)
+          : buildTicketHtml(data.venta, data.detalles, leyendaTicket(factura.factura));
+      } catch (e) { setErrorImpresion(traducirError(e).mensaje); return; }
       await bridge().catalogo.print.html(html);
     } catch {
       // print cancelled or failed — no action needed
@@ -214,11 +222,12 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
         </div>
 
         <div className="modal-footer">
+          {errorImpresion && <span className="field-error" role="alert" style={{ marginRight: 'auto' }}>{errorImpresion}</span>}
           {avisoRemito && (
             <span className="text-muted text-sm" style={{ marginRight: 'auto' }}>{avisoRemito}</span>
           )}
           <button type="button" className="btn-secondary" onClick={handleImprimir} disabled={printing}>
-            {printing ? 'Abriendo...' : 'Reimprimir'}
+            {printing ? 'Abriendo...' : conFactura ? 'Imprimir factura' : 'Reimprimir'}
           </button>
           {puedeRemitir && (
             <button type="button" className="btn-secondary" onClick={() => setShowRemito(true)}>

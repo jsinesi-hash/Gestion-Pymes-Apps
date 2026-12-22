@@ -5544,7 +5544,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
 
-**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR4 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR5 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
 
 **Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
 
@@ -5614,4 +5614,14 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 **Verificación (PR4).** En las dos apps, con datos aislados y un intermediario delante del simulador: (1) ARCA responde: factura al instante; (2) sin conexión: la venta se cobra, la barra dice «1 factura pendiente» y el CAE llega solo al volver; (3) ARCA otorga el CAE y se pierde la respuesta: la caja recupera ese mismo CAE. Seis ventas, seis CAE, importes iguales al total de cada venta, cola vacía. Suite completa en serie en verde. Anular una facturada se rechaza con su explicación. **Sin probar:** contra ARCA real (falta el certificado).
 
-**Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final. Técnicos: los huecos de la referencia §8.
+**Implementación (PR5, 2026-12-22): factura impresa.** Requisitos y fuentes en la referencia §4.12.
+- **Con CAE se imprime la factura; sin CAE, el ticket interno**, que dice «Factura pendiente». Desde el ticket del POS y desde el detalle de la venta en Caja (en Elaborados el detalle no imprimía nada). Si no se puede armar, lo dice: no cae al ticket interno en silencio.
+- **Papel por caja** (`arca_formato_impresion`: rollo de 80 mm o A4), local de la terminal.
+- **La factura guarda con qué datos se emitió** (`comprobante.emisor_*`, se completan al autorizar): una reimpresión no cambia si después cambia la configuración. Las autorizadas antes de estas columnas usan la configuración actual.
+- **Clase A:** precios e importes sin IVA e IVA por alícuota, con la leyenda de la Ley 27.618 si el comprador es monotributista. **Clase B:** precios con IVA y Transparencia Fiscal. **Clase C:** sin mención de IVA.
+- **«Descuentos y redondeo»** es la diferencia entre las líneas y los importes que autorizó ARCA: descuento global, redondeo a $1 y centavos de separar el IVA. El papel siempre suma lo que tiene el CAE.
+- **Ingresos Brutos pasa a ser obligatorio** para encender (RG 1415 pide el número o la condición de no contribuyente).
+
+**Verificación (PR5).** En las dos apps, con datos aislados y el simulador: vender e imprimir una Factura B (rollo en Retail, A4 en Elaborados) y reimprimir desde Caja una factura anterior, leyendo lo que se manda a la impresora. A, B y C en los dos papeles, revisadas como imagen con datos de ejemplo. Suite completa en serie: un solo fallo, el test del límite de pedidos por segundo del hub en la nube, que depende de la velocidad de la PC y no toca este cambio; el grupo del hub completo, repetido sin otra carga, pasa (169). **Sin probar:** en una impresora, el QR leído con un teléfono y una Factura A emitida desde la app.
+
+**Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final (la RG 5866/2026 lo lleva a $10.000.000), «Otros Impuestos Nacionales Indirectos» siempre en $0 y el diseño del rollo. Técnicos: los huecos de la referencia §8.
