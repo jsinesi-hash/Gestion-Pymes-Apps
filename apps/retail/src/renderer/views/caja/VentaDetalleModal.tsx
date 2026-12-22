@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useAuth, AnulacionModal, bridge, Modal } from '@core/ui';
+import { useAuth, AnulacionModal, FacturaVenta, leyendaTicket, useFacturaVenta, bridge, Modal } from '@core/ui';
 import { GenerarRemitoModal } from '../remitos/GenerarRemitoModal';
 import { useRemitosHabilitado } from '../../hooks/useRemitos';
 
@@ -29,7 +29,7 @@ function fmtFecha(v: any) {
   } catch { return '—'; }
 }
 
-function buildTicketHtml(venta: any, detalles: any[]): string {
+function buildTicketHtml(venta: any, detalles: any[], leyenda?: string): string {
   const fecha = new Date(venta.fecha).toLocaleString('es-AR', {
     day: '2-digit', month: '2-digit', year: '2-digit',
     hour: '2-digit', minute: '2-digit',
@@ -50,7 +50,7 @@ function buildTicketHtml(venta: any, detalles: any[]): string {
     hr{border:none;border-top:1px dashed #999}
   </style></head><body>
   <div class="hdr"><div style="font-size:18px;font-weight:bold">TICKET INTERNO</div>
-  <div>${venta.numero_interno}</div><div>${fecha}</div></div>
+  <div>${venta.numero_interno}</div><div>${fecha}</div>${leyenda ? `<div>${leyenda}</div>` : ''}</div>
   <hr/><table>${rows}${descRow}${ajusteRow}
   <tr class="tot"><td>TOTAL</td><td align="right">$ ${fmt(venta.total_centavos / 100)}</td></tr>
   <tr><td>Forma de pago</td><td align="right">${formaPago}</td></tr>
@@ -69,6 +69,7 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
   const [showAnulacion, setShowAnulacion] = useState(false);
   const [anulada, setAnulada] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const factura = useFacturaVenta(ventaId);
 
 
   useEffect(() => {
@@ -86,7 +87,7 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
     if (!data) return;
     setPrinting(true);
     try {
-      const html = buildTicketHtml(data.venta, data.detalles);
+      const html = buildTicketHtml(data.venta, data.detalles, leyendaTicket(factura.factura));
       await bridge().catalogo.print.html(html);
     } catch {
       // print cancelled or failed — no action needed
@@ -149,6 +150,7 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
         </div>
 
         <div className="modal-body">
+          {!anulada && <FacturaVenta {...factura} />}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
             <div className="card" style={{ padding: 'var(--pad)' }}>
               <div className="shift-label">Comprobante</div>

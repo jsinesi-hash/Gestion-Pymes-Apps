@@ -7,7 +7,7 @@ import {
   requireSession,
 } from '@core/main';
 import type { IpcMain } from 'electron';
-import { generateId, nombreCompletoCliente } from '@ferreteria/shared';
+import { generateId, nombreCompletoCliente, type LineaFiscal } from '@ferreteria/shared';
 import * as schema from '../db/schema';
 import { resolverPreciosCliente } from './lista-precio';
 import {
@@ -206,9 +206,10 @@ function descontarStockElaborados(tx: Tx, v: VentaValorizada, ctx: AplicarLineas
   }
 }
 
-function aplicarLineasElaborados(tx: Tx, v: VentaValorizada, ctx: AplicarLineasCtx): void {
+function aplicarLineasElaborados(tx: Tx, v: VentaValorizada, ctx: AplicarLineasCtx): LineaFiscal[] {
   guardarLineasElaborados(tx, v, ctx);
   descontarStockElaborados(tx, v, ctx);
+  return v.lineas.map((l) => ({ subtotalCentavos: l.subtotal_centavos, alicuotaIva: l.alicuota_iva, impuestoTipo: l.impuesto_tipo }));
 }
 
 export function lineasConModificadores(db: Db, ventaId: string) {

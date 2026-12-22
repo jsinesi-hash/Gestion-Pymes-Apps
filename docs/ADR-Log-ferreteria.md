@@ -5544,7 +5544,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
 
-**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR3 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR4 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
 
 **Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
 
@@ -5599,5 +5599,19 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Límite conocido:** el sistema no puede saber si dos cajas usan el mismo punto de venta (es un dato de cada caja); la pantalla lo advierte.
 
 **Verificación (PR3).** En las dos apps, con datos aislados y llegando por el menú: guardar los datos, rechazo de un CUIT mal escrito, generar el pedido (OpenSSL valida la firma y lee los datos), cargar el certificado y vender como siempre. En Retail, los tres pasos de la prueba contra el simulador. En Elaborados, contra homologación con un certificado inventado: el servidor responde y WSAA contesta `cms.cert.untrusted`. Los archivos guardados no contienen la clave legible. Suite completa en serie en verde. **Sin probar:** que ARCA acepte nuestro pedido y emita un certificado.
+
+**Implementación (PR4, 2026-12-22): emitir la factura al vender.** Con la facturación encendida en la caja.
+- **La factura nace en la transacción de la venta** (`arca/factura.ts`), con receptor, importes e IVA ya calculados. `aplicarLineas` devuelve las líneas fiscales: el núcleo no conoce la tabla de líneas de cada app. Si faltan datos (un cliente inscripto sin CUIT, un comprador sin identificar), la venta se cobra igual y la factura queda `rechazado` con el motivo. Una venta de $0 no lleva factura.
+- **La cola es `comprobante_envio`, que no sincroniza:** solo la caja que vendió pide ese CAE, aunque cambie su identificador en el hub.
+- **Emisor** (`arca/emisor.ts`): de a una; guarda el número antes de mandarlo; ante cualquier falla posterior consulta ese número con el punto de venta que usó. Una factura en duda va primera y frena a las demás: hasta resolverla no se sabe qué número sigue. Esperas de 30 segundos a 5 minutos; probar la conexión o cargar un certificado las saltea.
+- **`10016` no es un rechazo de datos:** alguien usó ese número. Se consulta y se sigue.
+- **Base restaurada de un backup:** si ARCA va más adelante que la base, busca hacia atrás, hasta el día de la venta más vieja, las facturas que ya estaban pendientes al arrancar o que se mandaron alguna vez. Una venta recién hecha no entra en esa búsqueda: podría tomar el CAE de otra igual.
+- **Mostrador:** espera hasta 8 segundos. El ticket interno impreso dice «Factura pendiente» o el número de la factura. El ticket de acceso se renueva en segundo plano con una hora de anticipación.
+- **Interruptor** en la pantalla de configuración; exige todo cargado, incluido el importe para identificar al comprador. Apagarlo no abandona lo pendiente.
+- **Anular** solo se puede si ARCA nunca recibió la factura. Autorizada, en duda o de otra caja: se rechaza hasta el PR6 (notas de crédito).
+- **No se cambia el CUIT** con un pedido sin respuesta: la consulta con otro CUIT diría que no existe.
+- **Límites conocidos:** dos cajas con el mismo punto de venta comparten numeración (la pantalla lo advierte). Con una base restaurada, dos ventas del mismo día, importe y comprador son indistinguibles para ARCA. Una factura rechazada se ve en su venta; el listado y el nuevo pedido llegan en el PR7.
+
+**Verificación (PR4).** En las dos apps, con datos aislados y un intermediario delante del simulador: (1) ARCA responde: factura al instante; (2) sin conexión: la venta se cobra, la barra dice «1 factura pendiente» y el CAE llega solo al volver; (3) ARCA otorga el CAE y se pierde la respuesta: la caja recupera ese mismo CAE. Seis ventas, seis CAE, importes iguales al total de cada venta, cola vacía. Suite completa en serie en verde. Anular una facturada se rechaza con su explicación. **Sin probar:** contra ARCA real (falta el certificado).
 
 **Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final. Técnicos: los huecos de la referencia §8.

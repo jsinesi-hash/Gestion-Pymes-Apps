@@ -3,6 +3,7 @@ import { generateId } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { getSession } from '../auth/session';
 import { getOriginId } from '../context';
+import { anularFacturas } from '../arca/factura';
 import { verificarAutorizacion } from '../auth/verificarAutorizacion';
 import type {
   VentaDb, VentaRow, SyncFields, AnularVentaInput, AnularVentaHooks,
@@ -35,6 +36,8 @@ export function anularVenta(
   const sync: SyncFields = { version: 1, origin_id: terminal, sync_state: 'pending', updated_at: now };
 
   return db.transaction((tx) => {
+    anularFacturas(tx, input.venta_id, now);
+
     tx.update(schema.venta).set({
       estado: 'anulada',
       usuario_modificacion_id: session.userId,

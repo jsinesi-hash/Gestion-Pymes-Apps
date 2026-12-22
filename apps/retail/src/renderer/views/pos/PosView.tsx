@@ -236,6 +236,7 @@ export function PosView() {
       {ventaResult && (
         <TicketModal
           comprobante={ticketDesdeVentaRetail(ventaResult, clienteInfo?.nombre_completo ?? 'Consumidor Final', pagosConfirmados)}
+          ventaId={ventaResult.venta.id}
           onNuevaVenta={() => { reset(); setVentaResult(null); }}
           onImprimir={(html) => bridge().catalogo.print.html(html)}
           {...(can('venta.anular')

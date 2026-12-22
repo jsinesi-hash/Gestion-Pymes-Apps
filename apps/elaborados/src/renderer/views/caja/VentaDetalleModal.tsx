@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AnulacionModal, bridge, formatPesos, traducirError, useAuth, Modal } from '@core/ui';
+import { AnulacionModal, FacturaVenta, useFacturaVenta, bridge, formatPesos, traducirError, useAuth, Modal } from '@core/ui';
 
 type Modificador = { id: string; descripcion: string };
 type Linea = {
@@ -21,6 +21,7 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
   const [anulando, setAnulando] = useState(false);
   const [recarga, setRecarga] = useState(0);
   const { can } = useAuth();
+  const factura = useFacturaVenta(ventaId);
 
   useEffect(() => {
     let vivo = true;
@@ -52,6 +53,7 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
                 {detalle.venta.estado === 'anulada' && <span className="badge" style={{ marginLeft: 8 }}>ANULADA</span>}
               </p>
               <p>{new Date(detalle.venta.fecha).toLocaleString('es-AR')} · {detalle.cliente?.nombre_completo ?? 'Consumidor Final'}</p>
+              {detalle.venta.estado !== 'anulada' && <FacturaVenta {...factura} />}
               <ul style={{ listStyle: 'none', padding: 0 }}>
                 {detalle.lineas.map((l) => {
                   const mods = l.modificadores.map((m) => m.descripcion).join(', ');

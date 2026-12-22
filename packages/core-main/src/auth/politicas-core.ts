@@ -59,6 +59,8 @@ export const POLITICAS_CANALES_CORE: PoliticasCanales = {
   'arca:generarPedido': 'permiso:config.fiscal',
   'arca:cargarCertificado': 'permiso:config.fiscal',
   'arca:probar': 'permiso:config.fiscal',
+  'arca:encender': 'permiso:config.fiscal',
+  'arca:factura': 'sesion',
   'arca:aviso': 'sesion',
 
   'caja:abrir': 'permiso:caja.operar',

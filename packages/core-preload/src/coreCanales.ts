@@ -22,6 +22,12 @@ export interface EmisorArca {
 
 /** Estado de Sistema → Facturación ARCA (ADR-162). */
 export interface EstadoArca {
+  /** Esta caja factura sus ventas. */
+  habilitada: boolean;
+  /** Lo que falta cargar para poder encenderla. */
+  falta: string[];
+  /** Facturas de esta caja que esperan su CAE. */
+  pendientes: number;
   emisor: EmisorArca;
   punto_venta: number | null;
   ambiente: 'homologacion' | 'produccion';
@@ -32,6 +38,23 @@ export interface EstadoArca {
   certificado_ilegible: boolean;
   /** Pedido generado que espera su certificado. */
   pedido: { csrPem: string; creado: number } | null;
+}
+
+/** Factura de una venta (ADR-162). */
+export interface FacturaArca {
+  estado: 'pendiente_cae' | 'autorizado' | 'rechazado' | 'anulado';
+  /** Código de ARCA: da la letra. */
+  cbte_tipo: number;
+  punto_venta: number | null;
+  numero: number | null;
+  cae: string | null;
+  cae_vencimiento: number | null;
+  /** Emitida en homologación: no tiene validez fiscal. */
+  de_prueba: boolean;
+  /** Observaciones de ARCA o motivo del rechazo. */
+  observaciones: string | null;
+  /** Por qué sigue pendiente. */
+  error: { categoria: string; mensaje: string } | null;
 }
 
 export interface PruebaArca {
@@ -228,7 +251,9 @@ export function coreCanales(invoke: Invoke) {
       generarPedido: (p: { nombre: string; reemplazar?: boolean }): Promise<EstadoArca> => invoke('arca:generarPedido', p),
       cargarCertificado: (p: { certPem: string; keyPem?: string; aceptarOtroCuit?: boolean }): Promise<EstadoArca> => invoke('arca:cargarCertificado', p),
       probar: (): Promise<PruebaArca> => invoke('arca:probar'),
-      aviso: (): Promise<{ dias: number | null } | null> => invoke('arca:aviso'),
+      encender: (p: { encendida: boolean }): Promise<EstadoArca> => invoke('arca:encender', p),
+      factura: (p: { venta_id: string; esperar?: boolean }): Promise<FacturaArca | null> => invoke('arca:factura', p),
+      aviso: (): Promise<{ dias: number | null; pendientes: number } | null> => invoke('arca:aviso'),
     },
     // F2 PR4: modo distribuido (Configuración → Sincronización). El estado lo ve cualquier sesión; el
     // resto pide administración de usuarios. La credencial y el certificado nunca vuelven al renderer.

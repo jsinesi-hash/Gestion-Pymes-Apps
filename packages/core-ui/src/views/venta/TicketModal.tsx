@@ -1,10 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import type { ComprobantePayload } from '@ferreteria/shared';
 import { Modal } from '../../components/Modal';
+import { leyendaTicket } from '../../lib/facturaArca';
+import { FacturaVenta, useFacturaVenta } from './FacturaVenta';
 import { buildTicketHtml, etiquetaMedio, formatPesos } from './ticketHtml';
 
 type Props = {
   comprobante: ComprobantePayload;
+  /** Para mostrar su factura, si la caja factura (ADR-162). */
+  ventaId?: string;
   onNuevaVenta: () => void;
   /** Si se omite, no se muestra el botón Imprimir. Recibe el HTML del ticket. */
   onImprimir?: (html: string) => Promise<void>;
@@ -12,15 +16,16 @@ type Props = {
   anulacion?: (ctl: { onSuccess: () => void; onCancel: () => void }) => ReactNode;
 };
 
-export function TicketModal({ comprobante, onNuevaVenta, onImprimir, anulacion }: Readonly<Props>) {
+export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, anulacion }: Readonly<Props>) {
   const [showAnulacion, setShowAnulacion] = useState(false);
   const [anulada, setAnulada] = useState(!!comprobante.anulado);
   const [printing, setPrinting] = useState(false);
+  const factura = useFacturaVenta(ventaId);
 
   async function handleImprimir() {
     setPrinting(true);
     try {
-      await onImprimir?.(buildTicketHtml({ ...comprobante, anulado: anulada }));
+      await onImprimir?.(buildTicketHtml({ ...comprobante, anulado: anulada }, leyendaTicket(factura.factura)));
     } catch {
       // print cancelled or failed — no action needed
     } finally {
@@ -46,6 +51,7 @@ export function TicketModal({ comprobante, onNuevaVenta, onImprimir, anulacion }
         </div>
 
         <div className="modal-body" style={{ flex: 1 }}>
+          {!anulada && <FacturaVenta {...factura} />}
           {comprobante.items.map((it, idx) => (
             <div key={idx} className="srow">
               <span className="sl">{it.descripcion} × {it.cantidad}</span>

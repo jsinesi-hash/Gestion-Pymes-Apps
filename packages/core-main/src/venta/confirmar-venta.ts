@@ -3,6 +3,7 @@ import { generateId } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { getSession } from '../auth/session';
 import { getOriginId } from '../context';
+import { crearFactura } from '../arca/factura';
 import { verificarAutorizacion } from '../auth/verificarAutorizacion';
 import type {
   VentaDb, VentaTx, VentaRow, ComprobanteRow, SyncFields,
@@ -207,7 +208,7 @@ export function confirmarVenta(
     }
 
     // Líneas + inventario + efectos propios de la app (p. ej. presupuesto convertido)
-    hooks.aplicarLineas(tx, {
+    const lineas = hooks.aplicarLineas(tx, {
       ventaId, now, sync, userId: session.userId, esRetoma: !!ventaEsperaRow,
     });
 
@@ -226,6 +227,9 @@ export function confirmarVenta(
 
     tx.update(schema.venta).set({ comprobante_id: comprobanteId })
       .where(eq(schema.venta.id, ventaId)).run();
+
+    // ADR-162: la factura nace pendiente con la venta; el CAE se pide después, fuera de la transacción.
+    crearFactura(tx, { ventaId, clienteId: input.cliente_id, totalCentavos: input.total_centavos, lineas, now, sync });
 
     const venta = tx.select().from(schema.venta).where(eq(schema.venta.id, ventaId)).get()!;
     const comprobante = tx.select().from(schema.comprobante)

@@ -4,7 +4,7 @@ import { generateId } from '@ferreteria/shared';
 import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession, permitirBorradoFisico } from '../../__tests__/helpers';
 import { CONSUMIDOR_FINAL_ID } from '../../catalog/seed';
-import { cajaAbrirHandler, pausarVentaEspera } from '@core/main';
+import { cajaAbrirHandler, escribirParametro, pausarVentaEspera } from '@core/main';
 import { movimientoArticuloCreateHandler } from '../movimiento-articulo';
 import { grupoModificadorOpcionSetHandler } from '../grupo-modificador';
 import { catalogo, stockDe } from './ventaFixtures';
@@ -105,6 +105,28 @@ describe('venta handlers (Elaborados)', () => {
     const pote = (c: ReturnType<typeof catalogo>, opcionIds: string[], cantidad = 1) => ({
       producto_venta_id: c.pote.id, cantidad,
       modificadores: [{ grupo_modificador_id: c.grupo.id, opcion_ids: opcionIds }],
+    });
+
+    it('en una caja que factura, la venta nace con su factura y el IVA de sus líneas (ADR-162)', () => {
+      const { c, caja } = preparar();
+      const vender = () => ventaConfirmarHandler(db, {
+        caja_id: caja.id, cliente_id: CONSUMIDOR_FINAL_ID, lineas: [pote(c, [c.opChoco.id, c.opDdl.id])], pagos: [{ medio_pago: 'efectivo', monto_centavos: 170_000 }],
+      }).comprobante;
+      const facturas = () => db.select().from(schema.comprobante).all().filter((x) => x.tipo !== 'ticket_interno');
+      expect(vender().tipo).toBe('ticket_interno');
+      expect(facturas()).toEqual([]);
+
+      escribirParametro(db, 'arca_condicion_iva', 'Responsable Inscripto');
+      escribirParametro(db, 'arca_monto_identificar_centavos', '100000000');
+      escribirParametro(db, 'facturacion_arca_habilitada', 'true');
+      expect(vender().tipo).toBe('ticket_interno');
+      const [f] = facturas();
+      expect(f).toMatchObject({ tipo: 'factura_b', cbte_tipo: 6, estado: 'pendiente_cae', numero: null, ambiente: 'homologacion', doc_tipo: 99, importe_total_centavos: 170_000 });
+      const iva = db.select().from(schema.comprobante_iva).all();
+      expect(iva).toHaveLength(1);
+      expect(iva[0]).toMatchObject({ comprobante_id: f!.id, alicuota_id: 5 });
+      expect(iva[0]!.base_centavos + iva[0]!.importe_centavos).toBe(170_000);
+      expect(db.select().from(schema.comprobante_envio).all()).toMatchObject([{ comprobante_id: f!.id, numero_enviado: null }]);
     });
 
     it('confirma: persiste venta, líneas con snapshots, modificadores y movimientos de artículo', () => {
