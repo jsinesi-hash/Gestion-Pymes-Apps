@@ -5573,4 +5573,6 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - `leerParametroNumero` trata una clave vacía como «sin cargar» (antes daba 0).
 - **Límite conocido:** una caja que sigue en la versión anterior ignora las tablas y columnas que no conoce y su cursor avanza, así que no verá después el detalle de IVA de facturas emitidas por otra en ese lapso. No afecta emitir ni anular (lo hace la caja de origen); la guía de actualización del PR8 tiene que pedir actualizar todas las cajas antes de encender el flag.
 
+**Verificación (PR1).** Suite completa en serie en verde. En las dos apps, con datos aislados: abrir, vender desde el POS y ver el ticket de siempre; la línea queda con `impuesto_tipo` y el comprobante, sin datos fiscales. En Funcionalidades no aparece nada nuevo. Una base de la versión anterior con datos se actualiza sin cambios en lo existente. Nada se probó contra ARCA: este PR no la llama.
+
 **Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final. Técnicos: los huecos de la referencia §8.
