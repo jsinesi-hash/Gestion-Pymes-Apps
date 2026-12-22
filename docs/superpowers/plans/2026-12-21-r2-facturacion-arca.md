@@ -103,6 +103,7 @@ Cada uno sale con el flag en `false`, la suite completa en serie, la app abierta
 - **En la app:** llegar por el menú, generar el CSR y leerlo con OpenSSL; conexión contra el simulador.
 
 ### PR4 — Emitir la factura al vender
+- **Del PR3:** el interruptor de `facturacion_arca_habilitada` en la pantalla de Facturación ARCA, que exige datos, punto de venta y certificado completos.
 - **Archivos:** `packages/core-main/src/arca/emisor.ts`, `conciliar.ts`; `confirmar-venta.ts`; tarea `arca-pendientes` en el `index.ts` de cada app; POS y detalle de venta de las dos apps, con un contador de pendientes.
 - **Tests:** cada resultado de «Emisión»; corte en cada paso (antes de guardar el número, después de guardarlo, después de mandar, antes de guardar el CAE) y reinicio; dos ventas a la vez; base restaurada; con el flag apagado, la venta queda idéntica a hoy.
 - **En la app:** vender con el simulador, cortarlo, vender, reactivarlo y ver llegar el CAE.

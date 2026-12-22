@@ -5544,7 +5544,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
 
-**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 y PR2 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR3 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
 
 **Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
 
@@ -5586,5 +5586,18 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Para el PR4:** con un número ya guardado, consultar antes de reenviar **siempre**, también después de un error 500, 501 o 502: el manual no dice que ese comprobante no se haya otorgado.
 
 **Verificación (PR2).** Contra homologación, sin certificado de ARCA: con uno inventado, WSAA responde `cms.cert.untrusted`, y con la firma alterada, `cms.sign.invalid`. O sea que lee nuestro CMS y da por buena la firma SHA-256; solo objeta quién emitió el certificado. WSFE entiende nuestros sobres (contesta `600` al token inventado). Esas respuestas quedaron grabadas en los tests. OpenSSL también valida la firma. El ciclo completo (A, B y C con sus notas, cortes antes y después de autorizar) pasa contra el simulador con el Electron del proyecto. Suite completa en serie en verde; las dos apps abren y venden igual que antes. **Sin probar contra ARCA:** obtener un ticket y un CAE reales.
+
+**Implementación (PR3, 2026-12-22): configuración fiscal.** Sistema → Facturación ARCA (`/config/facturacion`, permiso `config.fiscal`) en las dos apps. No emite.
+- **El pedido se genera en la PC** (`arca/certificado.ts`: RSA 2048 y PKCS#10 en DER). La pantalla recibe el pedido, nunca la clave. También se puede importar un certificado con su clave: esa clave pasa una vez por la pantalla, como la contraseña SMTP, y no vuelve.
+- **Tres archivos cifrados por ambiente** (`arca/secretos.ts`): el certificado en uso, el pedido que espera el suyo y el ticket. **Renovar no interrumpe:** el certificado en uso sigue hasta cargar el nuevo. Otro pedido encima de uno pendiente exige confirmar, porque deja sin uso el certificado que ARCA emita para el anterior. Un archivo de otra PC o de otro usuario de Windows se informa como ilegible, no como «no hay».
+- **Al cargar el certificado** se controla la vigencia, que corresponda a la clave y el CUIT. Un CUIT distinto al del negocio no se rechaza, se confirma: ARCA permite facturar por otro con autorización (por ejemplo, con el certificado del contador).
+- **«Probar conexión»:** servidor, ticket y punto de venta (con el último número de Factura B o C, según la condición del negocio). Usa una sola conexión por certificado y guarda el ticket: probar de nuevo no pide otro. `olvidarError` ya no saltea las esperas de 60 segundos y de la ventana, solo los frenos que alguien tenía que resolver.
+- **Aviso en la barra superior** a 30 días del vencimiento, vencido o sin certificado, solo en una caja con el flag encendido.
+- **Desvío del plan de encendido:** el interruptor del flag va en el PR4; en este PR no haría nada.
+- **Cada escritura del negocio sube solo si cambió.** El CUIT se guarda sin guiones y con el dígito verificador controlado (`normalizarCuit`).
+- **Simulador para usar la app:** `packages/core-main/scripts/simulador-arca.ts` y `GESTION_ARCA_SIMULADOR` (solo en desarrollo y solo en esta PC; una app empaquetada la ignora). También emite un certificado de prueba para un pedido.
+- **Límite conocido:** el sistema no puede saber si dos cajas usan el mismo punto de venta (es un dato de cada caja); la pantalla lo advierte.
+
+**Verificación (PR3).** En las dos apps, con datos aislados y llegando por el menú: guardar los datos, rechazo de un CUIT mal escrito, generar el pedido (OpenSSL valida la firma y lee los datos), cargar el certificado y vender como siempre. En Retail, los tres pasos de la prueba contra el simulador. En Elaborados, contra homologación con un certificado inventado: el servidor responde y WSAA contesta `cms.cert.untrusted`. Los archivos guardados no contienen la clave legible. Suite completa en serie en verde. **Sin probar:** que ARCA acepte nuestro pedido y emita un certificado.
 
 **Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final. Técnicos: los huecos de la referencia §8.

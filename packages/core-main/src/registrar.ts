@@ -18,6 +18,7 @@ import { registerDialogHandlers } from './ipc/dialog';
 import { registerMenuHandlers } from './ipc/menu';
 import { registerSistemaHandlers } from './ipc/sistema';
 import { registerSmtpHandlers } from './ipc/smtp';
+import { registerArcaHandlers } from './ipc/arca';
 import { registerHubLocalHandlers, registerSyncHandlers } from './ipc/sync';
 import type { OpcionesSyncTerminal } from './sync/terminal-sync';
 import type { OpcionesHubLocal } from './sync/hub-local';
@@ -68,6 +69,7 @@ export function registerCoreHandlers(ipcMain: IpcMain, db: BetterSQLite3Database
   registerMenuHandlers(ipcMain, opts.reconstruirMenu);
   registerSistemaHandlers(ipcMain);
   registerSmtpHandlers(ipcMain, db);
+  registerArcaHandlers(ipcMain, db);
   registerSyncHandlers(ipcMain, db as unknown as DbSync, opts.sync);
   registerHubLocalHandlers(ipcMain, opts.hubLocal);
   registerExportarHandlers(ipcMain, db, crearExportarEjecutar([...EXPORTADORES_CORE, ...(opts.exportadores ?? [])]));

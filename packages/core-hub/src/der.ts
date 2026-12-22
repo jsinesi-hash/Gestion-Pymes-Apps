@@ -44,6 +44,9 @@ export function hora(d: Date): Buffer {
 
 export const NULO = tlv(0x05, Buffer.alloc(0));
 
+export const pem = (etiqueta: string, contenido: Buffer) =>
+  `-----BEGIN ${etiqueta}-----\n${contenido.toString('base64').match(/.{1,64}/g)!.join('\n')}\n-----END ${etiqueta}-----\n`;
+
 /** SET OF en DER: los elementos van ordenados por su codificación (X.690 §11.6). */
 export const conjuntoOrdenado = (...partes: Buffer[]) => conjunto(...[...partes].sort(Buffer.compare));
 

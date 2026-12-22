@@ -7,6 +7,39 @@ export type Invoke = (canal: string, ...args: unknown[]) => Promise<any>;
  */
 export type CoreBridgeApi = ReturnType<typeof coreCanales>;
 
+/** Datos del negocio que van en cada comprobante (ADR-162). */
+export interface EmisorArca {
+  cuit: string;
+  razon_social: string;
+  domicilio_comercial: string;
+  condicion_iva: string;
+  ingresos_brutos: string;
+  /** AAAA-MM-DD. */
+  inicio_actividades: string;
+  /** Importe desde el que hay que identificar al consumidor final; null = sin cargar. */
+  monto_identificar_centavos: number | null;
+}
+
+/** Estado de Sistema → Facturación ARCA (ADR-162). */
+export interface EstadoArca {
+  emisor: EmisorArca;
+  punto_venta: number | null;
+  ambiente: 'homologacion' | 'produccion';
+  simulador: boolean;
+  /** El que está en uso. `dias`: los que le quedan. */
+  certificado: { cuit: string | null; nombre: string; desde: number; vence: number; huella: string; dias: number } | null;
+  /** Hay uno guardado que esta PC no puede abrir. */
+  certificado_ilegible: boolean;
+  /** Pedido generado que espera su certificado. */
+  pedido: { csrPem: string; creado: number } | null;
+}
+
+export interface PruebaArca {
+  pasos: { paso: 'servidor' | 'ticket' | 'punto_venta'; estado: 'ok' | 'error' | 'falta'; categoria?: string; mensaje?: string }[];
+  /** Los que ARCA informa para ese CUIT; null si no se llegó a consultar. */
+  puntos_venta: number[] | null;
+}
+
 /** Estado de Configuración → Sincronización (F2 PR4). */
 export interface EstadoSyncTerminal {
   modo: 'standalone' | 'distribuido';
@@ -186,6 +219,16 @@ export function coreCanales(invoke: Invoke) {
         invoke('smtp:setConfig', p),
       setPassword: (p: { password: string }): Promise<void> => invoke('smtp:setPassword', p),
       probar: (): Promise<{ ok: boolean; error?: string }> => invoke('smtp:probar'),
+    },
+    // ADR-162: facturación con ARCA. La clave privada entra (al importar un par) y nunca vuelve al renderer.
+    arca: {
+      estado: (): Promise<EstadoArca> => invoke('arca:estado'),
+      guardarEmisor: (p: EmisorArca): Promise<EstadoArca> => invoke('arca:guardarEmisor', p),
+      guardarCaja: (p: { punto_venta: number }): Promise<EstadoArca> => invoke('arca:guardarCaja', p),
+      generarPedido: (p: { nombre: string; reemplazar?: boolean }): Promise<EstadoArca> => invoke('arca:generarPedido', p),
+      cargarCertificado: (p: { certPem: string; keyPem?: string; aceptarOtroCuit?: boolean }): Promise<EstadoArca> => invoke('arca:cargarCertificado', p),
+      probar: (): Promise<PruebaArca> => invoke('arca:probar'),
+      aviso: (): Promise<{ dias: number | null } | null> => invoke('arca:aviso'),
     },
     // F2 PR4: modo distribuido (Configuración → Sincronización). El estado lo ve cualquier sesión; el
     // resto pide administración de usuarios. La credencial y el certificado nunca vuelven al renderer.

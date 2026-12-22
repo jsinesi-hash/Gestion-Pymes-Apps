@@ -68,6 +68,7 @@ export { RolesPermisosView } from './views/config/RolesPermisosView';
 export { ConfigBackupRestore } from './views/config/ConfigBackupRestore';
 export { ErroresSistemaCard } from './views/config/ErroresSistemaCard';
 export { ConfigSmtp } from './views/config/ConfigSmtp';
+export { ConfigFacturacion } from './views/config/ConfigFacturacion';
 export { ConfigSincronizacion } from './views/config/ConfigSincronizacion';
 export { ConfigConflictos } from './views/config/ConfigConflictos';
 export { IndicadorSync, estadoIndicador } from './shell/IndicadorSync';

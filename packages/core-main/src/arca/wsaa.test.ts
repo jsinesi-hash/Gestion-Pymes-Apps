@@ -102,6 +102,7 @@ describe('WSAA: ticket de acceso (referencia §3)', () => {
     const a = crear();
     respuestas.push(fault(codigo));
     await expect(a.ticket()).rejects.toMatchObject({ codigo });
+    a.olvidarError(); // no saltea las esperas que pide ARCA
     reloj += espera - 1;
     await expect(a.ticket()).rejects.toMatchObject({ codigo });
     expect(pedidos).toHaveLength(1);

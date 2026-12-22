@@ -14,5 +14,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     include: ['src/main/**/*.test.ts'],
+    // Ningún test sale a internet (ADR-162).
+    setupFiles: [path.resolve(__dirname, '../../packages/core-main/src/testing/sin-red.ts')],
   },
 });
