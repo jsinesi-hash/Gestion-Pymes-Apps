@@ -47,6 +47,8 @@ function detalleValidacion(detalle: string, args: string[]): string {
     case 'RANGO': return `Ingresá un valor entre ${args[0]} y ${args[1]}.`;
     case 'ENUM': return 'El valor elegido no es válido.';
     case 'NO_ENTERO': return 'Ingresá un número entero.';
+    case 'CUIT': return 'Ese CUIT no es válido. Revisá los números.';
+    case 'ALFANUMERICO': return 'Usá solo letras y números, sin espacios ni acentos.';
     case 'NEGATIVO': return 'El valor no puede ser negativo.';
     default: return 'El valor ingresado no es válido.';
   }
@@ -230,6 +232,18 @@ const CODIGOS: Record<string, Formateador> = {
   PASSWORD_REQUIRED: msg('Ingresá una contraseña.'),
   INVALID_PATH: msg('La ruta del archivo no es válida.'),
   SAFE_STORAGE_NO_DISPONIBLE: msg('El almacenamiento seguro del sistema no está disponible.'),
+  // Facturación con ARCA (ADR-162)
+  ARCA_EMISOR_INCOMPLETO: msg('Primero guardá el CUIT y la razón social del negocio.'),
+  ARCA_PEDIDO_PENDIENTE: msg('Ya hay un pedido esperando su certificado. Recargá la pantalla para verlo.'),
+  ARCA_SIN_PEDIDO: msg('Esta caja no tiene un pedido generado. Generalo, o cargá el certificado junto con su clave.'),
+  ARCA_SECRETO_ILEGIBLE: msg('El certificado guardado no se puede leer en esta PC o con este usuario de Windows. Generá un pedido nuevo.'),
+  ARCA_PRODUCCION_BLOQUEADA: msg('Esta versión solo se conecta al ambiente de pruebas de ARCA.'),
+  CERTIFICADO_ILEGIBLE: msg('Eso no es un certificado. Tiene que empezar con «-----BEGIN CERTIFICATE-----».'),
+  CERTIFICADO_VENCIDO: msg('Ese certificado ya venció.'),
+  CERTIFICADO_AUN_NO_VIGENTE: msg('Ese certificado todavía no está vigente. Si es nuevo, revisá la fecha y la hora de Windows.'),
+  CERTIFICADO_NO_CORRESPONDE_A_LA_CLAVE: msg('Ese certificado no corresponde a la clave de esta caja. Tiene que ser el que ARCA emitió para el último pedido generado acá.'),
+  CLAVE_ILEGIBLE: msg('No se pudo leer la clave privada. Si tiene contraseña, quitásela antes de importarla.'),
+  CLAVE_NO_RSA: msg('La clave privada tiene que ser RSA.'),
   OC_NO_EMITIDA: msg('La orden de compra no está emitida.'),
 };
 

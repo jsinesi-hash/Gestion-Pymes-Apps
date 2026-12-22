@@ -86,3 +86,18 @@ describe('coreCanales — sync (F2 PR4)', () => {
     expect(invocados).toEqual([['hubLocal:estado'], ['hubLocal:instalar'], ['hubLocal:desinstalar'], ['hubLocal:codigo']]);
   });
 });
+
+describe('coreCanales.arca (ADR-162)', () => {
+  it('cada método invoca su canal', async () => {
+    const invocados: unknown[][] = [];
+    const { arca } = coreCanales(async (...a) => { invocados.push(a); return null; });
+    await arca.estado();
+    await arca.guardarCaja({ punto_venta: 2 });
+    await arca.generarPedido({ nombre: 'caja1' });
+    await arca.cargarCertificado({ certPem: 'x' });
+    await arca.probar();
+    await arca.aviso();
+    expect(invocados).toEqual([['arca:estado'], ['arca:guardarCaja', { punto_venta: 2 }], ['arca:generarPedido', { nombre: 'caja1' }],
+      ['arca:cargarCertificado', { certPem: 'x' }], ['arca:probar'], ['arca:aviso']]);
+  });
+});

@@ -19,7 +19,7 @@ import { RetailShell } from '../views/shell/RetailShell';
 import { PosSessionProvider } from '../context/PosSessionContext';
 import { PosView } from '../views/pos/PosView';
 import { ListasPreciosView } from '../views/config/ListasPreciosView';
-import { ConfigSmtp, ConfigSincronizacion, ConfigConflictos } from '@core/ui';
+import { ConfigSmtp, ConfigFacturacion, ConfigSincronizacion, ConfigConflictos } from '@core/ui';
 import { ConfigDatosDemo } from '../views/config/ConfigDatosDemo';
 import { ConfigSinonimos } from '../views/config/ConfigSinonimos';
 import { FuncionalidadesView } from '../views/config/FuncionalidadesView';
@@ -153,6 +153,7 @@ export const routes: RouteObject[] = [
       { path: 'config/roles-permisos', element: <RolesPermisosView /> },
       { path: 'config/funcionalidades', element: <FuncionalidadesView /> },
       { path: 'config/smtp', element: <ConfigSmtp /> },
+      { path: 'config/facturacion', element: <ConfigFacturacion /> },
       { path: 'config/sincronizacion', element: <ConfigSincronizacion /> },
       { path: 'config/conflictos', element: <ConfigConflictos /> },
       { path: 'config/backup-restore', element: <ConfigBackupRestore /> },

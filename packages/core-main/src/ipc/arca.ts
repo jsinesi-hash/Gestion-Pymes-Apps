@@ -1,0 +1,256 @@
+// Configuración de la facturación con ARCA (ADR-162, R2 PR3): datos del emisor, punto de venta y certificado de esta caja, y
+// la prueba de conexión. La clave privada entra o se genera acá y no vuelve a salir.
+import { app, safeStorage, type IpcMain } from 'electron';
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import { cbteTipo, letraComprobante, normalizarCuit } from '@ferreteria/shared';
+import type * as schema from '@core/db';
+import { requirePermiso } from '../auth/guard';
+import { crearClienteArca, ErrorArca, esLocal, estadoServidorArca, type AmbienteArca, type ParClave, type UrlsArca } from '../arca';
+import { generarPedido, leerCertificado } from '../arca/certificado';
+import { abrirPar } from '../arca/cms';
+import { crearSecretosArca, type DepsSecretosArca } from '../arca/secretos';
+import { escribirParametro, leerFlag, leerParametro } from '../configuracion';
+import { oneOf, optStr, str, ValidationError } from '../validation/core';
+import { invalidateCachedParametro } from './parametros-cache';
+
+type Db = BetterSQLite3Database<typeof schema>;
+type Campos = Record<string, unknown>;
+
+export interface DepsArca extends DepsSecretosArca {
+  /** Direcciones del simulador local, solo en desarrollo. */
+  readonly simulador?: UrlsArca;
+}
+
+const CONDICIONES = ['Responsable Inscripto', 'Monotributo', 'Exento'] as const;
+const DIA_MS = 86_400_000;
+const intentar = <T>(f: () => T): T | null => { try { return f(); } catch { return null; } };
+
+function entero(v: unknown, campo: string, min: number, max: number): number {
+  if (typeof v !== 'number' || !Number.isInteger(v)) throw new ValidationError(campo, 'NO_ENTERO');
+  if (v < min || v > max) throw new ValidationError(campo, `RANGO:${min}:${max}`);
+  return v;
+}
+
+function fecha(v: unknown, campo: string): string {
+  const s = str(v, campo);
+  const d = new Date(`${s}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) throw new ValidationError(campo, 'TIPO');
+  return s;
+}
+
+type PasoPrueba = {
+  paso: 'servidor' | 'ticket' | 'punto_venta';
+  /** `falta`: no se probó porque todavía no está lo que necesita. */
+  estado: 'ok' | 'error' | 'falta';
+  categoria?: string;
+  mensaje?: string;
+};
+
+export function crearServicioArca(db: Db, deps: DepsArca) {
+  const leer = (clave: string) => leerParametro(db, clave) ?? '';
+  const ambiente = (): AmbienteArca => (leer('arca_ambiente') === 'produccion' ? 'produccion' : 'homologacion');
+  const secretos = () => crearSecretosArca(deps, ambiente());
+  let generando = false;
+  let conexion: { clave: string; valor: ReturnType<typeof crearClienteArca> } | null = null;
+
+  function emisor() {
+    const monto = leer('arca_monto_identificar_centavos');
+    return {
+      cuit: leer('arca_cuit'),
+      razon_social: leer('arca_razon_social'),
+      domicilio_comercial: leer('arca_domicilio_comercial'),
+      condicion_iva: leer('arca_condicion_iva'),
+      ingresos_brutos: leer('arca_ingresos_brutos'),
+      inicio_actividades: leer('arca_inicio_actividades'),
+      monto_identificar_centavos: monto === '' ? null : Number(monto),
+    };
+  }
+  const puntoVenta = () => Number(leer('arca_punto_venta')) || null;
+
+  function escribir(valores: Record<string, string>, usuarioId: string) {
+    // Solo lo que cambió: cada escritura del negocio viaja a las demás cajas.
+    const cambios = Object.entries(valores).filter(([clave, valor]) => leer(clave) !== valor);
+    db.transaction((tx) => { for (const [clave, valor] of cambios) escribirParametro(tx, clave, valor, usuarioId); });
+    for (const [clave] of cambios) invalidateCachedParametro(clave);
+  }
+
+  /** Una sola conexión mientras no cambien el certificado, el CUIT ni el ambiente: ARCA da un ticket por ventana. */
+  function conectar(par: ParClave) {
+    const cuit = leer('arca_cuit');
+    const clave = [ambiente(), cuit, leerCertificado(par.certPem).huella].join('|');
+    if (conexion?.clave !== clave) {
+      conexion = { clave, valor: crearClienteArca({
+        ambiente: ambiente(), cuit, par, almacen: secretos().ticket, ...(deps.simulador ? { simulador: deps.simulador } : {}),
+        alError: (e) => console.error('[arca] no se pudo usar el ticket guardado:', e instanceof Error ? e.message : e),
+      }) };
+    }
+    return conexion.valor;
+  }
+
+  function estado() {
+    requirePermiso('config.fiscal');
+    const s = secretos();
+    let par: ParClave | null = null;
+    let certificado_ilegible = false;
+    try { par = s.par.leer(); } catch { certificado_ilegible = true; }
+    const cert = par && leerCertificado(par.certPem);
+    const pedido = intentar(() => s.pedido.leer());
+    return {
+      emisor: emisor(),
+      punto_venta: puntoVenta(),
+      ambiente: ambiente(),
+      simulador: deps.simulador !== undefined,
+      certificado: cert && { ...cert, dias: Math.ceil((cert.vence - Date.now()) / DIA_MS) },
+      certificado_ilegible,
+      pedido: pedido && { csrPem: pedido.csrPem, creado: pedido.creado },
+    };
+  }
+
+  return {
+    estado,
+
+    guardarEmisor(payload: unknown) {
+      const { userId } = requirePermiso('config.fiscal');
+      const p = (payload ?? {}) as Campos;
+      const cuit = normalizarCuit(str(p['cuit'], 'cuit'));
+      if (!cuit) throw new ValidationError('cuit', 'CUIT');
+      const monto = p['monto_identificar_centavos'];
+      escribir({
+        arca_cuit: cuit,
+        arca_razon_social: str(p['razon_social'], 'razon_social', { max: 200 }),
+        arca_domicilio_comercial: str(p['domicilio_comercial'], 'domicilio_comercial', { max: 200 }),
+        arca_condicion_iva: oneOf(p['condicion_iva'], 'condicion_iva', CONDICIONES),
+        arca_ingresos_brutos: optStr(p['ingresos_brutos'], 'ingresos_brutos', 40) ?? '',
+        arca_inicio_actividades: fecha(p['inicio_actividades'], 'inicio_actividades'),
+        arca_monto_identificar_centavos: monto == null ? '' : String(entero(monto, 'monto_identificar_centavos', 1, Number.MAX_SAFE_INTEGER)),
+      }, userId);
+      return estado();
+    },
+
+    guardarCaja(payload: unknown) {
+      const { userId } = requirePermiso('config.fiscal');
+      escribir({ arca_punto_venta: String(entero((payload as Campos | null)?.['punto_venta'], 'punto_venta', 1, 99_999)) }, userId);
+      return estado();
+    },
+
+    /** Genera la clave y el pedido para subir a ARCA. El certificado en uso no se toca. */
+    async generarPedido(payload: unknown) {
+      requirePermiso('config.fiscal');
+      const p = (payload ?? {}) as Campos;
+      const nombre = str(p['nombre'], 'nombre', { max: 64 });
+      if (!/^[A-Za-z0-9]+$/.test(nombre)) throw new ValidationError('nombre', 'ALFANUMERICO');
+      const { cuit, razon_social: organizacion } = emisor();
+      if (!cuit || !organizacion) throw new Error('ARCA_EMISOR_INCOMPLETO');
+      const { pedido } = secretos();
+      // Reemplazarlo deja sin uso el certificado que ARCA emita para el anterior.
+      if (generando || (p['reemplazar'] !== true && intentar(() => pedido.leer()))) throw new Error('ARCA_PEDIDO_PENDIENTE');
+      generando = true;
+      try {
+        pedido.guardar({ ...await generarPedido({ cuit, organizacion, nombre }), creado: Date.now() });
+      } finally {
+        generando = false;
+      }
+      return estado();
+    },
+
+    /** El certificado que dio ARCA para el pedido (o para la clave en uso) o, con `keyPem`, un par que ya existía. */
+    cargarCertificado(payload: unknown) {
+      requirePermiso('config.fiscal');
+      const p = (payload ?? {}) as Campos;
+      const certPem = str(p['certPem'], 'certPem', { max: 20_000 });
+      const keyPem = optStr(p['keyPem'], 'keyPem', 20_000);
+      const s = secretos();
+      const claves = keyPem ? [keyPem] : [s.pedido, s.par].flatMap((a) => intentar(() => a.leer())?.keyPem ?? []);
+      if (claves.length === 0) throw new Error('ARCA_SIN_PEDIDO');
+      const cert = leerCertificado(certPem);
+      if (cert.vence <= Date.now()) throw new Error('CERTIFICADO_VENCIDO');
+      if (cert.desde > Date.now()) throw new Error('CERTIFICADO_AUN_NO_VIGENTE');
+      const par = claves.map((k) => ({ certPem, keyPem: k })).find((x) => intentar(() => abrirPar(x)));
+      if (!par) { abrirPar({ certPem, keyPem: claves[0]! }); throw new Error('CERTIFICADO_ILEGIBLE'); } // da el motivo
+      // Puede ser válido: ARCA deja que un CUIT facture por otro si está autorizado. Se confirma a mano.
+      if (cert.cuit !== leer('arca_cuit') && p['aceptarOtroCuit'] !== true) throw new Error(`CERTIFICADO_DE_OTRO_CUIT:${cert.cuit ?? ''}`);
+      s.par.guardar(par);
+      if (intentar(() => s.pedido.leer())?.keyPem === par.keyPem) s.pedido.borrar();
+      return estado();
+    },
+
+    async probar(): Promise<{ pasos: PasoPrueba[]; puntos_venta: number[] | null }> {
+      requirePermiso('config.fiscal');
+      const pasos: PasoPrueba[] = (['servidor', 'ticket', 'punto_venta'] as const).map((paso) => ({ paso, estado: 'falta' }));
+      const correr = async (i: number, f: () => Promise<string>): Promise<boolean> => {
+        try {
+          pasos[i] = { ...pasos[i]!, estado: 'ok', mensaje: await f() };
+          return true;
+        } catch (e) {
+          if (!(e instanceof ErrorArca)) throw e;
+          pasos[i] = { ...pasos[i]!, estado: 'error', categoria: e.categoria, mensaje: e.message };
+          return false;
+        }
+      };
+      const { condicion_iva, cuit } = emisor();
+      const pv = puntoVenta();
+      let puntos_venta: number[] | null = null;
+      const par = secretos().par.leer();
+      if (ambiente() !== 'homologacion') throw new Error('ARCA_PRODUCCION_BLOQUEADA');
+
+      const responde = await correr(0, async () => {
+        const e = await estadoServidorArca(deps.simulador);
+        return Object.values(e).join(', ');
+      });
+      if (responde && par && cuit) {
+        const { cliente, autenticador } = conectar(par);
+        autenticador.olvidarError();
+        const autorizado = await correr(1, async () => new Date((await autenticador.ticket()).expira).toISOString());
+        if (autorizado) {
+          try {
+            puntos_venta = (await cliente.puntosVenta()).filter((x) => x.habilitado).map((x) => x.numero);
+          } catch (e) {
+            if (!(e instanceof ErrorArca)) throw e; // la lista es una ayuda; lo que decide es el paso siguiente
+          }
+          if (pv && condicion_iva) {
+            await correr(2, async () => {
+              const tipo = cbteTipo(letraComprobante(oneOf(condicion_iva, 'condicion_iva', CONDICIONES), 'Consumidor Final'), 'factura');
+              return String(await cliente.ultimoAutorizado(pv, tipo));
+            });
+          }
+        }
+      }
+      return { pasos, puntos_venta };
+    },
+
+    /** Para la barra superior: días que le quedan al certificado (`null` = no hay uno que sirva). Solo si la caja factura. */
+    aviso(): { dias: number | null } | null {
+      if (!leerFlag(db, 'facturacion_arca_habilitada')) return null;
+      const par = intentar(() => secretos().par.leer());
+      return { dias: par ? Math.ceil((leerCertificado(par.certPem).vence - Date.now()) / DIA_MS) : null };
+    },
+  };
+}
+
+/** `GESTION_ARCA_SIMULADOR=http://127.0.0.1:<puerto>` hace que la app en desarrollo hable con el simulador. */
+export function simuladorDesdeEntorno(env: Readonly<Record<string, string | undefined>>, empaquetada: boolean): UrlsArca | undefined {
+  const base = env['GESTION_ARCA_SIMULADOR']?.trim();
+  if (!base || empaquetada) return undefined;
+  if (!esLocal(new URL(base))) throw new Error('ARCA_URL_INSEGURA');
+  return { wsaa: new URL('/ws/services/LoginCms', base).href, wsfe: new URL('/wsfev1/service.asmx', base).href };
+}
+
+export function registerArcaHandlers(ipcMain: IpcMain, db: Db): void {
+  let creado: ReturnType<typeof crearServicioArca> | null = null;
+  // Perezoso: safeStorage y userData recién sirven con la app lista.
+  const servicio = () => {
+    if (!creado) {
+      const simulador = simuladorDesdeEntorno(process.env, app.isPackaged);
+      if (simulador) console.log(`[arca] usando el simulador: ${simulador.wsfe}`);
+      creado = crearServicioArca(db, { safeStorage, carpeta: app.getPath('userData'), ...(simulador ? { simulador } : {}) });
+    }
+    return creado;
+  };
+  ipcMain.handle('arca:estado', async () => servicio().estado());
+  ipcMain.handle('arca:guardarEmisor', async (_e, p) => servicio().guardarEmisor(p));
+  ipcMain.handle('arca:guardarCaja', async (_e, p) => servicio().guardarCaja(p));
+  ipcMain.handle('arca:generarPedido', async (_e, p) => servicio().generarPedido(p));
+  ipcMain.handle('arca:cargarCertificado', async (_e, p) => servicio().cargarCertificado(p));
+  ipcMain.handle('arca:probar', async () => servicio().probar());
+  ipcMain.handle('arca:aviso', async () => servicio().aviso());
+}

@@ -5,6 +5,8 @@ import type { AlmacenTicket, AmbienteArca, Autenticador, ClienteArca } from './t
 import { crearAutenticador } from './wsaa';
 import { crearClienteWsfe } from './wsfe';
 
+export { esLocal } from './soap';
+
 export { ErrorArca, type CategoriaArca } from './errores';
 export type { ParClave } from './cms';
 export type * from './tipos';
@@ -19,6 +21,15 @@ const HOMOLOGACION: UrlsArca & { ventanaMs: number } = {
   wsfe: 'https://wswhomo.afip.gov.ar/wsfev1/service.asmx',
   ventanaMs: 10 * 60_000,
 };
+
+/** ¿Contesta ARCA? No necesita certificado. */
+export function estadoServidorArca(simulador?: UrlsArca): ReturnType<ClienteArca['estado']> {
+  const sinTicket = async () => { throw new Error('ARCA_SIN_CERTIFICADO'); };
+  return crearClienteWsfe({
+    url: (simulador ?? HOMOLOGACION).wsfe, cuit: '00000000000', // no viaja: FEDummy no lleva credenciales
+    autenticador: { ticket: sinTicket, renovar: sinTicket, olvidarError: () => undefined },
+  }).estado();
+}
 
 export interface OpcionesClienteArca {
   readonly ambiente: AmbienteArca;

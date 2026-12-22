@@ -24,7 +24,7 @@ export interface Autenticador {
   ticket(margenMs?: number): Promise<TicketAcceso>;
   /** Reemplaza un ticket que ARCA no aceptó; `null` si es muy reciente para pedir otro. */
   renovar(usado: TicketAcceso): Promise<TicketAcceso | null>;
-  /** Vuelve a permitir pedidos después de un error que frena (certificado, permisos, reloj). */
+  /** Vuelve a permitir pedidos después de un error que alguien tenía que resolver (certificado, permisos, reloj). */
   olvidarError(): void;
 }
 

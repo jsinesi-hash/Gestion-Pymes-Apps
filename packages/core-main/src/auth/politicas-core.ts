@@ -52,6 +52,14 @@ export const POLITICAS_CANALES_CORE: PoliticasCanales = {
   'smtp:setConfig': 'permiso:config.fiscal',
   'smtp:setPassword': 'permiso:config.fiscal',
   'smtp:probar': 'permiso:config.fiscal',
+  // Facturación con ARCA (ADR-162). El aviso de vencimiento lo ve cualquier sesión: solo lleva los días.
+  'arca:estado': 'permiso:config.fiscal',
+  'arca:guardarEmisor': 'permiso:config.fiscal',
+  'arca:guardarCaja': 'permiso:config.fiscal',
+  'arca:generarPedido': 'permiso:config.fiscal',
+  'arca:cargarCertificado': 'permiso:config.fiscal',
+  'arca:probar': 'permiso:config.fiscal',
+  'arca:aviso': 'sesion',
 
   'caja:abrir': 'permiso:caja.operar',
   'caja:addMovimiento': 'permiso:caja.operar',

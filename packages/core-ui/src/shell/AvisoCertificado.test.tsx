@@ -1,0 +1,43 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { AuthContext } from '../auth/AuthContext';
+import { configurarBridge } from '../bridge';
+import { AvisoCertificado } from './AvisoCertificado';
+
+configurarBridge('appDePrueba');
+afterEach(() => { delete (globalThis as any).appDePrueba; });
+
+function montar(aviso: unknown, permisos: string[] = ['config.fiscal']) {
+  const fn = vi.fn().mockResolvedValue(aviso);
+  (globalThis as any).appDePrueba = { arca: { aviso: fn } };
+  render(<AuthContext.Provider value={{ can: (c: string) => permisos.includes(c) } as any}><MemoryRouter initialEntries={['/pos']}>
+    <AvisoCertificado /><Routes><Route path="/pos" element={<div>POS</div>} /><Route path="/config/facturacion" element={<div>Pantalla fiscal</div>} /></Routes>
+  </MemoryRouter></AuthContext.Provider>);
+  return fn;
+}
+
+describe('AvisoCertificado', () => {
+  it.each([[null], [{ dias: 31 }]])('no dibuja nada con %o', async (aviso) => {
+    const fn = montar(aviso);
+    await waitFor(() => expect(fn).toHaveBeenCalled());
+    expect(screen.queryByTestId('aviso-certificado')).toBeNull();
+  });
+
+  it.each([[30, 'Certificado: 30 días'], [1, 'Certificado: 1 día'], [0, 'Certificado vencido'], [null, 'Sin certificado']])('con %s días', async (dias, texto) => {
+    montar({ dias });
+    expect(await screen.findByTestId('aviso-certificado')).toHaveTextContent(texto);
+  });
+
+  it('lleva a la pantalla a quien puede resolverlo; al resto solo le avisa', async () => {
+    montar({ dias: 5 });
+    fireEvent.click(await screen.findByRole('button'));
+    expect(screen.getByText('Pantalla fiscal')).toBeInTheDocument();
+  });
+
+  it('sin permiso no es un botón', async () => {
+    montar({ dias: 5 }, []);
+    await screen.findByTestId('aviso-certificado');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});

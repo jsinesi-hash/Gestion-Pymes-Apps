@@ -121,7 +121,8 @@ export function crearAutenticador(o: OpcionesAutenticador): Autenticador {
       return pedirUno();
     },
     olvidarError() {
-      freno = null;
+      // Las esperas que pide ARCA (60 s y la ventana) se cumplen igual.
+      if (freno?.hasta === Infinity) freno = null;
     },
   };
 }

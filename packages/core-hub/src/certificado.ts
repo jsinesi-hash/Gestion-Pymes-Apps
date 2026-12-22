@@ -5,7 +5,7 @@ import { createHash, generateKeyPairSync, randomBytes, sign, X509Certificate } f
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bits, conjunto, entero, explicito, hora, octetos, oid, secuencia, tlv, utf8 } from './der';
+import { bits, conjunto, entero, explicito, hora, octetos, oid, pem, secuencia, tlv, utf8 } from './der';
 
 export interface CertificadoHub {
   readonly certPem: string;
@@ -49,8 +49,7 @@ export function generarCertificado(opts: OpcionesCertificado): CertificadoHub {
     extensiones,
   );
   const firma = sign('sha256', tbs, privateKey); // ECDSA en DER, como pide X.509
-  const der = secuencia(tbs, ECDSA_SHA256, bits(firma));
-  const certPem = `-----BEGIN CERTIFICATE-----\n${der.toString('base64').match(/.{1,64}/g)!.join('\n')}\n-----END CERTIFICATE-----\n`;
+  const certPem = pem('CERTIFICATE', secuencia(tbs, ECDSA_SHA256, bits(firma)));
   return {
     certPem,
     keyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
