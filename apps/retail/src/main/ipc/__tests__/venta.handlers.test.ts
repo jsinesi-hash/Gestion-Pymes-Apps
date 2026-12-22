@@ -16,7 +16,7 @@ import {
   type VentaConfirmarPayload,
   type VentaPagoPayload,
 } from '../venta';
-import { hashPassword } from '@core/main';
+import { escribirParametro, hashPassword } from '@core/main';
 import { loginHandler } from '@core/main';
 import {
   presupuestoCrearHandler, presupuestoEmitirHandler, presupuestoAnularHandler,
@@ -100,6 +100,27 @@ describe('venta handlers', () => {
       expect(result.venta.total_centavos).toBe(100000);
       expect(result.detalles).toHaveLength(1);
       expect(result.comprobante.tipo).toBe('ticket_interno');
+    });
+
+    it('en una caja que factura, la venta nace con su factura y el IVA de sus líneas (ADR-162)', () => {
+      const { prod } = crearProductoConStock();
+      const caja = abrirCaja();
+      const vender = () => ventaConfirmarHandler(db, makePayload(caja.id, prod.id)).comprobante;
+      const facturas = () => db.select().from(schema.comprobante).all().filter((x) => x.tipo !== 'ticket_interno');
+      expect(vender().tipo).toBe('ticket_interno');
+      expect(facturas()).toEqual([]);
+
+      escribirParametro(db, 'arca_condicion_iva', 'Responsable Inscripto');
+      escribirParametro(db, 'arca_monto_identificar_centavos', '100000000');
+      escribirParametro(db, 'facturacion_arca_habilitada', 'true');
+      expect(vender().tipo).toBe('ticket_interno');
+      const [f] = facturas();
+      expect(f).toMatchObject({ tipo: 'factura_b', cbte_tipo: 6, estado: 'pendiente_cae', numero: null, ambiente: 'homologacion', doc_tipo: 99, importe_total_centavos: 100_000 });
+      const iva = db.select().from(schema.comprobante_iva).all();
+      expect(iva).toHaveLength(1);
+      expect(iva[0]).toMatchObject({ comprobante_id: f!.id, alicuota_id: 5 });
+      expect(iva[0]!.base_centavos + iva[0]!.importe_centavos).toBe(100_000);
+      expect(db.select().from(schema.comprobante_envio).all()).toMatchObject([{ comprobante_id: f!.id, numero_enviado: null }]);
     });
 
     it('guarda el tipo de impuesto del producto en la línea (R2: 0 % no distingue exento de no gravado)', () => {

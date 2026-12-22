@@ -1,4 +1,5 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import type { LineaFiscal } from '@ferreteria/shared';
 import * as schema from '@core/db';
 
 export type VentaDb = BetterSQLite3Database<typeof schema>;
@@ -53,8 +54,11 @@ export type AplicarLineasCtx = {
 export type ConfirmarVentaHooks = {
   /** Antes de la transacción. Lanza `Error(<CODIGO>)` para abortar (stock, precio…). */
   validarPrevio?: () => void;
-  /** Dentro de la transacción: persistir líneas + efecto en inventario de la app. */
-  aplicarLineas: (tx: VentaTx, ctx: AplicarLineasCtx) => void;
+  /**
+   * Dentro de la transacción: persistir líneas + efecto en inventario de la app. Devuelve las líneas como las necesita la
+   * factura (ADR-162): el núcleo no conoce la tabla de líneas de cada app.
+   */
+  aplicarLineas: (tx: VentaTx, ctx: AplicarLineasCtx) => readonly LineaFiscal[];
 };
 
 export type AnularVentaInput = {

@@ -18,7 +18,7 @@ import { drenarReintentos } from './agenda/worker-reintentos';
 import { applyPendingCambiosProgramados } from './scheduler/precios';
 import { ElectronPrintService } from '../print/ElectronPrintService';
 import { installAppMenu } from './menu/appMenu';
-import { getSession, aplicarSeguridadVentana, iniciarTerminal, iniciarSyncTerminal, programarTareaSegura, ejecutarTareaUnica, registrarErroresNoCapturados } from '@core/main';
+import { getSession, aplicarSeguridadVentana, iniciarTerminal, iniciarSyncTerminal, programarTareaSegura, ejecutarTareaUnica, programarFacturacion, registrarErroresNoCapturados } from '@core/main';
 import { opcionesSyncRetail } from './sync/proyecciones';
 import { hubLocalRetail } from './hub/opciones';
 
@@ -58,6 +58,9 @@ async function createWindow(): Promise<void> {
   // tumbar el proceso main o dejar el intervalo muerto sin rastro.
   // ADR-152: `aviso` es local de la terminal: tarea local, corre en cada una.
   programarTareaSegura('avisos-reintentos', 60 * 1000, () => drenarReintentos(db, new Date()), undefined, { tipo: 'local', ejecutarAlInicio: true });
+
+  // ADR-162: facturas pendientes de CAE de esta caja (tabla local: tarea local).
+  programarFacturacion(db);
 
   // ADR-034: aplicar cambios de precio programados al arrancar y cada 1 hora
   programarTareaSegura('cambios-programados', 60 * 60 * 1000, () => applyPendingCambiosProgramados(db), undefined, { tipo: 'coordinada', ejecutarAlInicio: true });

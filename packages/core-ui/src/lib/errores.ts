@@ -234,6 +234,11 @@ const CODIGOS: Record<string, Formateador> = {
   SAFE_STORAGE_NO_DISPONIBLE: msg('El almacenamiento seguro del sistema no está disponible.'),
   // Facturación con ARCA (ADR-162)
   ARCA_EMISOR_INCOMPLETO: msg('Primero guardá el CUIT y la razón social del negocio.'),
+  ARCA_CONFIGURACION_INCOMPLETA: msg('Faltan datos para facturar. Recargá la pantalla para ver cuáles.'),
+  ARCA_ENVIO_EN_CURSO: msg('Hay una factura esperando la respuesta de ARCA con el CUIT actual. Esperá a que se resuelva para cambiarlo.'),
+  VENTA_FACTURADA: msg('Esta venta ya tiene factura de ARCA. Para anularla hace falta una nota de crédito, que esta versión todavía no emite.'),
+  FACTURA_EN_CURSO: msg('La factura de esta venta se está resolviendo con ARCA. Probá de nuevo en unos minutos.'),
+  FACTURA_DE_OTRA_CAJA: msg('La factura de esta venta la está pidiendo otra caja. Anulala desde esa caja.'),
   ARCA_PEDIDO_PENDIENTE: msg('Ya hay un pedido esperando su certificado. Recargá la pantalla para verlo.'),
   ARCA_SIN_PEDIDO: msg('Esta caja no tiene un pedido generado. Generalo, o cargá el certificado junto con su clave.'),
   ARCA_SECRETO_ILEGIBLE: msg('El certificado guardado no se puede leer en esta PC o con este usuario de Windows. Generá un pedido nuevo.'),

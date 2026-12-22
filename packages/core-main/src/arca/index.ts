@@ -10,6 +10,7 @@ export { esLocal } from './soap';
 export { ErrorArca, type CategoriaArca } from './errores';
 export type { ParClave } from './cms';
 export type * from './tipos';
+export { crearEmisor, type Emisor } from './emisor';
 
 export interface UrlsArca {
   readonly wsaa: string;

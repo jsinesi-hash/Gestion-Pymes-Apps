@@ -65,3 +65,4 @@ export * from './sync/coordinacion';
 export * from './sync/hub-local';
 export * from './ipc/sync';
 export * from './arca/index';
+export { programarFacturacion } from './ipc/arca';

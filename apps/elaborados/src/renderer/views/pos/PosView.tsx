@@ -383,6 +383,7 @@ export function PosView() {
           )}
           <TicketModal
             comprobante={comprobante}
+            ventaId={ventaTerminadaId}
             onNuevaVenta={nuevaVenta}
             onImprimir={(html) => (bridge() as any).print.html(html)}
             {...(can('venta.anular')

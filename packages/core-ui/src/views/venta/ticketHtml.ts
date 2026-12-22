@@ -13,7 +13,7 @@ const MEDIOS: Record<string, string> = {
 };
 export const etiquetaMedio = (m: string) => MEDIOS[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
 
-export function buildTicketHtml(c: ComprobantePayload): string {
+export function buildTicketHtml(c: ComprobantePayload, leyenda?: string): string {
   const fecha = new Date(c.fechaIso).toLocaleString('es-AR', {
     day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit',
   });
@@ -34,7 +34,7 @@ export function buildTicketHtml(c: ComprobantePayload): string {
     hr{border:none;border-top:1px dashed #999}
   </style></head><body>
   <div class="hdr"><div style="font-size:18px;font-weight:bold">TICKET INTERNO</div>
-  <div>${esc(c.numero)}</div><div>${fecha}</div></div>${anulada}
+  <div>${esc(c.numero)}</div><div>${fecha}</div>${leyenda ? `<div>${esc(leyenda)}</div>` : ''}</div>${anulada}
   <hr/><table>${items}${desc}${ajuste}
   <tr class="tot"><td>TOTAL</td><td align="right">$ ${formatPesos(c.totalCentavos)}</td></tr>
   </table><hr/><table>${pagos}</table>

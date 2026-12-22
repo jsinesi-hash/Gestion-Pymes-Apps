@@ -8,6 +8,7 @@ import { ConfigFacturacion } from './ConfigFacturacion';
 configurarBridge('appDePrueba');
 
 const vacio: EstadoArca = {
+  habilitada: false, falta: ['cuit', 'certificado'], pendientes: 0,
   emisor: { cuit: '', razon_social: '', domicilio_comercial: '', condicion_iva: '', ingresos_brutos: '', inicio_actividades: '', monto_identificar_centavos: null },
   punto_venta: null, ambiente: 'homologacion', simulador: false, certificado: null, certificado_ilegible: false, pedido: null,
 };
@@ -32,9 +33,25 @@ describe('ConfigFacturacion', () => {
     expect(arca.estado).not.toHaveBeenCalled();
   });
 
-  it('avisa que es el ambiente de pruebas y que todavía no emite', async () => {
+  it('avisa que es el ambiente de pruebas y que las facturas no valen', async () => {
     montar(vacio);
-    expect(await screen.findByText(/ambiente de pruebas de ARCA/)).toBeInTheDocument();
+    expect(await screen.findByText(/ambiente de pruebas de ARCA.*no tienen validez fiscal/)).toBeInTheDocument();
+  });
+
+  it('dice qué falta para encender y no deja', async () => {
+    montar(vacio);
+    expect(await screen.findByText('Para encenderlo falta: CUIT, certificado vigente.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Empezar a facturar' })).toBeDisabled();
+  });
+
+  it('enciende y apaga, y avisa que lo pendiente se sigue pidiendo', async () => {
+    const encender = vi.fn(async ({ encendida }: { encendida: boolean }) => ({ ...vacio, falta: [], habilitada: encendida, pendientes: encendida ? 2 : 0 }));
+    montar({ ...vacio, falta: [] }, { encender });
+    fireEvent.click(await screen.findByRole('button', { name: 'Empezar a facturar' }));
+    expect(await screen.findByText(/Facturas pendientes: 2/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Esta caja factura desde la próxima venta.');
+    clic('Dejar de facturar');
+    await waitFor(() => expect(encender).toHaveBeenLastCalledWith({ encendida: false }));
   });
 
   it('guarda los datos del negocio con el importe en centavos', async () => {

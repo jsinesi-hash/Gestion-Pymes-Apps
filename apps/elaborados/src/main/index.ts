@@ -10,7 +10,7 @@ if (started) app.quit();
 
 import { db } from './db/client';
 import { runStartup } from './startup';
-import { activarFirmaBackup, activarLockoutPersistente, activarRegistroErrores, aplicarSeguridadVentana, crearImpresorHtml, iniciarTerminal, iniciarSyncTerminal, registrarErroresNoCapturados } from '@core/main';
+import { activarFirmaBackup, activarLockoutPersistente, activarRegistroErrores, aplicarSeguridadVentana, crearImpresorHtml, iniciarTerminal, iniciarSyncTerminal, programarFacturacion, registrarErroresNoCapturados } from '@core/main';
 import { opcionesSyncElaborados } from './sync/proyecciones';
 import { hubLocalElaborados } from './hub/opciones';
 import { registrarHandlersElaborados } from './ipc/registrar';
@@ -31,6 +31,8 @@ async function createWindow(): Promise<void> {
   });
   // F2 PR4: una terminal emparejada (modo distribuido) enciende el cliente de sync contra su hub.
   iniciarSyncTerminal();
+  // ADR-162: facturas pendientes de CAE de esta caja (tabla local: tarea local).
+  programarFacturacion(db);
 
   const win = new BrowserWindow({
     width: 1280,

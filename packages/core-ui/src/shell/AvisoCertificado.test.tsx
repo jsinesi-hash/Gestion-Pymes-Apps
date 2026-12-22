@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthContext } from '../auth/AuthContext';
 import { configurarBridge } from '../bridge';
@@ -18,15 +18,25 @@ function montar(aviso: unknown, permisos: string[] = ['config.fiscal']) {
 }
 
 describe('AvisoCertificado', () => {
-  it.each([[null], [{ dias: 31 }]])('no dibuja nada con %o', async (aviso) => {
+  it.each([[null], [{ dias: 31, pendientes: 0 }]])('no dibuja nada con %o', async (aviso) => {
     const fn = montar(aviso);
     await waitFor(() => expect(fn).toHaveBeenCalled());
     expect(screen.queryByTestId('aviso-certificado')).toBeNull();
   });
 
   it.each([[30, 'Certificado: 30 días'], [1, 'Certificado: 1 día'], [0, 'Certificado vencido'], [null, 'Sin certificado']])('con %s días', async (dias, texto) => {
-    montar({ dias });
+    montar({ dias, pendientes: 0 });
     expect(await screen.findByTestId('aviso-certificado')).toHaveTextContent(texto);
+  });
+
+  it('cuenta las facturas pendientes, con o sin aviso del certificado', async () => {
+    montar({ dias: 400, pendientes: 1 });
+    expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('1 factura pendiente');
+    expect(screen.queryByTestId('aviso-certificado')).toBeNull();
+    cleanup();
+    montar({ dias: null, pendientes: 3 });
+    expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('3 facturas pendientes');
+    expect(screen.getByTestId('aviso-certificado')).toBeInTheDocument();
   });
 
   it('lleva a la pantalla a quien puede resolverlo; al resto solo le avisa', async () => {

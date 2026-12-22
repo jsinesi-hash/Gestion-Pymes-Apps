@@ -3,6 +3,7 @@ import type { EmisorArca, EstadoArca, PruebaArca } from '@core/preload';
 import { useAuth } from '../../auth/AuthContext';
 import { bridge } from '../../bridge';
 import { traducirError } from '../../lib/errores';
+import { QUE_HACER } from '../../lib/facturaArca';
 import { rutearCampoError } from '../../lib/rutearCampoError';
 import { AVISAR_CERTIFICADO_DIAS } from '../../shell/AvisoCertificado';
 
@@ -41,18 +42,6 @@ const PASOS: Record<PruebaArca['pasos'][number]['paso'], { nombre: string; ok: (
   },
 };
 
-/** Qué hacer ante cada clase de error (ErrorArca.categoria en @core/main). */
-const QUE_HACER: Record<string, string> = {
-  sin_conexion: 'No se pudo llegar a ARCA. Revisá la conexión a internet.',
-  transitorio: 'ARCA tiene un problema de su lado. Probá de nuevo en un rato.',
-  desconocido: 'ARCA no contestó algo que se entienda. Probá de nuevo en un rato.',
-  ticket_vigente: 'ARCA ya dio un permiso para este certificado hace poco. Esperá unos 10 minutos y volvé a probar.',
-  reloj: 'La hora de esta PC no coincide con la de ARCA. Corregí la fecha y la hora de Windows.',
-  configuracion: 'Revisá que el certificado sea del mismo ambiente y que en ARCA esté autorizado para usar la facturación electrónica (wsfe).',
-  autenticacion: 'ARCA no autoriza al certificado a facturar por este CUIT. Revisá la autorización del servicio wsfe.',
-  rechazo: 'ARCA rechazó la consulta. Revisá el número de punto de venta y que esté dado de alta para web services.',
-};
-
 function ResultadoPrueba({ prueba }: { prueba: PruebaArca }) {
   const color = { ok: 'var(--ok)', error: 'var(--danger)', falta: 'var(--ink-3)' };
   const marca = { ok: '✓', error: '✕', falta: '–' };
@@ -76,7 +65,13 @@ function ResultadoPrueba({ prueba }: { prueba: PruebaArca }) {
   );
 }
 
-type Seccion = 'emisor' | 'caja' | 'pedido' | 'certificado' | 'probar';
+/** Nombres de `EstadoArca.falta`. */
+const FALTA: Record<string, string> = {
+  cuit: 'CUIT', razon_social: 'razón social', domicilio_comercial: 'domicilio comercial', condicion_iva: 'condición frente al IVA',
+  inicio_actividades: 'inicio de actividades', monto_identificar_centavos: 'importe para identificar al comprador', punto_venta: 'punto de venta', certificado: 'certificado vigente',
+};
+
+type Seccion = 'encender' | 'emisor' | 'caja' | 'pedido' | 'certificado' | 'probar';
 
 /** Texto que se pega o se lee de un archivo; el archivo no sale de esta PC. */
 function CampoPem(p: { id: string; etiqueta: string; valor: string; cambiar: (v: string) => void; error?: string | undefined }) {
@@ -161,6 +156,11 @@ export function ConfigFacturacion() {
 
   const probar = () => void accion('probar', async () => { setPrueba(null); setPrueba(await bridge().arca.probar()); return null; });
 
+  const encender = () => {
+    const encendida = !estado.habilitada;
+    void accion('encender', () => bridge().arca.encender({ encendida }), encendida ? 'Esta caja factura desde la próxima venta.' : 'Las próximas ventas salen solo con ticket interno.');
+  };
+
   const de = (campo: string) => (err?.campo === campo ? err.mensaje : undefined);
   const texto = (campo: keyof EmisorArca, etiqueta: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}, nota?: string) => (
     <div className="field">
@@ -186,8 +186,23 @@ export function ConfigFacturacion() {
       <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>Facturación ARCA</h2>
       <div className="alert-warn">
         {estado.simulador ? 'Conectada al simulador local de ARCA (desarrollo).' : 'Conectada al ambiente de pruebas de ARCA (homologación).'}{' '}
-        Por ahora solo se configura: las ventas siguen saliendo con ticket interno.
+        Las facturas que salgan de acá no tienen validez fiscal.
       </div>
+
+      <section className="panel" style={panel} aria-label="Facturar las ventas">
+        <h3 style={titulo}>Facturar las ventas de esta caja</h3>
+        <p style={{ ...ayuda, margin: 0 }}>
+          {estado.habilitada
+            ? 'Encendido. Cada venta pide su factura al confirmarse. Si ARCA no responde, la venta se cobra igual y la factura se pide después.'
+            : 'Apagado. Las ventas salen con ticket interno.'}
+        </p>
+        {estado.pendientes > 0 && <p style={{ ...ayuda, margin: 0 }}>Facturas pendientes: {estado.pendientes}. Se siguen pidiendo aunque lo apagues.</p>}
+        {!estado.habilitada && estado.falta.length > 0 && <p style={{ ...ayuda, margin: 0 }}>Para encenderlo falta: {estado.falta.map((f) => FALTA[f] ?? f).join(', ')}.</p>}
+        <button type="button" className={estado.habilitada ? 'btn-secondary' : 'btn-primary'} style={boton} onClick={encender} disabled={ocupado !== null || (!estado.habilitada && estado.falta.length > 0)}>
+          {estado.habilitada ? 'Dejar de facturar' : 'Empezar a facturar'}
+        </button>
+        {resultado('encender')}
+      </section>
 
       <form onSubmit={guardarEmisor} className="panel" style={panel}>
         <h3 style={titulo}>Datos del negocio</h3>

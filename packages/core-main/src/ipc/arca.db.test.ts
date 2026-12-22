@@ -9,6 +9,9 @@ import { invalidateCachedParametro } from './parametros-cache';
 import { leerParametro, syncConfiguracion } from '../configuracion';
 import { certificadoDePrueba, emitirCertificado } from '../arca/simulador/certificado';
 import { iniciarSimuladorArca, type SimuladorArca } from '../arca/simulador/servidor';
+import { confirmarVenta } from '../venta/confirmar-venta';
+import { anularVenta } from '../venta/anular-venta';
+import { getSession } from '../auth/session';
 import { crearServicioArca, simuladorDesdeEntorno, type DepsArca } from './arca';
 
 const CUIT = '30711111111';
@@ -206,10 +209,10 @@ describe('aviso de vencimiento', () => {
     const s = await configurar();
     expect(s.aviso()).toBeNull();
     db.update(schema.parametros_sistema).set({ valor: 'true' }).where(eq(schema.parametros_sistema.clave, 'facturacion_arca_habilitada')).run();
-    expect(s.aviso()).toEqual({ dias: 729 });
+    expect(s.aviso()).toEqual({ dias: 729, pendientes: 0 });
     fs.rmSync(deps.carpeta, { recursive: true });
     fs.mkdirSync(deps.carpeta);
-    expect(s.aviso()).toEqual({ dias: null });
+    expect(s.aviso()).toEqual({ dias: null, pendientes: 0 });
   });
 });
 
@@ -220,5 +223,137 @@ describe('simuladorDesdeEntorno', () => {
     expect(simuladorDesdeEntorno({}, false)).toBeUndefined();
     expect(simuladorDesdeEntorno(env, false)).toEqual({ wsaa: 'http://127.0.0.1:9100/ws/services/LoginCms', wsfe: 'http://127.0.0.1:9100/wsfev1/service.asmx' });
     expect(() => simuladorDesdeEntorno({ GESTION_ARCA_SIMULADOR: 'http://otro.com' }, false)).toThrow('ARCA_URL_INSEGURA');
+  });
+});
+
+describe('facturar al vender', () => {
+  const completo = { ...emisor, monto_identificar_centavos: 1_000_000 };
+  const COBRO = { subtotal_centavos: 12_100, descuento_global: 0, importe_iva_centavos: 2_100, total_centavos: 12_100, ajuste_redondeo_centavos: 0 };
+
+  function preparar() {
+    const now = new Date();
+    const sync = { origin_id: 'C1', updated_at: now };
+    db.insert(schema.cliente).values([
+      { id: 'cf', tipo_documento: 'CUIT' as const, numero_documento: '00000000000', nombre: 'Consumidor', apellido: 'Final', condicion_fiscal: 'Consumidor Final' as const, usuario_creacion_id: 'u', fecha_creacion: now, ...sync },
+      { id: 'ri', tipo_documento: 'CUIT' as const, numero_documento: '20-11111111-2', nombre: 'Ana', apellido: 'Paz', condicion_fiscal: 'Responsable Inscripto' as const, usuario_creacion_id: 'u', fecha_creacion: now, ...sync },
+      { id: 'ri-dni', tipo_documento: 'DNI' as const, numero_documento: '11111111', nombre: 'Leo', apellido: 'Sosa', condicion_fiscal: 'Responsable Inscripto' as const, usuario_creacion_id: 'u', fecha_creacion: now, ...sync },
+    ]).run();
+    db.insert(schema.caja).values({ id: 'caja', usuario_id: getSession()!.userId, fecha_apertura: now, ...sync }).run();
+  }
+  async function lista() {
+    preparar();
+    const s = await configurar();
+    s.guardarEmisor(completo);
+    s.encender({ encendida: true });
+    return s;
+  }
+  const vender = (cliente_id = 'cf', cobro = COBRO) => confirmarVenta(db, {
+    caja_id: 'caja', cliente_id, ...cobro, pagos: [{ medio_pago: 'efectivo', monto_centavos: cobro.total_centavos }],
+  }, { aplicarLineas: () => [{ subtotalCentavos: cobro.subtotal_centavos, alicuotaIva: 21, impuestoTipo: 'iva' }] }).venta.id;
+  const anular = (venta_id: string) => anularVenta(db, { venta_id, motivo: 'error', supervisor_credenciales: { nombre_usuario: 'admin', password: 'admin1234' } }, { revertirLineas: () => undefined });
+  const facturas = () => db.select().from(schema.comprobante).all().filter((c) => c.tipo !== 'ticket_interno');
+
+  it('apagada: la venta sale solo con su ticket interno', async () => {
+    preparar();
+    const s = await configurar();
+    const id = vender();
+    expect(facturas()).toEqual([]);
+    expect(await s.factura({ venta_id: id, esperar: true })).toBeNull();
+    await s.procesar();
+    expect(sim.operaciones).toEqual([]);
+  });
+
+  it('para encenderla tiene que estar todo cargado', async () => {
+    expect(servicio().estado().falta).toEqual(['cuit', 'razon_social', 'domicilio_comercial', 'condicion_iva', 'inicio_actividades', 'monto_identificar_centavos', 'punto_venta', 'certificado']);
+    const s = await configurar();
+    expect(s.estado().falta).toEqual(['monto_identificar_centavos']);
+    expect(() => s.encender({ encendida: true })).toThrow('ARCA_CONFIGURACION_INCOMPLETA');
+    s.guardarEmisor(completo);
+    expect(s.encender({ encendida: true })).toMatchObject({ habilitada: true, falta: [], pendientes: 0 });
+    expect(s.encender({ encendida: false }).habilitada).toBe(false);
+    loginAsOperador(db);
+    expect(() => s.encender({ encendida: true })).toThrow('FORBIDDEN');
+  });
+
+  it('el mostrador espera el CAE; un operador puede ver la factura', async () => {
+    const s = await lista();
+    loginAsOperador(db);
+    const id = vender();
+    expect(await s.factura({ venta_id: id })).toMatchObject({ estado: 'pendiente_cae', error: null });
+    expect(await s.factura({ venta_id: id, esperar: true })).toMatchObject({
+      estado: 'autorizado', cbte_tipo: 6, punto_venta: 4, numero: 1, cae: sim.comprobantes[0]!.cae, de_prueba: true, error: null });
+    expect(s.aviso()).toMatchObject({ pendientes: 0 });
+  });
+
+  it('si ARCA no contesta a tiempo, el mostrador sigue y el CAE llega después', async () => {
+    deps = { ...deps, esperaMs: 1 };
+    const s = await lista();
+    const id = vender();
+    expect((await s.factura({ venta_id: id, esperar: true }))!.estado).toBe('pendiente_cae');
+    await s.procesar();
+    expect((await s.factura({ venta_id: id }))!.estado).toBe('autorizado');
+  });
+
+  it('ARCA caída: queda pendiente con el motivo, se cuenta y sale sola al volver', async () => {
+    const s = await lista();
+    const id = vender();
+    sim.fallar('error_500');
+    expect(await s.factura({ venta_id: id, esperar: true })).toMatchObject({ estado: 'pendiente_cae', error: { categoria: 'transitorio' } });
+    expect(s.aviso()).toMatchObject({ pendientes: 1 });
+    await s.probar();
+    await s.procesar();
+    expect(await s.factura({ venta_id: id })).toMatchObject({ estado: 'autorizado', numero: 1 });
+  });
+
+  it('factura A a un responsable inscripto; sin CUIT queda rechazada y la venta sale igual', async () => {
+    const s = await lista();
+    expect(await s.factura({ venta_id: vender('ri'), esperar: true })).toMatchObject({ estado: 'autorizado', cbte_tipo: 1 });
+    expect(await s.factura({ venta_id: vender('ri-dni'), esperar: true })).toMatchObject({ estado: 'rechazado', observaciones: 'RECEPTOR_SIN_CUIT' });
+    expect(await s.factura({ venta_id: vender('cf', { ...COBRO, subtotal_centavos: 1_000_000, total_centavos: 1_000_000 }), esperar: true }))
+      .toMatchObject({ estado: 'rechazado', observaciones: 'RECEPTOR_SIN_IDENTIFICAR' });
+  });
+
+  it('monotributo: factura C, sin discriminar IVA', async () => {
+    const s = await lista();
+    s.guardarEmisor({ ...completo, condicion_iva: 'Monotributo' });
+    expect(await s.factura({ venta_id: vender(), esperar: true })).toMatchObject({ estado: 'autorizado', cbte_tipo: 11 });
+    expect(facturas()[0]).toMatchObject({ importe_neto_centavos: 12_100, importe_iva_centavos: 0 });
+    expect(db.select().from(schema.comprobante_iva).all()).toEqual([]);
+  });
+
+  it('anular: se puede si ARCA nunca la recibió, y ya no se pide', async () => {
+    const s = await lista();
+    const id = vender();
+    anular(id);
+    await s.procesar();
+    expect(facturas()[0]).toMatchObject({ estado: 'anulado' });
+    expect(sim.comprobantes).toEqual([]);
+    expect(s.aviso()).toMatchObject({ pendientes: 0 });
+  });
+
+  it('anular una facturada, una en duda o la de otra caja: no, y la venta queda como estaba', async () => {
+    const s = await lista();
+    const facturada = vender();
+    await s.procesar();
+    expect(() => anular(facturada)).toThrow('VENTA_FACTURADA');
+    const enDuda = vender();
+    sim.fallar('corte_despues');
+    await s.procesar();
+    expect(() => anular(enDuda)).toThrow('FACTURA_EN_CURSO');
+    expect(() => s.guardarEmisor({ ...completo, cuit: '20-11111111-2' })).toThrow('ARCA_ENVIO_EN_CURSO');
+    db.delete(schema.comprobante_envio).run();
+    expect(() => anular(enDuda)).toThrow('FACTURA_DE_OTRA_CAJA');
+    expect(db.select().from(schema.venta).all().map((v) => v.estado)).toEqual(['confirmada', 'confirmada']);
+  });
+
+  it('apagarla no abandona lo pendiente', async () => {
+    const s = await lista();
+    const id = vender();
+    s.encender({ encendida: false });
+    expect(s.aviso()).toMatchObject({ pendientes: 1 });
+    await s.procesar();
+    expect((await s.factura({ venta_id: id }))!.estado).toBe('autorizado');
+    vender();
+    expect(facturas()).toHaveLength(1);
   });
 });

@@ -1,7 +1,7 @@
 import { eq, and, asc, gte, lte, inArray, isNull, sql } from 'drizzle-orm';
 import type { IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { generateId, inicioDelDia, finDelDia, nombreCompletoCliente, verificarTotalesVenta } from '@ferreteria/shared';
+import { generateId, inicioDelDia, finDelDia, nombreCompletoCliente, verificarTotalesVenta, type LineaFiscal } from '@ferreteria/shared';
 import * as schema from '../db/schema';
 import { verificarAutorizacion, optId, arr, num, centavos, oneOf, id as vId, confirmarVenta, anularVenta, ventaListByCajaHandler, type AplicarLineasCtx, type RevertirLineasCtx, type VentaPagoPayload, requireSession } from '@core/main';
 export type { VentaPagoPayload } from '@core/main';
@@ -157,8 +157,9 @@ export function lineasVivasDeVenta(ventaId: string) {
   return and(eq(schema.venta_detalle.venta_id, ventaId), isNull(schema.venta_detalle.deleted_at));
 }
 
-function aplicarLineasRetail(tx: Tx, payload: VentaConfirmarPayload, ctx: AplicarLineasCtx): void {
+function aplicarLineasRetail(tx: Tx, payload: VentaConfirmarPayload, ctx: AplicarLineasCtx): LineaFiscal[] {
   const { ventaId, now, sync, userId, esRetoma } = ctx;
+  const fiscales: LineaFiscal[] = [];
 
   // ADR-046 §4: marca el presupuesto como convertido en la MISMA transaccion.
   // Condicionado a estado IN ('emitido','vencido'): si ya no es convertible, toda
@@ -183,6 +184,7 @@ function aplicarLineasRetail(tx: Tx, payload: VentaConfirmarPayload, ctx: Aplica
     const impuesto = tx.select({ tipo: schema.impuesto.tipo }).from(schema.producto)
       .innerJoin(schema.impuesto, eq(schema.impuesto.id, schema.producto.impuesto_id))
       .where(eq(schema.producto.id, linea.producto_id)).get();
+    fiscales.push({ subtotalCentavos: linea.subtotal_centavos, alicuotaIva: linea.alicuota_iva, impuestoTipo: impuesto?.tipo ?? null });
 
     tx.insert(schema.venta_detalle).values({
       id: generateId(),
@@ -233,6 +235,7 @@ function aplicarLineasRetail(tx: Tx, payload: VentaConfirmarPayload, ctx: Aplica
       updated_at: now,
     }).where(eq(schema.existencias.producto_id, linea.producto_id)).run();
   }
+  return fiscales;
 }
 
 export function ventaConfirmarHandler(db: Db, rawPayload: unknown) {
