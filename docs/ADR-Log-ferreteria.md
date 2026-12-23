@@ -5657,6 +5657,29 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 **Abierto.** Con un contador: hasta cuándo se puede facturar una venta vieja, recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final (la RG 5866/2026 lo lleva a $10.000.000), «Otros Impuestos Nacionales Indirectos» siempre en $0 y el diseño del rollo. Técnicos: los huecos de la referencia §8.
 
+---
+
+## ADR-164 — Elaborados siembra las claves del backup
+
+**Estado:** Aceptado, implementado (sin publicar) · **Fecha:** 2026-12-23 · **Corrige:** Elaborados 2.0.0 y anteriores · **Relacionado:** ADR-076 (retención), ADR-143 (el mismo caso con SMTP), ADR-155 (claves de la terminal)
+
+**Contexto.** La pantalla Sistema → Backup/Restore es del núcleo, pero cada app siembra sus claves de configuración por migración. Elaborados nunca sembró las `backup_*`. `parametrosSetHandler` ignora sin avisar una clave que no existe, así que la pantalla decía «Parámetros guardados.» sin guardar. El cierre de caja leía la carpeta vacía y no generaba la copia. El backup manual y el previo a una migración sí funcionaban.
+
+**Decisión.**
+- Migración aditiva `0026_adr164_claves_backup` con `INSERT OR IGNORE` de las siete claves en `parametros_sistema`, con los valores de fábrica de Retail. Son de cada terminal: no sincronizan.
+- `backup-configurable.test.ts` lee del código de la pantalla las claves que escribe y exige que sean las sembradas, que se guarden y que cerrar una caja deje el archivo. Una opción nueva sin su migración rompe el test.
+- Va después de la `0025` (PR #114), con un `when` mayor: Drizzle aplica solo las migraciones con `when` posterior a la última aplicada.
+
+**Consecuencias.**
+- **La carpeta que el usuario creyó guardar no se puede recuperar.** Después de actualizar, `backup_destino_local` está vacía y el backup automático sigue sin correr hasta que alguien entre a la pantalla y guarde. Las notas de la versión lo tienen que decir.
+- **Límite conocido, también en Retail:** con la carpeta vacía, la pantalla muestra la carpeta por defecto como si estuviera elegida y la casilla del backup automático marcada, pero no hay copia al cerrar hasta guardar.
+
+**Alternativas descartadas.** Que `parametros:set` cree la clave que falta (rompe la regla de no crear claves desde la interfaz). Sembrar una carpeta por defecto (cambia el comportamiento de fábrica y deja la copia en el mismo disco que la base).
+
+**Verificación.** En la app, con datos aislados y por el menú. Antes: guardar, reabrir y encontrar los valores de fábrica; cerrar la caja y no tener copia. Después, sobre esa misma base ya actualizada: la carpeta y los cuatro números siguen al reabrir, y al cerrar la caja aparece el archivo `auto` en la carpeta y en la lista. Suite de Elaborados completa en verde (231 tests del renderer y 295 del main, más el typecheck). Repetido con `main` ya integrado (R2 PR6 a PR8 y ADR-165), también sobre una base que terminaba en la `0025`: 233 y 296 tests en verde.
+
+---
+
 ## ADR-165 — Los tests del main process exigen constancia de que la corrida terminó
 
 **Estado:** Aceptado — implementado · **Fecha:** 2026-12-23
