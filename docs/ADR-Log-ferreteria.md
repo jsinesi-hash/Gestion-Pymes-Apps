@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 hecho) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 y PR2 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5688,6 +5688,15 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 **Al día con `main` (2026-12-23).** La migración inicial suma los índices de notas de crédito (ADR-162), sin migración nueva porque la app no se publicó; los tests del main usan el runner común (ADR-165); el aviso de carpeta de backup sin guardar (ADR-164) funciona también acá.
 
 **Verificación (PR1).** En la app, con datos aislados y navegando por el menú: primer ingreso con cambio de clave, alta de un cliente sin documento y carga posterior del documento, apertura de caja, un retiro y cierre con arqueo, las cinco pantallas de Sistema y una opción de backup que queda guardada. OPERADOR ve Caja y Clientes; PROFESIONAL ve solo «Mi cuenta». El formulario que exigía el documento y el documento que no se guardaba al editar aparecieron en este recorrido, no en los tests. Suite completa en verde. Sin probar: la app empaquetada (llega con la 1.0.0).
+
+**Implementación (PR2, 2026-12-23): empleados, horarios y recursos.**
+- **Un usuario es de un solo empleado activo** (índice único parcial). Dar de baja al empleado libera su usuario; reactivarlo se rechaza si ya lo tomó otro.
+- **Horario semanal** en minutos del día, varias franjas por día. Se guarda entero: lo que no cambia conserva su fila y lo que se saca queda `activo = 0`, porque una tabla que sincroniza no borra filas.
+- **Las ausencias y los feriados son fechas de calendario** (`AAAA-MM-DD`), no instantes: no dependen de la zona horaria. Una ausencia puede ser de unas horas de un solo día; no estaba en el diseño, y sin eso un turno médico obligaba a cerrar el día entero.
+- **Un solo permiso, `empleado.gestionar`,** para los 15 canales. La agenda va a tener su propia consulta (PR4), sin teléfono ni comisión.
+- **Pendiente:** la baja no revisa turnos futuros (PR4). Los módulos que se encienden (`recursos_habilitados` y demás) se suman cuando un segundo rubro los necesite: hoy Recursos se ve siempre.
+
+**Verificación (PR2).** En la app, sobre la base que dejó el PR1: se actualizó sola, con su copia previa. Por el menú: dos empleados, uno con usuario; horario cortado de lunes a viernes, con el aviso de franjas que se pisan; vacaciones y una ausencia de dos horas; baja y reactivación; feriado repetido rechazado; una cabina. Un OPERADOR no ve Equipo y el main le rechaza el canal. **Sin probar:** la app empaquetada.
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
 

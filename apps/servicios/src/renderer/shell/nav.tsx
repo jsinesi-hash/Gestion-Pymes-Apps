@@ -35,6 +35,17 @@ export const NAV_SERVICIOS: NavGroup[] = [
     ],
   },
   {
+    key: 'equipo',
+    label: 'Equipo',
+    icon: I('M4 7h16v13H4zM9 7V4h6v3M4 12h16'),
+    permiso: 'empleado.gestionar',
+    items: [
+      { label: 'Empleados', to: '/equipo/empleados', icon: SVG_MI_CUENTA, permiso: 'empleado.gestionar' },
+      { label: 'Recursos', to: '/equipo/recursos', icon: I('M3 21V8l9-5 9 5v13M9 21v-7h6v7'), permiso: 'empleado.gestionar' },
+      { label: 'Feriados', to: '/equipo/feriados', icon: I('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4'), permiso: 'empleado.gestionar' },
+    ],
+  },
+  {
     key: 'sistema',
     label: 'Sistema',
     icon: SVG_SISTEMA,

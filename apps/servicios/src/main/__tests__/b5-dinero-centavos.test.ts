@@ -6,6 +6,7 @@ import * as schema from '../db/schema';
 // esquema compuesto (núcleo + Servicios) y ninguna es dinero: cantidades, stock, factores y
 // porcentajes. Agregar una REAL nueva obliga a declararla acá; si es dinero, va en `*_centavos`.
 const REALES_SIN_DINERO: readonly string[] = [
+  'empleado.comision_pct',
   'impuesto.alicuota',
   'lista_precio.ajuste_porcentual',
   'proveedor.bonificacion_pct_default',

@@ -18,6 +18,9 @@ import {
   ConfigSmtp,
   ErrorDeRuta,
 } from '@core/ui';
+import { EmpleadosView } from '../views/equipo/EmpleadosView';
+import { FeriadosView } from '../views/equipo/FeriadosView';
+import { RecursosView } from '../views/equipo/RecursosView';
 import { ServiciosShell } from '../shell/ServiciosShell';
 
 // Árbol central de rutas: nunca se declaran dentro de un componente. Sincronización y Facturación ARCA no tienen
@@ -44,6 +47,9 @@ export const routes: RouteObject[] = [
       { path: 'clientes/:id/editar', element: <ClienteForm documentoOpcional /> },
       { path: 'credito', element: <CtaCteListado /> },
       { path: 'credito/:clienteId', element: <CtaCteDetalle /> },
+      { path: 'equipo/empleados', element: <EmpleadosView /> },
+      { path: 'equipo/recursos', element: <RecursosView /> },
+      { path: 'equipo/feriados', element: <FeriadosView /> },
       { path: 'config/mi-cuenta', element: <ConfigMiCuenta /> },
       { path: 'config/usuarios', element: <ConfigUsuarios /> },
       { path: 'config/roles-permisos', element: <RolesPermisosView /> },

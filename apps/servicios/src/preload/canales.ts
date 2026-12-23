@@ -2,6 +2,28 @@
 // para tipar `bridge()`. Cada módulo agrega su namespace acá.
 import type { Invoke } from '@core/preload';
 
-export function canalesServicios(_invoke: Invoke) {
-  return {};
+export function canalesServicios(invoke: Invoke) {
+  return {
+    empleado: {
+      list: () => invoke('empleado:list'),
+      usuarios: () => invoke('empleado:usuarios'),
+      guardar: (p: unknown) => invoke('empleado:guardar', p),
+      activar: (p: { id: string; activo: boolean }) => invoke('empleado:activar', p),
+      horario: (p: { empleado_id: string }) => invoke('empleado:horario', p),
+      guardarHorario: (p: unknown) => invoke('empleado:guardarHorario', p),
+      ausencias: (p: { empleado_id: string }) => invoke('empleado:ausencias', p),
+      guardarAusencia: (p: unknown) => invoke('empleado:guardarAusencia', p),
+      eliminarAusencia: (p: { id: string }) => invoke('empleado:eliminarAusencia', p),
+    },
+    feriado: {
+      list: () => invoke('feriado:list'),
+      guardar: (p: unknown) => invoke('feriado:guardar', p),
+      eliminar: (p: { id: string }) => invoke('feriado:eliminar', p),
+    },
+    recurso: {
+      list: () => invoke('recurso:list'),
+      guardar: (p: unknown) => invoke('recurso:guardar', p),
+      activar: (p: { id: string; activo: boolean }) => invoke('recurso:activar', p),
+    },
+  };
 }
