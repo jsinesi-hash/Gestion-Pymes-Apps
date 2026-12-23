@@ -18,6 +18,7 @@ export type EmisorImpreso = {
   inicio_actividades: string;
 };
 
+/** Una factura o una de sus notas: lo dice `cbte_tipo`. */
 export type FacturaImpresa = {
   formato: FormatoFactura;
   cbte_tipo: number;
@@ -28,6 +29,10 @@ export type FacturaImpresa = {
   cae_vencimiento: string;
   /** El de la venta. */
   numero_interno: string;
+  /** Qué se cobra o se acredita, si no son las líneas de la venta. */
+  concepto: string | null;
+  /** El comprobante que corrige una nota. */
+  asociado: { cbte_tipo: number; punto_venta: number; numero: number; fecha: string } | null;
   /** Emitida en homologación: no tiene validez fiscal. */
   de_prueba: boolean;
   emisor: EmisorImpreso;

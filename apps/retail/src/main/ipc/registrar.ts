@@ -20,7 +20,7 @@ import { registerStockHandlers } from './stock';
 import { registerListaPrecioHandlers } from './lista-precio';
 import { registerReglaPrecioHandlers } from './regla-precio';
 import { registerPriceBatchHandlers } from './price-batch';
-import { registerVentaHandlers } from './venta';
+import { registerVentaHandlers, lineasFiscalesRetail } from './venta';
 import { registerImportarHandlers } from './importar';
 import { registerDashboardHandlers } from './dashboard';
 import { registerDashboardRangoHandlers } from './dashboard-rango';
@@ -74,6 +74,7 @@ export function registrarHandlersRetail(ipcMain: IpcMain, db: Db, deps: Registra
     migrationsFolder: deps.migrationsFolder,
     navegacion: navegacionRetail,
     exportadores: EXPORTADORES_RETAIL,
+    lineasDeVenta: lineasFiscalesRetail,
     caja: { onCajaCerrada: avisoCierreCaja },
     proveedor: proveedorHooksRetail,
     imprimirHtml: (h) => deps.printService.printRawHtml(h),

@@ -96,11 +96,12 @@ describe('coreCanales.arca (ADR-162)', () => {
     await arca.generarPedido({ nombre: 'caja1' });
     await arca.cargarCertificado({ certPem: 'x' });
     await arca.probar();
+    await arca.cambiarAmbiente({ ambiente: 'produccion' });
     await arca.encender({ encendida: true });
     await arca.factura({ venta_id: 'v1', esperar: true });
     await arca.aviso();
     expect(invocados).toEqual([['arca:estado'], ['arca:guardarCaja', { punto_venta: 2 }], ['arca:generarPedido', { nombre: 'caja1' }],
-      ['arca:cargarCertificado', { certPem: 'x' }], ['arca:probar'],
+      ['arca:cargarCertificado', { certPem: 'x' }], ['arca:probar'], ['arca:cambiarAmbiente', { ambiente: 'produccion' }],
       ['arca:encender', { encendida: true }], ['arca:factura', { venta_id: 'v1', esperar: true }], ['arca:aviso']]);
   });
 });

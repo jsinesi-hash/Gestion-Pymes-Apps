@@ -1,4 +1,5 @@
-import { sqliteTable, text, real, integer, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
+import { sqliteTable, text, real, integer, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { usuario } from './seguridad';
 import { cliente } from './personas';
 
@@ -43,7 +44,7 @@ export const comprobante = sqliteTable('comprobante', {
   origin_id:  text('origin_id').notNull(),
   sync_state: text('sync_state', { enum: ['pending', 'synced', 'conflict'] }).notNull().default('pending'),
   updated_at: integer('updated_at', { mode: 'timestamp' }).notNull(),
-});
+}, (t) => [index('ix_comprobante_venta').on(t.venta_id)]);
 
 /** IVA de un comprobante fiscal por alícuota (`AlicIva` de ARCA, ADR-162). Solo inserción: es un libro. */
 export const comprobante_iva = sqliteTable('comprobante_iva', {
@@ -59,7 +60,8 @@ export const comprobante_iva = sqliteTable('comprobante_iva', {
 }, (t) => [uniqueIndex('ux_comprobante_iva_alicuota').on(t.comprobante_id, t.alicuota_id)]);
 
 /**
- * Cola de envío a ARCA de esta terminal (ADR-162). Local: no sincroniza. `numero_enviado` se guarda antes de
+ * Comprobantes que emite esta terminal (ADR-162): la cola de envío a ARCA y, una vez resueltos, la marca de que son suyos,
+ * porque la nota de crédito la pide la misma caja. Local: no sincroniza. `numero_enviado` se guarda antes de
  * mandar el pedido, para poder consultar qué pasó si no llega la respuesta. Sin FK a propósito: al bajar de
  * nuevo la base del hub se reemplazan los comprobantes y esta tabla no se toca.
  */
@@ -124,7 +126,7 @@ export const venta = sqliteTable('venta', {
   origin_id:  text('origin_id').notNull(),
   sync_state: text('sync_state', { enum: ['pending', 'synced', 'conflict'] }).notNull().default('pending'),
   updated_at: integer('updated_at', { mode: 'timestamp' }).notNull(),
-});
+}, (t) => [index('ix_venta_anulada').on(t.id).where(sql`${t.estado} = 'anulada'`)]);
 
 export const movimiento_caja = sqliteTable('movimiento_caja', {
   id:              text('id').primaryKey(),

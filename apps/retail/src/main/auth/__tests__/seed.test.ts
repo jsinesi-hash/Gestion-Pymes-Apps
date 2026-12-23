@@ -53,21 +53,21 @@ describe('runSeed', () => {
   it('crea 36 permisos', () => {
     runSeed(db);
     const permisos = db.select().from(schema.permiso).all();
-    expect(permisos).toHaveLength(36);
+    expect(permisos).toHaveLength(38);
   });
 
   it('OPERADOR tiene exactamente 18 permisos', () => {
     runSeed(db);
     const operador = db.select().from(schema.rol).all().find(r => r.nombre === 'OPERADOR')!;
     const rp = db.select().from(schema.rol_permiso).all().filter(rp => rp.rol_id === operador.id);
-    expect(rp).toHaveLength(18);
+    expect(rp).toHaveLength(19);
   });
 
   it('SUPERVISOR tiene exactamente 36 permisos', () => {
     runSeed(db);
     const supervisor = db.select().from(schema.rol).all().find(r => r.nombre === 'SUPERVISOR')!;
     const rp = db.select().from(schema.rol_permiso).all().filter(rp => rp.rol_id === supervisor.id);
-    expect(rp).toHaveLength(36);
+    expect(rp).toHaveLength(38);
   });
 
   it('crea usuario admin inicial', () => {
@@ -83,7 +83,7 @@ describe('runSeed', () => {
     const roles = db.select().from(schema.rol).all();
     expect(roles).toHaveLength(2);
     const permisos = db.select().from(schema.permiso).all();
-    expect(permisos).toHaveLength(36);
+    expect(permisos).toHaveLength(38);
     const usuarios = db.select().from(schema.usuario).all();
     expect(usuarios).toHaveLength(1);
   });

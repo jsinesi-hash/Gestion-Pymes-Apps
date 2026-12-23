@@ -1,7 +1,7 @@
 /**
  * Códigos de ARCA (WSFEv1) para los comprobantes que emite el sistema (ADR-162).
- * Fuente: `docs/arca-referencia-wsaa-wsfe.md` §4.4 y §4.6. Los códigos de comprobante y de alícuota salen de
- * las tablas de referencia de ARCA: se verifican contra `FEParamGet*` en homologación (R2 PR8).
+ * Fuente: `docs/arca-referencia-wsaa-wsfe.md` §4.4 y §4.6. Verificados contra las tablas
+ * de ARCA (`FEParamGet*`) en homologación: `arca/homologacion.test.ts` en `@core/main`.
  */
 import type { CondicionFiscalComprobante } from '../comprobante.js';
 

@@ -1,11 +1,12 @@
-// Emisor de la caja (ADR-162, «Emisión»): toma las facturas de `comprobante_envio` de a una y les consigue el CAE. La regla
+// Emisor de la caja (ADR-162, «Emisión»): toma las facturas y notas de `comprobante_envio` de a una y les consigue el CAE. La regla
 // es no pedir dos veces el mismo comprobante: el número se guarda antes de mandarlo y, ante la duda, primero se consulta.
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import * as schema from '@core/db';
 import { leerParametro } from '../configuracion';
 import type { VentaDb } from '../venta/types';
 import { ErrorArca } from './errores';
-import type { AmbienteArca, ClienteArca, ComprobanteArca, MensajeArca, PedidoCae } from './tipos';
+import { conciliarAnuladas } from './notas';
+import type { AmbienteArca, ClienteArca, ComprobanteArca, ComprobanteAsociado, MensajeArca, PedidoCae } from './tipos';
 
 const { comprobante, comprobante_envio: envio, comprobante_iva } = schema;
 const ESPERA_MS = 30_000;
@@ -56,7 +57,8 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
   function cerrar(id: string, campos: Partial<typeof comprobante.$inferInsert>): void {
     db.transaction((tx) => {
       tx.update(comprobante).set(actualizar(campos)).where(eq(comprobante.id, id)).run();
-      tx.delete(envio).where(eq(envio.comprobante_id, id)).run();
+      // La fila queda: dice qué caja lo emitió, que es la que pide su nota de crédito si se anula la venta.
+      tx.update(envio).set({ numero_enviado: null, proximo_intento_at: null, ultimo_error: null }).where(eq(envio.comprobante_id, id)).run();
     });
   }
   const autorizar = (id: string, puntoVenta: number, a: Autorizado, observaciones: readonly MensajeArca[] = []) => cerrar(id, {
@@ -107,8 +109,15 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
     return true;
   });
 
+  function asociado(c: Pendiente['c']): readonly ComprobanteAsociado[] | undefined {
+    const r = c.comprobante_referencia_id && db.select().from(comprobante).where(eq(comprobante.id, c.comprobante_referencia_id)).get();
+    return r ? [{ cbteTipo: r.cbte_tipo!, puntoVenta: r.punto_venta!, numero: Number(r.numero), fecha: diaArca(r.fecha_emision) }] : undefined;
+  }
+
   function armarPedido(c: Pendiente['c'], puntoVenta: number, numero: number, fecha: string): PedidoCae {
+    const asociados = asociado(c);
     return {
+      ...(asociados ? { asociados } : {}),
       puntoVenta, cbteTipo: c.cbte_tipo!, numero, fecha, docTipo: c.doc_tipo!, docNumero: c.doc_numero!, condicionIvaReceptorId: c.condicion_iva_receptor!,
       importes: {
         netoCentavos: c.importe_neto_centavos, ivaCentavos: c.importe_iva_centavos, exentoCentavos: c.importe_exento_centavos ?? 0,
@@ -119,6 +128,8 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
     };
   }
 
+  const conciliar = () => db.transaction((tx) => conciliarAnuladas(tx, new Date(ahora())));
+
   async function emitir(p: Pendiente): Promise<void> {
     const { cliente, puntoVenta } = conectar();
     const { c, e } = p;
@@ -128,6 +139,8 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
       if (a && a.fecha === diaArca(e.enviado_en!) && coincide(p, a)) { autorizar(c.id, c.punto_venta!, a); return; }
       // No existe, o ese número lo usó otro: este pedido no llegó a nada.
       db.update(envio).set({ numero_enviado: null }).where(eq(envio.comprobante_id, c.id)).run();
+      conciliar(); // si mientras tanto se anuló la venta, ya no hay que pedirlo
+      if (db.select().from(comprobante).where(eq(comprobante.id, c.id)).get()!.estado !== 'pendiente_cae') return;
     }
     const ultimo = await cliente.ultimoAutorizado(puntoVenta, tipo);
     await recuperar(cliente, puntoVenta, tipo, ultimo);
@@ -156,6 +169,7 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
 
   async function correr(): Promise<void> {
     for (;;) {
+      conciliar();
       const p = pendientes()[0];
       // La primera marca el paso de todas: lo que la frena (la conexión, ARCA, el certificado) frena a las demás.
       if (!p || (p.e.proximo_intento_at?.getTime() ?? 0) > ahora()) return;
