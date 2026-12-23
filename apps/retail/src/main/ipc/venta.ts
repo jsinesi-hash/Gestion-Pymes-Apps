@@ -238,6 +238,12 @@ function aplicarLineasRetail(tx: Tx, payload: VentaConfirmarPayload, ctx: Aplica
   return fiscales;
 }
 
+/** Para facturar una venta ya hecha (ADR-162): lo mismo que `aplicarLineasRetail` devuelve al venderla. */
+export function lineasFiscalesRetail(tx: unknown, ventaId: string): LineaFiscal[] {
+  return (tx as Db).select().from(schema.venta_detalle).where(lineasVivasDeVenta(ventaId)).all()
+    .map((l) => ({ subtotalCentavos: l.subtotal_centavos, alicuotaIva: l.alicuota_iva, impuestoTipo: l.impuesto_tipo }));
+}
+
 export function ventaConfirmarHandler(db: Db, rawPayload: unknown) {
   const session = requireSession();
   if (!session.permisos.has('venta.crear')) throw new Error('FORBIDDEN');

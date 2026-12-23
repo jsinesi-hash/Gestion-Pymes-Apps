@@ -9,7 +9,7 @@ import { routes } from '../routes';
 // ruta real y breadcrumb: una ruta sin NAV es inalcanzable y un NAV sin ruta cae en la pantalla de error.
 // Se arma el NAV con todas las combinaciones de flags que cambian sus ítems.
 const combinaciones = [true, false].flatMap((motorV2) => [true, false].map((hub) =>
-  buildNavRetail({ remitos: true, presupuestos: true, agenda: true, motorV2, hub })));
+  buildNavRetail({ remitos: true, presupuestos: true, agenda: true, motorV2, hub, comprobantes: true })));
 const items = [...new Map(combinaciones.flat().flatMap((g) => g.items).filter((i) => i.to).map((i) => [i.to!, i])).values()];
 
 describe('NAV de Retail', () => {
@@ -23,6 +23,12 @@ describe('NAV de Retail', () => {
 
   it.each(items.map((i) => [i.label, i.to!]))('%s (%s) tiene breadcrumb', (_l, to) => {
     expect(buildBreadcrumb(to, CRUMBS_RETAIL, LEAF_KEYWORDS_RETAIL)[0]?.label).not.toBe('Inicio');
+  });
+
+  it('Comprobantes (ADR-162) solo aparece con la facturación encendida', () => {
+    const con = (comprobantes: boolean) => buildNavRetail({ remitos: true, presupuestos: true, agenda: true, motorV2: true, hub: true, comprobantes }).flatMap((g) => g.items).find((i) => i.to === '/comprobantes');
+    expect(con(true)).toMatchObject({ permiso: 'comprobante.emitir' });
+    expect(con(false)).toBeUndefined();
   });
 
   it('Conflictos (F3 PR2) está en Sistema y pide sync.conflictos', () => {

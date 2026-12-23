@@ -4,6 +4,7 @@ import { Login, ProtectedRoute, InicioRedirect, ErrorDeRuta, bridge } from '@cor
 import {
   CajaView,
   CajaCierreView,
+  ComprobantesView,
   ConfigMiCuenta,
   ConfigUsuarios,
   RolesPermisosView,
@@ -95,6 +96,7 @@ export const routes: RouteObject[] = [
       { path: 'pos', element: <PosView /> },
       { path: 'caja', element: <CajaView renderVentaDetalle={(id, onClose) => <VentaDetalleModal ventaId={id} onClose={onClose} onAnulada={onClose} />} /> },
       { path: 'caja/cerrar', element: <CajaCierreView /> },
+      { path: 'comprobantes', element: <ComprobantesView renderVentaDetalle={(id, onClose) => <VentaDetalleModal ventaId={id} onClose={onClose} onAnulada={onClose} />} /> },
       { path: 'dashboard', element: <DashboardView /> },
       { path: 'reportes/ventas', element: <ReporteVentasView /> },
       { path: 'presupuestos', element: <PresupuestosView /> },

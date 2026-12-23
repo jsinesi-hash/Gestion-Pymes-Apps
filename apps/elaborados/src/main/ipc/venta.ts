@@ -212,6 +212,12 @@ function aplicarLineasElaborados(tx: Tx, v: VentaValorizada, ctx: AplicarLineasC
   return v.lineas.map((l) => ({ subtotalCentavos: l.subtotal_centavos, alicuotaIva: l.alicuota_iva, impuestoTipo: l.impuesto_tipo }));
 }
 
+/** Para facturar una venta ya hecha (ADR-162): lo mismo que `aplicarLineasElaborados` devuelve al venderla. */
+export function lineasFiscalesElaborados(tx: unknown, ventaId: string): LineaFiscal[] {
+  return (tx as Db).select().from(schema.venta_linea).where(lineasVivasDeVenta(ventaId)).all()
+    .map((l) => ({ subtotalCentavos: l.subtotal_centavos, alicuotaIva: l.alicuota_iva, impuestoTipo: l.impuesto_tipo }));
+}
+
 export function lineasConModificadores(db: Db, ventaId: string) {
   const lineas = db.select().from(schema.venta_linea).where(lineasVivasDeVenta(ventaId)).all();
   const mods = lineas.length === 0 ? [] : db.select().from(schema.venta_linea_modificador)

@@ -3,6 +3,7 @@ import type { Seccion } from '@core/ui';
 export const CRUMBS_ELABORADOS: Seccion[] = [
   { grupo: 'Venta', base: '/pos', baseLabel: 'POS' },
   { grupo: 'Caja', base: '/caja', baseLabel: 'Caja' },
+  { grupo: 'Caja', base: '/comprobantes', baseLabel: 'Comprobantes' },
   { grupo: 'Clientes', base: '/clientes', baseLabel: 'Clientes' },
   { grupo: 'Clientes', base: '/credito', baseLabel: 'Cuentas corrientes' },
   { grupo: 'Stock', base: '/stock/articulos', baseLabel: 'Artículos' },
