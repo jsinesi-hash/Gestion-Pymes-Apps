@@ -42,6 +42,9 @@ pnpm make    # genera instalador
 cd apps/retail && node scripts/seed-dev.cjs   # catálogo + personas + ventas de prueba
 cd apps/retail && node scripts/seed-geo.cjs   # provincias/localidades
 
+# Servicios en modo desarrollo (BD: %APPDATA%/servicios-client/servicios.db)
+pnpm dev:servicios
+
 # Seeds de Elaborados (ADR-099) — desde la raíz: pnpm seed:base:elaborados / pnpm seed:dev:elaborados — con la app CERRADA; BD: %APPDATA%/elaborados-client/elaborados.db (o DB_PATH)
 cd apps/elaborados && pnpm seed:base   # datos base del rubro: impuestos, Consumidor Final, categorías de venta, grupo Sabores
 cd apps/elaborados && pnpm seed:dev    # base + catálogo demo de heladería + clientes de ejemplo + 3 ventas (la caja queda abierta); idempotente, sin --force
@@ -72,6 +75,7 @@ packages/
                     #   el esquema, las migraciones y el registro de sync de la app (solo Node)
 apps/
   retail/          # ferreteria-client — 1er perfil de familia Retail (kiosco/librería/limpieza)
+  servicios/       # servicios-client — familia Servicios (turnos; ADR-163), una sola PC, sin sync ni hub
   elaborados/      # elaborados-client — familia Elaborados (heladería/gastronomía), 2º consumidor
     src/
       main/        # Proceso principal de Electron de la app (Node.js + SQLite)
@@ -87,7 +91,7 @@ propia clave de bridge (`window.ferreteria` en Retail, `window.elaborados` en El
 ### Puente IPC de Electron
 
 El renderer **nunca** importa de `'electron'` directamente. Toda comunicación pasa por la clave de
-bridge de la app (`window.ferreteria` en Retail, `window.elaborados` en Elaborados), expuesta por
+bridge de la app (`window.ferreteria` en Retail, `window.elaborados` en Elaborados, `window.servicios` en Servicios), expuesta por
 `src/preload/index.ts` de la app vía **una única** llamada a `createBridge({ exposeAs, app },
 deps)` (`@core/preload`): mezcla los canales universales del core con el namespace que arma la app,
 y lanza `BRIDGE_COLISION: <ns>[.<metodo>]` si la app pisa una clave que el core ya define. El
@@ -252,7 +256,8 @@ cuentas corrientes y caja. La operación **nunca** se detiene por falta de inter
 
 ## 5. Roles (ADR-008)
 
-Dos roles de sistema, **un rol por usuario**, permisos como datos (`codigo`):
+Dos roles de sistema, **un rol por usuario**, permisos como datos (`codigo`). Una app puede sumar
+roles de fábrica propios con `roles` en `runSeed` (Servicios: PROFESIONAL, ADR-163):
 
 - **OPERADOR:** mostrador + depósito (vende, cobra, opera su caja, alta/edición de
   productos, stock, ubicaciones, etiquetas QR, recepción de compras, cobro de cuenta
@@ -761,7 +766,7 @@ refactor. La conversión de presupuesto a venta la gatea `venta.crear`.
 **Mapa de versiones vigente (ADR-148, corrige a ADR-044/042):** `1.0.x` = R1+R3 ·
 `1.1.x` = Remitos + Presupuestos + Agenda + Motor de Precios v2 · `1.2.0` = base multi-rubro +
 seguridad + RBAC editable (**publicado**, tag `retail-v1.2.0`) · `1.3.0` = sin usar (era el fiscal ARCA) ·
-`1.x` = F1 de la fase online (preparación local) · `2.0.0-beta` = F2: varias cajas con un hub en la red local (Retail, sin publicar) · `2.0.0` = R4 multi-terminal (publicada) · `2.1.0` = hub en la nube (F4, ADR-161) · `2.2.0` = fiscal ARCA (R2, ADR-162) · `2.x` = R5. Elaborados: `1.0.0` = primera versión · `2.0.0` = fase online (varias cajas y nube) · `2.1.0` = fiscal ARCA.
+`1.x` = F1 de la fase online (preparación local) · `2.0.0-beta` = F2: varias cajas con un hub en la red local (Retail, sin publicar) · `2.0.0` = R4 multi-terminal (publicada) · `2.1.0` = hub en la nube (F4, ADR-161) · `2.2.0` = fiscal ARCA (R2, ADR-162) · `2.x` = R5. Elaborados: `1.0.0` = primera versión · `2.0.0` = fase online (varias cajas y nube) · `2.1.0` = fiscal ARCA. Servicios: `1.0.0` = primera versión (en curso, ADR-163).
 Tags por app (`retail-vX.Y.Z`; Elaborados tiene su propia línea). Al preparar un release de Retail,
 agregar su entrada en `apps/retail/src/main/actualizacion/changelog.ts` (un test lo exige). Toda feature nueva va a `main`/feature
 branch detrás de flag en `parametros_sistema` (default `false`), migraciones

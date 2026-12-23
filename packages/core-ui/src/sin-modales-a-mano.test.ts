@@ -49,7 +49,7 @@ export function contarFilasClicablesCrudas(texto: string): number {
   return n;
 }
 
-const produccion = ['apps/retail/src/renderer', 'apps/elaborados/src/renderer', 'packages/core-ui/src']
+const produccion = ['apps/retail/src/renderer', 'apps/elaborados/src/renderer', 'apps/servicios/src/renderer', 'packages/core-ui/src']
   .flatMap((d) => tsx(path.join(raiz, d)))
   .map((abs) => ({ abs, rel: path.relative(raiz, abs).split(path.sep).join('/') }))
   .filter((f) => !EXCLUIDOS.includes(f.rel));

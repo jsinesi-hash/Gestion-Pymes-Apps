@@ -1,0 +1,27 @@
+import type { IpcMain } from 'electron';
+import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import { registerCoreHandlers, ipcConPoliticas, type ImpresorHtml } from '@core/main';
+import type * as schema from '../db/schema';
+import { navegacionServicios } from '../../common/navegacion';
+import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
+
+type Db = BetterSQLite3Database<typeof schema>;
+
+export type RegistrarServiciosDeps = {
+  migrationsFolder: string;
+  imprimirHtml: ImpresorHtml;
+};
+
+/**
+ * Registra todos los canales IPC de Servicios, cada uno con su política (ADR-145). Vive aparte de `index.ts`
+ * para que el test de permisos registre exactamente los mismos canales. La 1.0 funciona en una sola PC: no se
+ * pasan `sync` ni `hubLocal`.
+ */
+export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: RegistrarServiciosDeps): void {
+  const ipc = ipcConPoliticas(ipcMain, POLITICAS_CANALES_SERVICIOS);
+  registerCoreHandlers(ipc, db, {
+    migrationsFolder: deps.migrationsFolder,
+    navegacion: navegacionServicios,
+    imprimirHtml: deps.imprimirHtml,
+  });
+}

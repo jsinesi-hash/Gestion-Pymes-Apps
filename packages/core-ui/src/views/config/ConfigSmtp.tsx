@@ -28,7 +28,7 @@ export function ConfigSmtp() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [probando, setProbando] = useState(false);
-  const [avisarCierre, setAvisarCierre] = useState(false);
+  const [avisarCierre, setAvisarCierre] = useState<boolean | null>(null); // null = la app no tiene ese aviso
 
   useEffect(() => {
     if (!acceso) return;
@@ -37,7 +37,7 @@ export function ConfigSmtp() {
     // notif_cierre_caja_email vive en parametros_sistema, que no tiene pantalla propia:
     // se administra desde acá, que es donde el usuario configura el canal email.
     f.parametros.get({ clave: 'notif_cierre_caja_email' })
-      .then((v: string | null) => setAvisarCierre(v === 'true'));
+      .then((v: string | null) => setAvisarCierre(v == null ? null : v === 'true'));
   }, [acceso]);
 
   if (!acceso) return <div style={{ padding: '2rem', color: 'var(--danger)' }}>Sin acceso.</div>;
@@ -62,7 +62,7 @@ export function ConfigSmtp() {
     try {
       await f.smtp.setConfig({ host: cfg!.host, port: cfg!.port, secure: cfg!.secure, from: cfg!.from, user: cfg!.user });
       if (password) { await f.smtp.setPassword({ password }); setPassword(''); }
-      await f.parametros.set({ clave: 'notif_cierre_caja_email', valor: avisarCierre ? 'true' : 'false' });
+      if (avisarCierre !== null) await f.parametros.set({ clave: 'notif_cierre_caja_email', valor: avisarCierre ? 'true' : 'false' });
       setMsg('Configuración guardada.');
       setCfg(await f.smtp.getConfig());
     } catch (e2: any) { setErr(e2?.message ?? 'Error'); }
@@ -118,7 +118,7 @@ export function ConfigSmtp() {
           desde la configuración de seguridad de tu cuenta. Para Gmail: host <code>smtp.gmail.com</code>,
           puerto <code>587</code>, sin conexión segura, y usuario = tu dirección completa.
         </div>
-        <div className="field" style={{ borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 12 }}>
+        {avisarCierre !== null && <div className="field" style={{ borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 12 }}>
           <label htmlFor="s-notif-cierre">
             <input id="s-notif-cierre" type="checkbox" checked={avisarCierre}
                    onChange={e => setAvisarCierre(e.target.checked)} />
@@ -128,7 +128,7 @@ export function ConfigSmtp() {
             Con esto apagado, el cierre igual queda registrado en la bandeja de avisos (in-app);
             solo no se manda el mail.
           </div>
-        </div>
+        </div>}
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <button type="submit" className="btn-primary">Guardar</button>
           <button type="button" className="btn-secondary" onClick={probar} disabled={probando}>{probando ? 'Probando...' : 'Probar conexión'}</button>

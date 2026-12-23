@@ -1,0 +1,55 @@
+import type { RouteObject } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
+import {
+  Login,
+  ProtectedRoute,
+  InicioRedirect,
+  CajaView,
+  CajaCierreView,
+  ClientesListado,
+  ClienteDetalle,
+  ClienteForm,
+  CtaCteListado,
+  CtaCteDetalle,
+  ConfigMiCuenta,
+  ConfigUsuarios,
+  RolesPermisosView,
+  ConfigBackupRestore,
+  ConfigSmtp,
+  ErrorDeRuta,
+} from '@core/ui';
+import { ServiciosShell } from '../shell/ServiciosShell';
+
+// Árbol central de rutas: nunca se declaran dentro de un componente. Sincronización y Facturación ARCA no tienen
+// pantalla todavía: la 1.0 es de una sola PC y ARCA necesita el concepto «servicios» (ADR-163).
+export const routes: RouteObject[] = [
+  { path: '/login', element: <Login /> },
+  {
+    path: '/',
+    // Revisión 2026-10-20 (P1): sin esto un error del shell muestra la pantalla por defecto
+    // de react-router; los errores de una pantalla los contiene el ErrorBoundary de AppShell.
+    errorElement: <ErrorDeRuta />,
+    element: (
+      <ProtectedRoute>
+        <ServiciosShell />
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, element: <InicioRedirect /> },
+      { path: 'caja', element: <CajaView /> },
+      { path: 'caja/cerrar', element: <CajaCierreView /> },
+      { path: 'clientes', element: <ClientesListado /> },
+      { path: 'clientes/nuevo', element: <ClienteForm documentoOpcional /> },
+      { path: 'clientes/:id', element: <ClienteDetalle /> },
+      { path: 'clientes/:id/editar', element: <ClienteForm documentoOpcional /> },
+      { path: 'credito', element: <CtaCteListado /> },
+      { path: 'credito/:clienteId', element: <CtaCteDetalle /> },
+      { path: 'config/mi-cuenta', element: <ConfigMiCuenta /> },
+      { path: 'config/usuarios', element: <ConfigUsuarios /> },
+      { path: 'config/roles-permisos', element: <RolesPermisosView /> },
+      { path: 'config/backup-restore', element: <ConfigBackupRestore /> },
+      { path: 'config/smtp', element: <ConfigSmtp /> },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
+];

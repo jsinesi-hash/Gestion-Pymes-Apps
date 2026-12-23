@@ -5659,6 +5659,40 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ---
 
+## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
+
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 hecho) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+
+**Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
+
+**Decisión.**
+- **Tercera app, `apps/servicios`**, sobre el mismo núcleo. Los rubros no se separan con código por rubro sino con módulos que se encienden (ficha clínica, recursos, comisiones, recordatorios).
+- **La 1.0 funciona en una sola PC, sin internet.** No tiene hub ni pantallas de sincronización, pero cada tabla se declara en el registro de sync desde el principio, para poder sumar cajas sin migrar datos.
+- **Turnos:** ocupan al empleado y, si el servicio lo pide, un recurso; admiten varios servicios y tiempos de espera; superponerlos pide confirmación y queda registrado.
+- **El empleado existe aparte del usuario.** Con usuario, cada uno ve solo su agenda.
+- **Facturación:** ARCA con conceptos 2 y 3, apagada de fábrica.
+- Segunda entrega: paquetes de sesiones y turnos fijos.
+
+**Alternativas descartadas.** Sumar turnos a Retail o a Elaborados (cargaría a dos apps publicadas con tablas y pantallas que no usan); una app por rubro (estética, veterinaria y taller comparten casi todo).
+
+**Implementación (PR1, 2026-12-22): la app arranca.**
+- `apps/servicios`: ingreso, clientes, caja, cuenta corriente, usuarios, roles, backup y correo, todo del núcleo. Sin empaquetado todavía: llega con la 1.0.0.
+- **Migraciones:** `0000_base` es lo que genera `drizzle-kit` desde el esquema; `0001_datos_base` tiene lo que no genera: índices parciales y claves de configuración.
+- **Roles de fábrica por app:** `runSeed` acepta `roles`. Los crea si faltan, también en instalaciones ya iniciadas, y respeta lo que un administrador cambió (ADR-147). Servicios suma PROFESIONAL, todavía sin permisos: no opera la caja ni ve cuentas. Entra a «Mi cuenta» hasta que exista la agenda.
+- **Al núcleo:** impuestos de fábrica y Consumidor Final (`seed/base.ts`), que Elaborados y Servicios comparten.
+- **Una clave sin sembrar no se guarda y no da error.** `parametros-guardables.test.ts` lee las claves de las pantallas de backup y correo y comprueba que todas se guarden. La casilla «Avisar los cierres de caja por email» se oculta en las apps que no tienen ese aviso (Elaborados y Servicios), donde no hacía nada.
+- **Cliente sin documento:** el proceso principal ya lo aceptaba, pero el formulario lo exigía. `ClienteForm` recibe `documentoOpcional`, que solo usa Servicios.
+- **Corregido en las tres apps:** al editar un cliente, el documento nuevo no se guardaba aunque el aviso dijera «Cliente actualizado».
+- **Hallazgo:** Elaborados no siembra las claves `backup_*`, así que su pantalla de backup dice que guarda la carpeta y las opciones, pero no guarda, y el backup automático al cerrar la caja no corre. Corregido en el ADR-164.
+
+**Al día con `main` (2026-12-23).** La migración inicial suma los índices de notas de crédito (ADR-162), sin migración nueva porque la app no se publicó; los tests del main usan el runner común (ADR-165); el aviso de carpeta de backup sin guardar (ADR-164) funciona también acá.
+
+**Verificación (PR1).** En la app, con datos aislados y navegando por el menú: primer ingreso con cambio de clave, alta de un cliente sin documento y carga posterior del documento, apertura de caja, un retiro y cierre con arqueo, las cinco pantallas de Sistema y una opción de backup que queda guardada. OPERADOR ve Caja y Clientes; PROFESIONAL ve solo «Mi cuenta». El formulario que exigía el documento y el documento que no se guardaba al editar aparecieron en este recorrido, no en los tests. Suite completa en verde. Sin probar: la app empaquetada (llega con la 1.0.0).
+
+**Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
+
+---
+
 ## ADR-164 — Elaborados siembra las claves del backup
 
 **Estado:** Aceptado, implementado (sin publicar) · **Fecha:** 2026-12-23 · **Corrige:** Elaborados 2.0.0 y anteriores · **Relacionado:** ADR-076 (retención), ADR-143 (el mismo caso con SMTP), ADR-155 (claves de la terminal)

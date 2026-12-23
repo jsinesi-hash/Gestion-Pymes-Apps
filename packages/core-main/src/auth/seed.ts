@@ -7,7 +7,15 @@ import { PERMISOS_CORE, OPERADOR_PERMISOS_CORE, type PermisoDef } from './permis
 
 type Db = BetterSQLite3Database<typeof schema>;
 
-export type SeedAuthOpts = { permisos: readonly PermisoDef[]; operador: readonly string[] };
+/** Rol de fábrica propio de una app, además de OPERADOR y SUPERVISOR (p. ej. PROFESIONAL en Servicios). */
+export type RolDef = { nombre: string; descripcion?: string; permisos: readonly string[] };
+
+export type SeedAuthOpts = {
+  permisos: readonly PermisoDef[];
+  operador: readonly string[];
+  /** Roles extra. Se crean si no existe uno con ese nombre: llegan también a instalaciones ya inicializadas. */
+  roles?: readonly RolDef[];
+};
 
 type SyncMeta = { version: number; origin_id: string; sync_state: 'pending' | 'synced' | 'conflict'; updated_at: Date };
 
@@ -43,6 +51,7 @@ function upsertRolPermisos(
   permisoIds: Record<string, string>,
   rolOperadorId: string | undefined,
   rolSupervisorId: string | undefined,
+  extras: readonly { id: string; permisos: ReadonlySet<string> }[],
   sync: SyncMeta,
 ): void {
   // ADR-147: lo que un administrador cambió desde «Roles y permisos» manda sobre la fábrica.
@@ -61,6 +70,7 @@ function upsertRolPermisos(
     if (!permisoId) continue;
     if (operador.has(p.codigo) && rolOperadorId) otorgar(rolOperadorId, permisoId);
     if (rolSupervisorId) otorgar(rolSupervisorId, permisoId);
+    for (const r of extras) if (r.permisos.has(p.codigo)) otorgar(r.id, permisoId);
   }
   // Los agregados a mano se reponen si faltan (p. ej. tras restaurar un backup parcial).
   for (const o of overrides) {
@@ -89,6 +99,18 @@ export function runSeed(db: Db, opts: SeedAuthOpts): void {
   const rolIds: Record<string, string> = {};
   for (const r of existingRoles) rolIds[r.nombre] = r.id;
 
+  const extras = (opts.roles ?? []).map((r) => {
+    let id = rolIds[r.nombre];
+    if (!id) {
+      id = randomUUID();
+      db.insert(schema.rol).values({
+        id, nombre: r.nombre, descripcion: r.descripcion ?? null, es_sistema: true, activo: true, ...sync,
+      }).run();
+      rolIds[r.nombre] = id;
+    }
+    return { id, permisos: new Set(r.permisos) };
+  });
+
   // Upsert permissions (codigo is unique — skip on conflict)
   for (const p of permisos) {
     db.insert(schema.permiso)
@@ -102,7 +124,7 @@ export function runSeed(db: Db, opts: SeedAuthOpts): void {
   const permisoIds: Record<string, string> = {};
   for (const r of permisoRows) permisoIds[r.codigo] = r.id;
 
-  upsertRolPermisos(db, permisos, operador, permisoIds, rolIds['OPERADOR'], rolIds['SUPERVISOR'], sync);
+  upsertRolPermisos(db, permisos, operador, permisoIds, rolIds['OPERADOR'], rolIds['SUPERVISOR'], extras, sync);
 
   // Create default admin user only if no users exist
   const userCount = db.select({ id: schema.usuario.id }).from(schema.usuario).all().length;

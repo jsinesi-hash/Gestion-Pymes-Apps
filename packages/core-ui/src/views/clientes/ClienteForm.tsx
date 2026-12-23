@@ -47,9 +47,11 @@ const initialForm: FormState = {
 
 type Props = {
   cargarListasPrecio?: () => Promise<{ id: string; nombre: string }[]>;
+  /** Permite guardar sin documento (Servicios: alcanza con nombre y teléfono). Por defecto es obligatorio. */
+  documentoOpcional?: boolean;
 };
 
-export function ClienteForm({ cargarListasPrecio }: Readonly<Props>) {
+export function ClienteForm({ cargarListasPrecio, documentoOpcional = false }: Readonly<Props>) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const modoEdicion = !!id;
@@ -123,7 +125,7 @@ export function ClienteForm({ cargarListasPrecio }: Readonly<Props>) {
 
     const errDoc = form.numero_documento.trim()
       ? validarDocumento(form.tipo_documento, form.numero_documento)
-      : 'El número de documento es obligatorio.';
+      : documentoOpcional ? null : 'El número de documento es obligatorio.';
     if (errDoc) errs.numero_documento = errDoc;
 
     const errTel = validarTelefono(form.telefono);
@@ -205,7 +207,7 @@ export function ClienteForm({ cargarListasPrecio }: Readonly<Props>) {
               </select>
             </label>
             <label className="form-label">
-              Número de documento *{' '}
+              Número de documento{documentoOpcional ? '' : ' *'}{' '}
               <input
                 id="numero_documento"
                 className={`input${errors.numero_documento ? ' error' : ''}`}

@@ -22,7 +22,7 @@ function fuentes(dir: string): string[] {
   return salida;
 }
 
-const DIRS_MAIN = ['apps/retail/src/main', 'apps/elaborados/src/main', 'packages/core-main/src'];
+const DIRS_MAIN = ['apps/retail/src/main', 'apps/elaborados/src/main', 'apps/servicios/src/main', 'packages/core-main/src'];
 
 describe('sin duplicados en el main', () => {
   it('requireSession tiene una única definición: la del núcleo (auth/guard.ts)', () => {
@@ -33,14 +33,14 @@ describe('sin duplicados en el main', () => {
   });
 
   it('el handler de impuesto vive solo en el núcleo', () => {
-    const copias = ['apps/retail/src/main/ipc/impuesto.ts', 'apps/elaborados/src/main/ipc/impuesto.ts']
+    const copias = ['apps/retail/src/main/ipc/impuesto.ts', 'apps/elaborados/src/main/ipc/impuesto.ts', 'apps/servicios/src/main/ipc/impuesto.ts']
       .filter((f) => fs.existsSync(path.join(raiz, f)));
     expect(copias).toEqual([]);
     expect(fs.existsSync(path.join(raiz, 'packages/core-main/src/ipc/impuesto.ts'))).toBe(true);
   });
 
   it('la config de la terminal vive solo en el núcleo (terminal.ts)', () => {
-    const copias = ['apps/retail/src/main/config.ts', 'apps/elaborados/src/main/config.ts']
+    const copias = ['apps/retail/src/main/config.ts', 'apps/elaborados/src/main/config.ts', 'apps/servicios/src/main/config.ts']
       .filter((f) => fs.existsSync(path.join(raiz, f)));
     expect(copias).toEqual([]);
   });
