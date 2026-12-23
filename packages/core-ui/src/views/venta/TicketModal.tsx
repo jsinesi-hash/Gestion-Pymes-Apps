@@ -23,15 +23,15 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, an
   const [anulada, setAnulada] = useState(!!comprobante.anulado);
   const [printing, setPrinting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const factura = useFacturaVenta(ventaId);
+  const factura = useFacturaVenta(ventaId, anulada ? 1 : 0);
   const conFactura = factura.factura?.estado === 'autorizado' && !anulada;
 
-  async function handleImprimir() {
+  async function handleImprimir(comprobanteId?: string) {
     setPrinting(true); setError(null);
     try {
       let html: string;
       try {
-        html = conFactura ? await facturaDeVentaHtml(ventaId!, comprobante.items) : buildTicketHtml({ ...comprobante, anulado: anulada }, leyendaTicket(factura.factura));
+        html = conFactura || comprobanteId ? await facturaDeVentaHtml(ventaId!, comprobante.items, comprobanteId) : buildTicketHtml({ ...comprobante, anulado: anulada }, leyendaTicket(factura.factura));
       } catch (e) { setError(traducirError(e).mensaje); return; }
       await onImprimir?.(html);
     } catch {
@@ -59,7 +59,7 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, an
         </div>
 
         <div className="modal-body" style={{ flex: 1 }}>
-          {!anulada && <FacturaVenta {...factura} />}
+          <FacturaVenta {...factura} {...(onImprimir ? { onImprimir: handleImprimir } : {})} />
           {comprobante.items.map((it, idx) => (
             <div key={idx} className="srow">
               <span className="sl">{it.descripcion} × {it.cantidad}</span>
@@ -94,7 +94,7 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, an
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             {onImprimir && (
-              <button type="button" className="btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={handleImprimir} disabled={printing}>
+              <button type="button" className="btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => handleImprimir()} disabled={printing}>
                 {printing ? 'Abriendo...' : conFactura ? 'Imprimir factura' : 'Imprimir'}
               </button>
             )}

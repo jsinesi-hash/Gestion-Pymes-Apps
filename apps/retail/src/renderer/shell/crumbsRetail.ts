@@ -13,6 +13,7 @@ export const CRUMBS_RETAIL: readonly Seccion[] = [
   { grupo: 'Facturación', base: '/remitos/transportistas', baseLabel: 'Transportistas' },
   { grupo: 'Facturación', base: '/remitos', baseLabel: 'Remitos' },
   { grupo: 'Facturación', base: '/caja', baseLabel: 'Caja' },
+  { grupo: 'Facturación', base: '/comprobantes', baseLabel: 'Comprobantes' },
   // Catálogo
   { grupo: 'Catálogo', base: '/productos', baseLabel: 'Productos' },
   { grupo: 'Catálogo', base: '/stock', baseLabel: 'Stock' },

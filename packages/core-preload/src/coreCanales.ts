@@ -42,8 +42,9 @@ export interface EstadoArca {
   pedido: { csrPem: string; creado: number } | null;
 }
 
-/** Factura de una venta (ADR-162). */
-export interface FacturaArca {
+/** Una factura, nota de crédito o nota de débito (ADR-162). */
+export interface ComprobanteFiscal {
+  id: string;
   estado: 'pendiente_cae' | 'autorizado' | 'rechazado' | 'anulado';
   /** Código de ARCA: da la letra. */
   cbte_tipo: number;
@@ -55,8 +56,58 @@ export interface FacturaArca {
   de_prueba: boolean;
   /** Observaciones de ARCA o motivo del rechazo. */
   observaciones: string | null;
+  /** De una nota. */
+  motivo: string | null;
+  importe_total_centavos: number;
   /** Por qué sigue pendiente. */
   error: { categoria: string; mensaje: string } | null;
+}
+
+/** La factura de una venta, con sus notas. */
+export interface FacturaArca extends ComprobanteFiscal {
+  venta_anulada: boolean;
+  notas: ComprobanteFiscal[];
+}
+
+/** Una fila de la pantalla de comprobantes. `id` null = una venta sin factura. */
+export interface FilaComprobanteArca {
+  id: string | null;
+  venta_id: string;
+  numero_interno: string;
+  fecha: number;
+  estado: ComprobanteFiscal['estado'] | 'sin_factura';
+  cbte_tipo: number | null;
+  punto_venta: number | null;
+  numero: number | null;
+  receptor_nombre: string;
+  importe_total_centavos: number;
+  observaciones: string | null;
+  /** «categoria|mensaje» de lo que la frena. */
+  error: string | null;
+  motivo: string | null;
+  de_prueba: boolean;
+  /** Es de esta caja: puede pedirlo a ARCA. */
+  propio: boolean;
+}
+
+/** Vacío = sin filtrar. Las fechas, `aaaa-mm-dd`. */
+export interface FiltrosComprobantesArca {
+  estado?: FilaComprobanteArca['estado'] | '';
+  clase?: 'factura' | 'nota_credito' | 'nota_debito' | '';
+  desde?: string;
+  hasta?: string;
+  texto?: string;
+}
+
+export interface NotaDebitoArca {
+  venta_id: string;
+  /** Con IVA incluido. */
+  importe_centavos: number;
+  /** En %; 0 = exento. */
+  alicuota: number;
+  motivo: string;
+  medio_pago: 'efectivo' | 'transferencia' | 'tarjeta' | 'cuenta_corriente';
+  supervisor_credenciales: { nombre_usuario: string; password: string };
 }
 
 export interface PruebaArca {
@@ -253,10 +304,14 @@ export function coreCanales(invoke: Invoke) {
       generarPedido: (p: { nombre: string; reemplazar?: boolean }): Promise<EstadoArca> => invoke('arca:generarPedido', p),
       cargarCertificado: (p: { certPem: string; keyPem?: string; aceptarOtroCuit?: boolean }): Promise<EstadoArca> => invoke('arca:cargarCertificado', p),
       probar: (): Promise<PruebaArca> => invoke('arca:probar'),
+      cambiarAmbiente: (p: { ambiente: EstadoArca['ambiente'] }): Promise<EstadoArca> => invoke('arca:cambiarAmbiente', p),
       encender: (p: { encendida: boolean }): Promise<EstadoArca> => invoke('arca:encender', p),
       factura: (p: { venta_id: string; esperar?: boolean }): Promise<FacturaArca | null> => invoke('arca:factura', p),
-      facturaImpresa: (p: { venta_id: string }): Promise<FacturaImpresa | null> => invoke('arca:facturaImpresa', p),
-      aviso: (): Promise<{ dias: number | null; pendientes: number } | null> => invoke('arca:aviso'),
+      facturaImpresa: (p: { venta_id: string; comprobante_id?: string }): Promise<FacturaImpresa | null> => invoke('arca:facturaImpresa', p),
+      comprobantes: (p: FiltrosComprobantesArca & { pagina?: number }): Promise<{ filas: FilaComprobanteArca[]; hay_mas: boolean }> => invoke('arca:comprobantes', p),
+      emitir: (p: { venta_id: string; comprobante_id?: string }): Promise<void> => invoke('arca:emitir', p),
+      notaDebito: (p: NotaDebitoArca): Promise<void> => invoke('arca:notaDebito', p),
+      aviso: (): Promise<{ dias: number | null; pendientes: number; desde: number | null; rechazados: number } | null> => invoke('arca:aviso'),
     },
     // F2 PR4: modo distribuido (Configuración → Sincronización). El estado lo ve cualquier sesión; el
     // resto pide administración de usuarios. La credencial y el certificado nunca vuelven al renderer.

@@ -52,6 +52,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Remitos', to: '/remitos', icon: SVG_ORDENES, permiso: 'remito.crear', end: true },
       { label: 'Caja', to: '/caja', icon: SVG_CAJA },
+      // ADR-162: solo con la facturación de ARCA encendida (ver buildNavRetail).
+      { label: 'Comprobantes', to: '/comprobantes', icon: SVG_ORDENES, permiso: 'comprobante.emitir' },
     ]},
   { key: 'catalogo', label: 'Catálogo', icon: SVG_PRODUCTOS,
     items: [
@@ -190,6 +192,7 @@ export type FlagsNavRetail = {
   agenda: boolean;
   motorV2: boolean;
   hub: boolean;
+  comprobantes: boolean;
 };
 
 /**
@@ -210,7 +213,8 @@ export function buildNavRetail(flags: FlagsNavRetail): NavGroup[] {
       // ADR-045 + Fase 3: item Remitos oculto mientras remitos_habilitado esté en false
       // (antes gateaba el grupo Facturación entero; ver comentario en NAV_GROUPS sobre por
       // qué Caja no puede compartir ese gating).
-      (i.to !== '/remitos' || flags.remitos),
+      (i.to !== '/remitos' || flags.remitos) &&
+      (i.to !== '/comprobantes' || flags.comprobantes),
     );
     out.push({ ...g, items });
   }

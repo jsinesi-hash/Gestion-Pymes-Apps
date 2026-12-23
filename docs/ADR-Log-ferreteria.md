@@ -5544,7 +5544,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
 
-**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR5 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, implementado (PR1 a PR8); producción sin estrenar · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
 
 **Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
 
@@ -5624,7 +5624,38 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 **Verificación (PR5).** En las dos apps, con datos aislados y el simulador: vender e imprimir una Factura B (rollo en Retail, A4 en Elaborados) y reimprimir desde Caja una factura anterior, leyendo lo que se manda a la impresora. A, B y C en los dos papeles, revisadas como imagen con datos de ejemplo. Suite completa en serie: un solo fallo, el test del límite de pedidos por segundo del hub en la nube, que depende de la velocidad de la PC y no toca este cambio; el grupo del hub completo, repetido sin otra carga, pasa (169). **Sin probar:** en una impresora, el QR leído con un teléfono y una Factura A emitida desde la app.
 
-**Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final (la RG 5866/2026 lo lleva a $10.000.000), «Otros Impuestos Nacionales Indirectos» siempre en $0 y el diseño del rollo. Técnicos: los huecos de la referencia §8.
+**Implementación (PR6, 2026-12-22): notas de crédito y débito.**
+- **Una sola rutina arma las notas de crédito** (`conciliarAnuladas`, `arca/notas.ts`): compara las ventas anuladas con sus comprobantes y completa lo que falte. Lo autorizado lleva su nota por el total, con el comprobante asociado (`10197`); lo que ARCA nunca recibió o rechazó queda `anulado`; lo que está en duda se resuelve antes. Corre al anular, en la misma transacción, y antes de cada pasada del emisor. Repetirla no hace nada.
+- **La emite la caja que facturó.** `comprobante_envio` deja de vaciarse al autorizar: la fila queda como marca de qué caja emitió. Anulada en otra caja, la nota sale cuando llega la anulación; mientras tanto el detalle dice «Falta la nota de crédito».
+- **Nota de débito** desde el detalle de una venta con factura autorizada: importe con IVA incluido, alícuota (oculta en C), motivo y medio de pago. Pide autorización de alguien con `comprobante.nota_debito` (nuevo, solo Supervisor); sobre el límite de crédito, también `ctacte.autorizar_exceso`. El dinero entra en el momento: ingreso en el turno de quien la emite o cargo en la cuenta corriente.
+- **Anular una venta con notas de débito** las acredita también y devuelve lo cobrado por el mismo medio, en la caja de la venta. No cambia la regla de anular solo con la caja de origen abierta.
+- **Impresas** como la factura, con su nombre, su código y el comprobante que corrigen. La de débito, y la de crédito que la anula, llevan el motivo en lugar de las líneas de la venta.
+- **Migraciones** `0066` (Retail) y `0025` (Elaborados): solo índices, porque la búsqueda corre cada 30 segundos.
+- **Límites conocidos:** si la caja que facturó ya no existe, nadie emite su nota de crédito. Una nota rechazada no se vuelve a pedir sola (PR7). No hay notas de crédito parciales.
+
+**Verificación (PR6).** En las dos apps, con datos aislados y el simulador: vender, emitir una nota de débito de $605,50 desde Caja e imprimirla; anular la venta y ver salir las dos notas de crédito (la de la factura y la de la nota de débito), perdiendo a propósito la respuesta de ARCA a la primera: cada caja recuperó ese CAE y no duplicó ninguna. Suite completa en serie: cuatro fallos en Retail, todos por el permiso nuevo ausente de su catálogo; agregado, los dos grupos de Retail repetidos pasan (1085 y 1634). **Sin probar:** contra ARCA real, en una impresora, y entre dos cajas reales con hub (cubierto solo con tests).
+
+**Implementación (PR7, 2026-12-23): pantalla de comprobantes.** `/comprobantes`, permiso `comprobante.emitir` (nuevo, los dos roles). El menú la muestra solo con la facturación encendida en la caja.
+- **Listado** de facturas y notas de todas las cajas, con filtros por estado, tipo y fecha, búsqueda y páginas de 100. «Ver» abre el detalle de la venta, desde donde se imprime. «Ventas sin factura» se pide aparte: puede haber años de ventas anteriores a ARCA.
+- **Volver a pedir una factura rechazada** la arma de nuevo con los datos actuales del cliente y del negocio (la letra puede cambiar); la rechazada queda `anulado` como historial. Si sigue faltando un dato, no cambia nada y dice cuál. **Una nota rechazada** se repite en la misma fila: el cobro de una nota de débito está atado a ella y sus datos salen de la factura.
+- **Facturar una venta que quedó sin factura**, solo en la caja que la hizo: dos cajas sin conexión entre sí podrían facturar la misma. Se guarda con la fecha de la venta hasta que ARCA le pone la suya, para que con una base restaurada el emisor busque primero si ya estaba autorizada.
+- **Las líneas las da la app** (`registerCoreHandlers({ lineasDeVenta })`): el núcleo no conoce su tabla.
+- **Barra superior:** hace cuántos días espera la pendiente más vieja y cuántos rechazados hay; lleva a la pantalla.
+- **Exportación** (CSV y Excel, `export.supervisor`) con los importes que autorizó ARCA. Van en positivo, como en ARCA: una nota de crédito se resta al sumar.
+- **Límites conocidos:** no se puede cambiar el cliente de una venta ya hecha, así que una venta grande a Consumidor Final sin identificar no se puede facturar. Una venta anterior a los datos de IVA de R2 con una línea al 0% tampoco: no dice si era exenta. Una venta hecha antes de que el hub le cambiara el identificador a la caja figura como de otra caja. Apagada la facturación, la pantalla no se ve, aunque los comprobantes se siguen viendo desde el detalle de cada venta.
+
+**Verificación (PR7).** En las dos apps, con datos aislados y el simulador, por el menú: con la facturación apagada la pantalla no aparece; vender, encender, encontrar la venta en «Ventas sin factura» y facturarla; volver a pedir una rechazada (el rechazo se puso a mano en la base de prueba); imprimirla desde «Ver»; abrir la exportación. Suite completa en serie: un solo fallo, un test de Retail que lista a mano las exportaciones del núcleo y no tenía la nueva. Se actualizó y ese archivo pasa; la suite entera no se repitió. **Sin probar:** contra ARCA real, el diálogo de Windows para guardar el archivo (la exportación está cubierta con un test) y el listado con miles de comprobantes.
+
+**Implementación (PR8, 2026-12-23): homologación real, producción y versiones.**
+- **El cliente no cambió:** con un certificado de WSASS (alcanza un CUIL con clave fiscal), homologación autorizó los nueve comprobantes al primer intento. Las respuestas reales están en `__fixtures__/grabado` y las lee `homologacion.test.ts`, que también compara nuestros códigos con las tablas de ARCA y controla que las grabaciones no traigan credenciales. Los fixtures `manual/` quedan para lo que homologación no contesta a pedido.
+- **Pasar a producción es una decisión de cada caja** (`arca:cambiarAmbiente`, `config.fiscal`, con confirmación). Apaga la facturación: el certificado es otro y hay que encenderla de nuevo a propósito. No se puede con comprobantes pendientes (nadie los seguiría pidiendo) ni con el simulador (un CAE inventado no puede quedar como real).
+- **Los ambientes no se mezclan:** en producción no se emite una nota sobre una factura de prueba ni se repite una nota de prueba. Al anular una venta facturada en el otro ambiente, la nota de crédito espera a que la caja vuelva a él.
+- **Pantalla del certificado:** con un pedido hecho en la app ya no ofrece importar una clave privada y dice que está guardada; confundió al primero que la usó. Dice además en qué servicio de ARCA se saca el certificado de cada ambiente.
+- **Límites conocidos:** una venta facturada en pruebas no se puede facturar después en producción, así que las pruebas van en una carpeta de datos aparte. Homologación acepta cualquier punto de venta y cualquier letra para un mismo CUIT: el alta del punto de venta y la condición del emisor se comprueban recién en producción.
+
+**Verificación (PR8).** Contra ARCA de homologación, con el código de la app: ticket, tablas, los nueve comprobantes y su consulta, cuatro rechazos y un corte simulado al recibir la respuesta de un CAE ya otorgado (el emisor recuperó ese CAE y la venta siguiente tomó el número que seguía). En las dos apps, con datos aislados y por el menú: pasar a producción, ver que el servidor de producción responde y que sin certificado no deja encender, y volver a pruebas. Suite completa en serie en verde. **Sin probar:** un ticket y un CAE de producción, una venta hecha desde el POS contra homologación, una impresora y el QR con un teléfono.
+
+**Abierto.** Con un contador: hasta cuándo se puede facturar una venta vieja, recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final (la RG 5866/2026 lo lleva a $10.000.000), «Otros Impuestos Nacionales Indirectos» siempre en $0 y el diseño del rollo. Técnicos: los huecos de la referencia §8.
 
 ---
 
@@ -5637,7 +5668,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 **Decisión.**
 - Migración aditiva `0026_adr164_claves_backup` con `INSERT OR IGNORE` de las siete claves en `parametros_sistema`, con los valores de fábrica de Retail. Son de cada terminal: no sincronizan.
 - `backup-configurable.test.ts` lee del código de la pantalla las claves que escribe y exige que sean las sembradas, que se guarden y que cerrar una caja deje el archivo. Una opción nueva sin su migración rompe el test.
-- El número `0025` es del PR #114. **Ese PR se mergea antes:** Drizzle aplica solo las migraciones con `when` posterior a la última aplicada, y una base que ya pasó por la `0026` saltearía la `0025`.
+- Va después de la `0025` (PR #114), con un `when` mayor: Drizzle aplica solo las migraciones con `when` posterior a la última aplicada.
 
 **Consecuencias.**
 - **La carpeta que el usuario creyó guardar no se puede recuperar.** Después de actualizar, `backup_destino_local` está vacía y el backup automático sigue sin correr hasta que alguien entre a la pantalla y guarde. Las notas de la versión lo tienen que decir.
@@ -5645,8 +5676,38 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 **Alternativas descartadas.** Que `parametros:set` cree la clave que falta (rompe la regla de no crear claves desde la interfaz). Sembrar una carpeta por defecto (cambia el comportamiento de fábrica y deja la copia en el mismo disco que la base).
 
-**Verificación.** En la app, con datos aislados y por el menú. Antes: guardar, reabrir y encontrar los valores de fábrica; cerrar la caja y no tener copia. Después, sobre esa misma base ya actualizada: la carpeta y los cuatro números siguen al reabrir, y al cerrar la caja aparece el archivo `auto` en la carpeta y en la lista. Suite de Elaborados completa en verde (231 tests del renderer y 295 del main, más el typecheck).
+**Verificación.** En la app, con datos aislados y por el menú. Antes: guardar, reabrir y encontrar los valores de fábrica; cerrar la caja y no tener copia. Después, sobre esa misma base ya actualizada: la carpeta y los cuatro números siguen al reabrir, y al cerrar la caja aparece el archivo `auto` en la carpeta y en la lista. Suite de Elaborados completa en verde (231 tests del renderer y 295 del main, más el typecheck). Repetido con `main` ya integrado (R2 PR6 a PR8 y ADR-165), también sobre una base que terminaba en la `0025`: 233 y 296 tests en verde.
 
 **Nota (2026-12-23) — aviso de carpeta sin guardar, en las dos apps.** La pantalla guarda aparte lo que está en la base y lo que muestra el campo. Con el backup automático marcado y sin carpeta guardada, avisa: «El backup automático no está activo: guardá la carpeta destino.». El aviso se va al guardar o al elegir una carpeta con «Examinar…», y no aparece si el backup automático está desmarcado. Los errores al guardar ahora se muestran: «Examinar…» los callaba y «Guardar configuración» no los atrapaba. No cambian los valores de fábrica ni se siembra una carpeta. **Verificado** en Retail y Elaborados, con datos aislados y por el menú: base nueva con aviso, guardar, aviso fuera, y sigue fuera al volver a entrar.
 
 **Nota (2026-12-23) — el mismo aviso al cerrar la caja.** Decidido por el usuario: la copia sale al cerrar, y quien nunca entra a Backup/Restore no se enteraba de que no la tiene. `AvisoBackupInactivo` (`@core/ui`) se muestra en la pantalla de cierre, antes de confirmar, con la misma condición que usa `caja:cerrar` (backup automático marcado y sin carpeta guardada). Dice que esa copia no se va a hacer y dónde se guarda la carpeta. Solo informa: no bloquea el cierre, y si no puede leer la configuración no afirma nada. **Verificado** en Retail y Elaborados, con datos aislados y por el menú: sin carpeta, aviso y caja cerrada sin copia; con la carpeta guardada, sin aviso y con el archivo de copia en la carpeta.
+
+---
+
+## ADR-165 — Los tests del main process exigen constancia de que la corrida terminó
+
+**Estado:** Aceptado — implementado · **Fecha:** 2026-12-23
+
+**Motivo.** El 2026-12-23, el main de Retail corrió en paralelo con la PC muy cargada: el log se cortó sin el resumen de vitest y `test-node.cjs` devolvió 0. El script terminaba con `process.exit(result.status ?? 0)`: una señal o un proceso que no se pudo lanzar figuraban como aprobados.
+
+**Qué se encontró.** Corregir solo ese `?? 0` no alcanza. Con Electron 32 y vitest 2.1.9:
+
+| Caso | Código | Resumen |
+|------|:------:|:-------:|
+| Muere un worker | 1 | sí |
+| Matan el proceso principal en Windows | 1, sin señal | no |
+| El proceso principal se queda sin trabajo pendiente (una promesa que nadie resuelve) | **0** | **no** |
+| El proceso principal muere con código 0 | **0** | **no** |
+
+En Windows, cuando otro programa mata el proceso, Node informa un código y no una señal, así que `status` casi nunca es null. La caída observada, con salida 0 y sin resumen, coincide con los dos últimos casos. Cuál fue, y qué la disparó, **no se pudo confirmar**: no se volvió a dar.
+
+**Decisión.**
+1. **Constancia de fin:** un reporter de vitest (`scripts/reporter-fin.mjs`) escribe un archivo temporal al terminar la corrida. Sin ese archivo el runner sale distinto de 0 e informa el código, la señal o el error de `spawnSync`.
+2. **Un solo runner**, `scripts/correr-tests-electron.cjs`. Los `test-node.cjs` de Retail, Elaborados, `@core/main` y `@core/hub` eran cuatro copias iguales; ahora lo llaman. Un test falla si aparece uno con su propia copia.
+3. **Sin `--passWithNoTests`:** un filtro que no encuentra ningún archivo falla. Todos los que usan el runner tienen tests.
+
+**Alternativa descartada.** Buscar «Test Files» en la salida: obliga a capturarla, se pierden los colores y el avance en vivo, y depende del texto de vitest.
+
+**Límite conocido.** Detecta una corrida que se cortó, no una que se cuelga: si el proceso sigue vivo, el runner espera.
+
+**Verificación.** `packages/core-main/src/testing/runner-electron.test.ts` corre el runner con Electron y vitest reales sobre proyectos mínimos: pasa, falla, queda sin trabajo, muere con 0, lo matan y filtro vacío. Además, se mató Electron a mitad de la suite real de Retail y el script salió con 1. Suites del main con `--serial` en verde: Retail 1634, Elaborados 279, `@core/main` 321, `@core/hub` 169. Con dos suites a la vez, `nube.test.ts` de Retail pasó su límite de 5 segundos (solo, tarda 4,4); la suite repetida sin otra carga pasa entera.

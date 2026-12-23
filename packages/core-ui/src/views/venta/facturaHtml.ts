@@ -2,6 +2,7 @@
 import QRCode from 'qrcode';
 import { datosCbteTipo, detalleFactura, type FacturaImpresa, type ItemComprobante } from '@ferreteria/shared';
 import { bridge } from '../../bridge';
+import { CLASE_CBTE, nombreFactura } from '../../lib/facturaArca';
 import { esc, etiquetaMedio, formatPesos } from './ticketHtml';
 
 const LEYENDA_IVA: Record<string, string> = {
@@ -25,10 +26,12 @@ const ESTILO = {
 };
 
 export async function buildFacturaHtml(f: FacturaImpresa, items: readonly ItemComprobante[]): Promise<string> {
-  const { letra } = datosCbteTipo(f.cbte_tipo);
+  const { letra, clase } = datosCbteTipo(f.cbte_tipo);
   const { emisor: e, receptor: r, importes: i } = f;
   const rollo = f.formato === 'rollo';
-  const { lineas, ajusteCentavos } = detalleFactura(letra, items, i.totalCentavos, i.netoCentavos + i.exentoCentavos + i.noGravadoCentavos);
+  const { lineas, ajusteCentavos } = detalleFactura(letra, f.concepto === null ? items : [
+    { descripcion: f.concepto, cantidad: 1, precioUnitarioCentavos: f.importes.totalCentavos, subtotalCentavos: f.importes.totalCentavos, alicuotaIva: f.importes.alicuotas[0]?.alicuota ?? 0 },
+  ], i.totalCentavos, i.netoCentavos + i.exentoCentavos + i.noGravadoCentavos);
   const qr = await QRCode.toString(f.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
 
   const deLinea = (l: (typeof lineas)[number]) => {
@@ -55,7 +58,7 @@ export async function buildFacturaHtml(f: FacturaImpresa, items: readonly ItemCo
   const condicionVenta = f.medios_pago.includes('cuenta_corriente') ? 'Cuenta corriente' : `Contado (${f.medios_pago.map(etiquetaMedio).join(', ')})`;
   const prueba = f.de_prueba ? '<div class="prueba">COMPROBANTE DE PRUEBA - SIN VALIDEZ FISCAL</div>' : '';
 
-  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Factura</title><style>
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${CLASE_CBTE[clase]}</title><style>
     body{font-family:Arial,sans-serif;color:#000}table{width:100%;border-collapse:collapse}td,th{padding:1mm;vertical-align:top;text-align:left}
     td{overflow-wrap:anywhere}.r{text-align:right;white-space:nowrap}.c{text-align:center}.total{font-size:15px;font-weight:bold}
     .letra{border:1px solid #000;width:18mm;text-align:center;font-size:9px}.letra b{display:block;font-size:30px;line-height:1.1}
@@ -67,11 +70,11 @@ export async function buildFacturaHtml(f: FacturaImpresa, items: readonly ItemCo
   <div class="cab">
     <div><div class="numero">${esc(e.razon_social)}</div><div>${esc(e.domicilio_comercial)}</div><div>${LEYENDA_IVA[e.condicion_iva] ?? esc(e.condicion_iva)}</div></div>
     <div class="letra"><b>${letra}</b>Código Nº ${String(f.cbte_tipo).padStart(2, '0')}</div>
-    <div><div class="numero">FACTURA ${String(f.punto_venta).padStart(5, '0')}-${String(f.numero).padStart(8, '0')}</div><div>Fecha de emisión: ${fecha(f.fecha)}</div>
+    <div><div class="numero">${CLASE_CBTE[clase].toUpperCase()} ${String(f.punto_venta).padStart(5, '0')}-${String(f.numero).padStart(8, '0')}</div><div>Fecha de emisión: ${fecha(f.fecha)}</div>
       <div>CUIT ${conGuiones(e.cuit)}</div>${e.ingresos_brutos ? `<div>Ingresos Brutos: ${esc(e.ingresos_brutos)}</div>` : ''}<div>INICIO DE ACTIVIDADES: ${fecha(e.inicio_actividades)}</div></div>
   </div>
   <div class="bloque"><div>${esc(r.nombre)}</div>${documento}${r.domicilio ? `<div>${esc(r.domicilio)}</div>` : ''}<div>${LEYENDA_IVA[r.condicion_iva] ?? esc(r.condicion_iva)}</div>
-    <div>Condición de venta: ${esc(condicionVenta)}</div><div>Venta ${esc(f.numero_interno)}</div></div>
+    <div>Condición de venta: ${esc(condicionVenta)}</div><div>Venta ${esc(f.numero_interno)}</div>${f.asociado ? `<div>Comprobante asociado: ${nombreFactura(f.asociado)} del ${fecha(f.asociado.fecha)}</div>` : ''}</div>
   <table class="items"><thead><tr><th>Descripción</th><th class="r">Cantidad</th><th class="r">Precio unitario</th><th class="r">Bonif.</th>${letra === 'A' ? '<th class="r">IVA</th>' : ''}<th class="r">Importe</th></tr></thead>
     <tbody>${lineas.map(deLinea).join('')}</tbody></table>
   <table class="totales">${totales}</table>
@@ -81,9 +84,9 @@ export async function buildFacturaHtml(f: FacturaImpresa, items: readonly ItemCo
   </body></html>`;
 }
 
-/** HTML de la factura de una venta, en el formato configurado en esta caja. */
-export async function facturaDeVentaHtml(ventaId: string, items: readonly ItemComprobante[]): Promise<string> {
-  const f = await bridge().arca.facturaImpresa({ venta_id: ventaId });
+/** HTML de la factura de una venta (o de una de sus notas), en el formato configurado en esta caja. */
+export async function facturaDeVentaHtml(ventaId: string, items: readonly ItemComprobante[], comprobanteId?: string): Promise<string> {
+  const f = await bridge().arca.facturaImpresa({ venta_id: ventaId, ...(comprobanteId ? { comprobante_id: comprobanteId } : {}) });
   if (!f) throw new Error('FACTURA_SIN_CAE');
   return buildFacturaHtml(f, items);
 }

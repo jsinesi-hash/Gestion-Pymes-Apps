@@ -4,12 +4,13 @@ import type { ComprobantePayload } from '@ferreteria/shared';
 import type { FacturaArca } from '@core/preload';
 import { configurarBridge } from '../../bridge';
 import { leyendaTicket, textoFactura } from '../../lib/facturaArca';
+import { FacturaVenta } from './FacturaVenta';
 import { TicketModal } from './TicketModal';
 
 configurarBridge('appDePrueba');
 afterEach(() => { delete (globalThis as any).appDePrueba; vi.useRealTimers(); });
 
-const pendiente: FacturaArca = { estado: 'pendiente_cae', cbte_tipo: 6, punto_venta: null, numero: null, cae: null, cae_vencimiento: null, de_prueba: true, observaciones: null, error: null };
+const pendiente: FacturaArca = { id: 'f', motivo: null, importe_total_centavos: 12100, venta_anulada: false, notas: [], estado: 'pendiente_cae', cbte_tipo: 6, punto_venta: null, numero: null, cae: null, cae_vencimiento: null, de_prueba: true, observaciones: null, error: null };
 const autorizada: FacturaArca = { ...pendiente, estado: 'autorizado', punto_venta: 4, numero: 12, cae: '70000000000001', cae_vencimiento: Date.UTC(2027, 0, 1, 15) };
 const comp: ComprobantePayload = {
   tipo: 'ticket_interno', numero: 'V-C1-000001', fechaIso: '2026-10-13T15:30:00.000Z', receptor: { nombre: 'CF', condicionFiscal: 'Consumidor Final' },
@@ -52,6 +53,37 @@ describe('factura en el ticket', () => {
     expect(screen.queryByTestId('factura-venta')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
     await waitFor(() => expect(onImprimir.mock.calls[0]![0]).not.toMatch(/factura/i));
+  });
+});
+
+describe('notas', () => {
+  const nota = { ...autorizada, id: 'nc', cbte_tipo: 8, numero: 3, motivo: 'Se arrepintió' };
+  const montarFactura = (f: FacturaArca) => {
+    const onImprimir = vi.fn();
+    render(<FacturaVenta factura={f} pidiendo={false} onImprimir={onImprimir} />);
+    return onImprimir;
+  };
+
+  it('venta anulada: muestra la nota con su motivo y deja imprimir las dos', () => {
+    const onImprimir = montarFactura({ ...autorizada, venta_anulada: true, notas: [nota] });
+    expect(screen.getByTestId('nota-venta')).toHaveTextContent('Nota de crédito B 00004-00000003 (prueba, sin validez fiscal)$ 121,00 · Se arrepintió');
+    fireEvent.click(screen.getByRole('button', { name: /Imprimir Nota de crédito B/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Imprimir Factura B/ }));
+    expect(onImprimir.mock.calls).toEqual([['nc'], ['f']]);
+    expect(screen.queryByText('Falta la nota de crédito')).toBeNull();
+  });
+
+  it('la facturó otra caja y todavía no salió: lo dice; una nota de débito no cuenta como de crédito', () => {
+    montarFactura({ ...autorizada, venta_anulada: true, notas: [{ ...nota, cbte_tipo: 7 }] });
+    expect(screen.getByText('Falta la nota de crédito')).toBeInTheDocument();
+  });
+
+  it('una nota pendiente también se espera', async () => {
+    const f = { ...autorizada, notas: [{ ...nota, estado: 'pendiente_cae' as const }] };
+    const factura = vi.fn().mockResolvedValueOnce(f).mockResolvedValue({ ...f, notas: [nota] });
+    montar(factura);
+    expect(await screen.findByText(/00004-00000003/)).toBeInTheDocument();
+    expect(factura).toHaveBeenLastCalledWith({ venta_id: 'v1', esperar: true });
   });
 });
 

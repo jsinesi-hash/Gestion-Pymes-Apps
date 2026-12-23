@@ -79,9 +79,9 @@ describe('TicketModal (core)', () => {
   });
 
   describe('con factura de ARCA', () => {
-    const autorizada = { estado: 'autorizado', cbte_tipo: 6, punto_venta: 4, numero: 12, cae: '70000000000001', cae_vencimiento: 1, de_prueba: true, observaciones: null, error: null };
+    const autorizada = { id: 'f', motivo: null, importe_total_centavos: 12100, venta_anulada: false, notas: [], estado: 'autorizado', cbte_tipo: 6, punto_venta: 4, numero: 12, cae: '70000000000001', cae_vencimiento: 1, de_prueba: true, observaciones: null, error: null };
     const impresa = {
-      formato: 'rollo', cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01', numero_interno: 'V-C1-000001', de_prueba: true, qr: 'x',
+      formato: 'rollo', cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01', concepto: null, asociado: null, numero_interno: 'V-C1-000001', de_prueba: true, qr: 'x',
       emisor: { cuit: '30711111111', razon_social: 'Kiosco', domicilio_comercial: 'Mitre 1', condicion_iva: 'Responsable Inscripto', ingresos_brutos: '1', inicio_actividades: '2020-03-01' },
       receptor: { nombre: 'Consumidor Final', domicilio: null, condicion_iva: 'Consumidor Final', doc_tipo: 99, doc_numero: '0' },
       importes: { netoCentavos: 82645, ivaCentavos: 17355, exentoCentavos: 0, noGravadoCentavos: 0, totalCentavos: 100000, alicuotas: [] }, medios_pago: ['efectivo'],

@@ -127,7 +127,7 @@ recibe los totales ya calculados y no conoce `venta_detalle` ni el stock de ning
 `better-sqlite3` es un módulo nativo compilado para un Node Module Version (NMV) específico. Electron 32 usa **NMV 128**; Node 24 del sistema usa **NMV 137** — son incompatibles entre sí.
 
 - **Tests del renderer** (`src/renderer/**/*.test.{ts,tsx}`): corren con `vitest` bajo jsdom — sin módulos nativos, el Node del sistema funciona.
-- **Tests del main process** (`src/main/**/*.test.ts`): corren vía `scripts/test-node.cjs`, que lanza el binario de Electron con `ELECTRON_RUN_AS_NODE=1`, garantizando el mismo NMV que producción.
+- **Tests del main process** (`src/main/**/*.test.ts`): corren vía `scripts/test-node.cjs`, que lanza el binario de Electron con `ELECTRON_RUN_AS_NODE=1`, garantizando el mismo NMV que producción. El script llama al runner compartido `scripts/correr-tests-electron.cjs`, que falla si vitest no llegó al final aunque Electron salga con 0 (ADR-165); no copiar su lógica en una app nueva.
 
 `pnpm test` en cada app (`apps/retail`, `apps/elaborados`) ejecuta ambos en secuencia: `vitest run && node scripts/test-node.cjs`.
 
@@ -444,7 +444,8 @@ sin `activo`** — es dato de referencia, no dato de usuario.
   `observaciones_arca`, `motivo`, y desde PR5 `emisor_*`: con qué datos se emitió), null en el ticket interno. Desde R2 PR4, con `facturacion_arca_habilitada`, la venta crea además su factura (N comprobantes por `venta_id`; `venta.comprobante_id` sigue siendo el ticket interno).*
 - **`comprobante_iva`** (libro, ADR-162): `comprobante_id`, `alicuota_id` (código de ARCA),
   `base_centavos`, `importe_centavos`, sync. Única por comprobante y alícuota.
-- **`comprobante_envio`** (local, no sincroniza, sin FK): cola de pedidos a ARCA de la terminal:
+- **`comprobante_envio`** (local, no sincroniza, sin FK): comprobantes que emite esta terminal. Es la cola
+  de pedidos a ARCA y, ya resueltos, la marca de que son suyos (la nota de crédito la pide la misma caja): **no borrar filas**:
   `comprobante_id` (PK), `numero_enviado`, `enviado_en`, `intentos`, `proximo_intento_at`,
   `ultimo_error`.
 
@@ -648,6 +649,8 @@ Leyenda: ✔ permitido · ✱ con autorización del Supervisor · — no permiti
 | Pago a proveedor | — | ✔ |
 | Override de precio en venta | — | ✔ |
 | Anulación de venta | — | ✔ |
+| Nota de débito | — | ✔ |
+| Comprobantes: ver, volver a pedir, facturar una venta | ✔ | ✔ |
 | Gestión de proveedores / OC | — | ✔ |
 | Configuración fiscal, precios, listas | — | ✔ |
 | Importación masiva | — | ✔ |
@@ -676,16 +679,16 @@ Leyenda: ✔ permitido · ✱ con autorización del Supervisor · — no permiti
 ### Permisos reales
 
 **Fuente de verdad: `PERMISOS` y `OPERADOR_PERMISOS` en `apps/retail/src/main/auth/seed.ts`.**
-Son **36 permisos**, **18 de ellos al Operador**. El Supervisor los tiene todos.
-(Elaborados: los 17 del core + 9 propios en `apps/elaborados/src/main/auth/seed.ts`.)
+Son **38 permisos**, **19 de ellos al Operador**. El Supervisor los tiene todos.
+(Elaborados: los 19 del core + 9 propios en `apps/elaborados/src/main/auth/seed.ts`.)
 
 > **Desde ADR-092 (Elaborados E1), el seed de permisos está partido core + app.**
-> `runSeed(db, opts: { permisos, operador })` (`@core/main`) siembra primero `PERMISOS_CORE` (17
+> `runSeed(db, opts: { permisos, operador })` (`@core/main`) siembra primero `PERMISOS_CORE` (19
 > permisos universales — ventas, caja, cta-cte, dashboard, admin, export, proveedores y, desde
-> ADR-146, `cliente.baja`/`caja.autorizar_diferencia`/`ctacte.autorizar_exceso`; desde ADR-159, `sync.conflictos`) y `OPERADOR_PERMISOS_CORE`,
+> ADR-146, `cliente.baja`/`caja.autorizar_diferencia`/`ctacte.autorizar_exceso`; desde ADR-159, `sync.conflictos`; desde ADR-162, `comprobante.nota_debito`/`comprobante.emitir`) y `OPERADOR_PERMISOS_CORE`,
 > y les suma `[...opts.permisos]`/`[...opts.operador]` deduplicando por `codigo`. Retail delega:
 > `runSeed(db) { runSeedCore(db, { permisos: PERMISOS, operador: [...OPERADOR_PERMISOS] }) }`, y la
-> tabla de abajo (los 36 de Retail) **ya incluye** los 17 del core — no son una lista aparte. Cada
+> tabla de abajo (los 38 de Retail) **ya incluye** los 19 del core — no son una lista aparte. Cada
 > app nueva pasa su propia lista de permisos de dominio; si no tiene ninguno todavía, `{ permisos: [],
 > operador: [] }` alcanza (caso de Elaborados en E1). **Al agregar un permiso universal** (lo
 > necesitan o lo necesitarán todas las apps) va a `PERMISOS_CORE`/`OPERADOR_PERMISOS_CORE`
@@ -730,6 +733,8 @@ Son **36 permisos**, **18 de ellos al Operador**. El Supervisor los tiene todos.
 | `admin` | `backup.crear` | — |
 | `admin` | `backup.restaurar` | — |
 | `admin` | `sync.conflictos` | — |
+| `ventas` | `comprobante.nota_debito` | — |
+| `ventas` | `comprobante.emitir` | ✔ |
 
 Los 16 primeros son el seed de R1. Después se sumaron: `export.basico`,
 `export.supervisor`, `proveedor.gestionar`, `backup.crear`, `backup.restaurar`; ADR-045
@@ -756,7 +761,7 @@ refactor. La conversión de presupuesto a venta la gatea `venta.crear`.
 **Mapa de versiones vigente (ADR-148, corrige a ADR-044/042):** `1.0.x` = R1+R3 ·
 `1.1.x` = Remitos + Presupuestos + Agenda + Motor de Precios v2 · `1.2.0` = base multi-rubro +
 seguridad + RBAC editable (**publicado**, tag `retail-v1.2.0`) · `1.3.0` = sin usar (era el fiscal ARCA) ·
-`1.x` = F1 de la fase online (preparación local) · `2.0.0-beta` = F2: varias cajas con un hub en la red local (Retail, sin publicar) · `2.0.0` = R4 multi-terminal (publicada) · `2.1.0` = hub en la nube (F4, ADR-161) · `2.2.0` = fiscal ARCA (R2, ADR-162) · `2.x` = R5. Elaborados: `1.0.0` = primera versión · `2.0.0` = fase online (varias cajas y nube).
+`1.x` = F1 de la fase online (preparación local) · `2.0.0-beta` = F2: varias cajas con un hub en la red local (Retail, sin publicar) · `2.0.0` = R4 multi-terminal (publicada) · `2.1.0` = hub en la nube (F4, ADR-161) · `2.2.0` = fiscal ARCA (R2, ADR-162) · `2.x` = R5. Elaborados: `1.0.0` = primera versión · `2.0.0` = fase online (varias cajas y nube) · `2.1.0` = fiscal ARCA.
 Tags por app (`retail-vX.Y.Z`; Elaborados tiene su propia línea). Al preparar un release de Retail,
 agregar su entrada en `apps/retail/src/main/actualizacion/changelog.ts` (un test lo exige). Toda feature nueva va a `main`/feature
 branch detrás de flag en `parametros_sistema` (default `false`), migraciones
