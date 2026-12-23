@@ -14,6 +14,11 @@ export const REGISTRO_SYNC_SERVICIOS: RegistroSync = {
   servicio: { tipo: 'maestro' },
   servicio_tramo: { tipo: 'maestro' },
   empleado_servicio: { tipo: 'maestro' },
+  turno: { tipo: 'maestro' },
+  turno_servicio: { tipo: 'maestro' },
+  turno_evento: { tipo: 'libro' },
+  // Se rehace desde `turno_servicio`.
+  turno_ocupacion: { tipo: 'local' },
 };
 
 /** Registro completo de Servicios: núcleo + app. */

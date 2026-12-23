@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR3 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR4 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5706,6 +5706,19 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Bajas:** una categoría con servicios activos no se da de baja. Un servicio dado de baja conserva quién lo hacía, y si su categoría ya no está, al reactivarlo queda sin categoría.
 
 **Verificación (PR3).** En la app, sobre la base del PR2: se actualizó sola, con su copia previa. Por el menú: dos categorías; un servicio en cabina con espera y otro con precio a confirmar; nombre repetido rechazado; precio, duración y comisión propios que siguen al reabrir; baja y reactivación. Un OPERADOR no ve Servicios y el main le rechaza los canales. **Sin probar:** la app empaquetada.
+
+**Implementación (PR4, 2026-12-23): turnos, sin pantalla.**
+- **Fecha de calendario y minuto del día**, no un instante: así se compara directo con horarios, ausencias y feriados. Un turno empieza y termina el mismo día.
+- **Los servicios de un turno van uno detrás del otro**, cada uno con su empleado. Guardan copia de descripción, precio y partes; al mover el turno con el mismo empleado se respeta lo reservado, y con otro se vuelve a calcular.
+- **Todo lo que no entra se trata igual:** feriado, fuera de horario, ausencia, empleado o recurso ocupado rechazan con `TURNO_SUPERPUESTO:<motivos>`. Con `confirmar_superposicion` se guarda y el libro `turno_evento` deja constancia. Cambiar solo el cliente o la nota no vuelve a preguntar.
+- **Recurso automático:** si no se elige, toma el primero libre del tipo que pide el servicio; al mover prueba primero con el que tenía. Si el negocio no cargó ninguno de ese tipo, no se controla.
+- **`turno_ocupacion` es local y sin FK:** se rehace desde `turno_servicio` en la misma transacción. Cancelado y ausente la vacían. Cuando la app sume varias cajas, habrá que rehacerla también al recibir turnos de otra.
+- **Agenda propia en el main:** sin `turno.ver_todos`, los listados omiten los servicios de otros y dicen cuántos hay (`servicios_ajenos`). Un turno compartido se puede marcar, pero no editar: guardarlo borraría la parte que no se ve. Un usuario sin empleado no ve nada.
+- **«Sin turno» arranca en atención.** Los pasos de estado son solo hacia adelante.
+- **Bajas:** un empleado o un recurso con turnos reservados o confirmados de hoy en adelante no se da de baja.
+- **Pendiente para el PR5:** cargar una ausencia, un feriado o un horario nuevo no avisa si ya había turnos en esos días.
+
+**Verificación (PR4).** En la app, sobre la base del PR3: se actualizó sola, con su copia previa. No hay pantalla, así que los canales se llamaron desde la consola de la app: huecos que respetan el horario cortado y las vacaciones, reserva, superposición rechazada y después confirmada, estados y cancelación. Por pantalla: la baja de un empleado con un turno por venir se rechaza con su motivo. Una PROFESIONAL recibe solo su agenda. **Sin probar:** la app empaquetada.
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
 

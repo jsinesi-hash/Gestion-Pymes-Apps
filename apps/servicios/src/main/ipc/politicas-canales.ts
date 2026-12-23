@@ -29,4 +29,11 @@ export const POLITICAS_CANALES_SERVICIOS: PoliticasCanales = {
   'servicio:impuestos': 'permiso:servicio.gestionar',
   'servicio:guardar': 'permiso:servicio.gestionar',
   'servicio:activar': 'permiso:servicio.gestionar',
+
+  // Sin `turno.ver_todos`, cada handler limita a la agenda del empleado del usuario.
+  'turno:list': 'permiso:turno.gestionar',
+  'turno:opciones': 'permiso:turno.gestionar',
+  'turno:huecos': 'permiso:turno.gestionar',
+  'turno:guardar': 'permiso:turno.gestionar',
+  'turno:estado': 'permiso:turno.gestionar',
 };
