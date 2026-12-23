@@ -28,8 +28,8 @@ export function AvisoCertificado() {
   if (!aviso) return null;
   const { dias, pendientes } = aviso;
   const facturas = pendientes > 0 && (
-    <span className="chip" data-testid="aviso-facturas" title="Ventas registradas que todavía no tienen su factura. Se piden solas cuando ARCA responde.">
-      <span className="dot dot-warn" />{pendientes === 1 ? '1 factura pendiente' : `${pendientes} facturas pendientes`}
+    <span className="chip" data-testid="aviso-facturas" title="Facturas y notas que todavía no tienen su CAE. Se piden solas cuando ARCA responde.">
+      <span className="dot dot-warn" />{pendientes === 1 ? '1 comprobante pendiente' : `${pendientes} comprobantes pendientes`}
     </span>
   );
   if (dias !== null && dias > AVISAR_CERTIFICADO_DIAS) return facturas || null;

@@ -52,6 +52,7 @@ export const PERMISOS: readonly PermisoDef[] = [
   { codigo: 'caja.autorizar_diferencia', modulo: 'caja' },
   { codigo: 'ctacte.autorizar_exceso',   modulo: 'cuentas' },
   { codigo: 'sync.conflictos',           modulo: 'admin' }, // F3 PR1 (ADR-159)
+  { codigo: 'comprobante.nota_debito',   modulo: 'ventas' }, // R2 PR6 (ADR-162)
 ] as const;
 
 export const OPERADOR_PERMISOS: Set<string> = new Set([

@@ -5,7 +5,7 @@ import { buildFacturaHtml } from './facturaHtml';
 // Contenido: RG 1415 Anexo II, RG 4291 art. 15 y RG 5614 (docs/arca-referencia-wsaa-wsfe.md §9).
 const base: FacturaImpresa = {
   formato: 'rollo', cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01',
-  numero_interno: 'V-C1-000019', de_prueba: true, qr: 'https://www.arca.gob.ar/fe/qr/?p=abc',
+  numero_interno: 'V-C1-000019', concepto: null, asociado: null, de_prueba: true, qr: 'https://www.arca.gob.ar/fe/qr/?p=abc',
   emisor: { cuit: '30711111111', razon_social: 'Kiosco <Ñandú> SRL', domicilio_comercial: 'Mitre 100, Rosario', condicion_iva: 'Responsable Inscripto', ingresos_brutos: '901-1', inicio_actividades: '2020-03-01' },
   receptor: { nombre: 'Consumidor Final', domicilio: null, condicion_iva: 'Consumidor Final', doc_tipo: 99, doc_numero: '0' },
   importes: { netoCentavos: 10_000, ivaCentavos: 2_100, exentoCentavos: 0, noGravadoCentavos: 0, totalCentavos: 12_100, alicuotas: [{ alicuota: 21, baseCentavos: 10_000, importeCentavos: 2_100 }] },
@@ -61,6 +61,18 @@ describe.each(['rollo', 'a4'] as const)('factura en %s', (formato) => {
     expect(t).toContain('Cuenta corriente');
     expect(await texto(factura('A', 'Responsable Inscripto', { formato, importes: { ...base.importes, exentoCentavos: 500, totalCentavos: 12_600 } }))).toMatch(/Exento \$ 5,00/);
   });
+});
+
+it('notas: su nombre, el comprobante que corrigen y, en una de débito, su motivo en lugar de las líneas', async () => {
+  const asociado = { cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-20' };
+  const nc = await texto({ ...base, cbte_tipo: 8, asociado });
+  expect(nc).toContain('NOTA DE CRÉDITO 00004-00000012');
+  expect(nc).toContain('Código Nº 08');
+  expect(nc).toContain('Comprobante asociado: Factura B 00004-00000012 del 20/12/2026');
+  expect(nc).toContain('Tornillo');
+  const nd = await texto({ ...base, cbte_tipo: 2, asociado: { ...asociado, cbte_tipo: 1 }, concepto: 'Flete <1>' });
+  expect(nd).toMatch(/NOTA DE DÉBITO.*Flete &lt;1&gt; 1 × \$ 100,00/);
+  expect(nd).not.toMatch(/Tornillo|Descuentos y redondeo/);
 });
 
 it('el A4 fija su tamaño de página', async () => {

@@ -5544,7 +5544,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-162 — R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), sin depender de Afip SDK
 
-**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR5 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
+**Estado:** Aceptado; plan aprobado por el usuario el 2026-12-22, en implementación (PR1 a PR6 hechos) · **Fecha:** 2026-12-21 · **Fase:** R2 (plan `docs/superpowers/plans/2026-12-21-r2-facturacion-arca.md`) · **Concreta:** ADR-013 · **Referencia técnica:** `docs/arca-referencia-wsaa-wsfe.md`
 
 **Contexto.** Hay que emitir comprobantes con CAE desde Retail y Elaborados sin frenar la venta por falta de internet. La librería más usada en Node, `@afipsdk/afip.js`, resuelve ese flujo, pero desde la v1.0.0 (2023-12) no habla con ARCA: manda cada pedido, y si se cargan también el certificado y la clave privada, a los servidores de Afip SDK, con un token y un plan pago.
 
@@ -5623,5 +5623,16 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Ingresos Brutos pasa a ser obligatorio** para encender (RG 1415 pide el número o la condición de no contribuyente).
 
 **Verificación (PR5).** En las dos apps, con datos aislados y el simulador: vender e imprimir una Factura B (rollo en Retail, A4 en Elaborados) y reimprimir desde Caja una factura anterior, leyendo lo que se manda a la impresora. A, B y C en los dos papeles, revisadas como imagen con datos de ejemplo. Suite completa en serie: un solo fallo, el test del límite de pedidos por segundo del hub en la nube, que depende de la velocidad de la PC y no toca este cambio; el grupo del hub completo, repetido sin otra carga, pasa (169). **Sin probar:** en una impresora, el QR leído con un teléfono y una Factura A emitida desde la app.
+
+**Implementación (PR6, 2026-12-22): notas de crédito y débito.**
+- **Una sola rutina arma las notas de crédito** (`conciliarAnuladas`, `arca/notas.ts`): compara las ventas anuladas con sus comprobantes y completa lo que falte. Lo autorizado lleva su nota por el total, con el comprobante asociado (`10197`); lo que ARCA nunca recibió o rechazó queda `anulado`; lo que está en duda se resuelve antes. Corre al anular, en la misma transacción, y antes de cada pasada del emisor. Repetirla no hace nada.
+- **La emite la caja que facturó.** `comprobante_envio` deja de vaciarse al autorizar: la fila queda como marca de qué caja emitió. Anulada en otra caja, la nota sale cuando llega la anulación; mientras tanto el detalle dice «Falta la nota de crédito».
+- **Nota de débito** desde el detalle de una venta con factura autorizada: importe con IVA incluido, alícuota (oculta en C), motivo y medio de pago. Pide autorización de alguien con `comprobante.nota_debito` (nuevo, solo Supervisor); sobre el límite de crédito, también `ctacte.autorizar_exceso`. El dinero entra en el momento: ingreso en el turno de quien la emite o cargo en la cuenta corriente.
+- **Anular una venta con notas de débito** las acredita también y devuelve lo cobrado por el mismo medio, en la caja de la venta. No cambia la regla de anular solo con la caja de origen abierta.
+- **Impresas** como la factura, con su nombre, su código y el comprobante que corrigen. La de débito, y la de crédito que la anula, llevan el motivo en lugar de las líneas de la venta.
+- **Migraciones** `0066` (Retail) y `0025` (Elaborados): solo índices, porque la búsqueda corre cada 30 segundos.
+- **Límites conocidos:** si la caja que facturó ya no existe, nadie emite su nota de crédito. Una nota rechazada no se vuelve a pedir sola (PR7). No hay notas de crédito parciales.
+
+**Verificación (PR6).** En las dos apps, con datos aislados y el simulador: vender, emitir una nota de débito de $605,50 desde Caja e imprimirla; anular la venta y ver salir las dos notas de crédito (la de la factura y la de la nota de débito), perdiendo a propósito la respuesta de ARCA a la primera: cada caja recuperó ese CAE y no duplicó ninguna. Suite completa en serie: cuatro fallos en Retail, todos por el permiso nuevo ausente de su catálogo; agregado, los dos grupos de Retail repetidos pasan (1085 y 1634). **Sin probar:** contra ARCA real, en una impresora, y entre dos cajas reales con hub (cubierto solo con tests).
 
 **Abierto.** Con un contador: recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final (la RG 5866/2026 lo lleva a $10.000.000), «Otros Impuestos Nacionales Indirectos» siempre en $0 y el diseño del rollo. Técnicos: los huecos de la referencia §8.

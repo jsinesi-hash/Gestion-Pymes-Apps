@@ -42,8 +42,9 @@ export interface EstadoArca {
   pedido: { csrPem: string; creado: number } | null;
 }
 
-/** Factura de una venta (ADR-162). */
-export interface FacturaArca {
+/** Una factura, nota de crédito o nota de débito (ADR-162). */
+export interface ComprobanteFiscal {
+  id: string;
   estado: 'pendiente_cae' | 'autorizado' | 'rechazado' | 'anulado';
   /** Código de ARCA: da la letra. */
   cbte_tipo: number;
@@ -55,8 +56,28 @@ export interface FacturaArca {
   de_prueba: boolean;
   /** Observaciones de ARCA o motivo del rechazo. */
   observaciones: string | null;
+  /** De una nota. */
+  motivo: string | null;
+  importe_total_centavos: number;
   /** Por qué sigue pendiente. */
   error: { categoria: string; mensaje: string } | null;
+}
+
+/** La factura de una venta, con sus notas. */
+export interface FacturaArca extends ComprobanteFiscal {
+  venta_anulada: boolean;
+  notas: ComprobanteFiscal[];
+}
+
+export interface NotaDebitoArca {
+  venta_id: string;
+  /** Con IVA incluido. */
+  importe_centavos: number;
+  /** En %; 0 = exento. */
+  alicuota: number;
+  motivo: string;
+  medio_pago: 'efectivo' | 'transferencia' | 'tarjeta' | 'cuenta_corriente';
+  supervisor_credenciales: { nombre_usuario: string; password: string };
 }
 
 export interface PruebaArca {
@@ -255,7 +276,8 @@ export function coreCanales(invoke: Invoke) {
       probar: (): Promise<PruebaArca> => invoke('arca:probar'),
       encender: (p: { encendida: boolean }): Promise<EstadoArca> => invoke('arca:encender', p),
       factura: (p: { venta_id: string; esperar?: boolean }): Promise<FacturaArca | null> => invoke('arca:factura', p),
-      facturaImpresa: (p: { venta_id: string }): Promise<FacturaImpresa | null> => invoke('arca:facturaImpresa', p),
+      facturaImpresa: (p: { venta_id: string; comprobante_id?: string }): Promise<FacturaImpresa | null> => invoke('arca:facturaImpresa', p),
+      notaDebito: (p: NotaDebitoArca): Promise<void> => invoke('arca:notaDebito', p),
       aviso: (): Promise<{ dias: number | null; pendientes: number } | null> => invoke('arca:aviso'),
     },
     // F2 PR4: modo distribuido (Configuración → Sincronización). El estado lo ve cualquier sesión; el

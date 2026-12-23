@@ -30,6 +30,7 @@ export const ETIQUETA_PERMISO: Record<string, string> = {
   'dashboard.ver': 'Ver dashboard y reportes',
   'import.masiva': 'Importación masiva',
   'usuario.administrar': 'Administrar usuarios',
+  'comprobante.nota_debito': 'Emitir notas de débito',
   'config.fiscal': 'Configuración fiscal y parámetros',
   'backup.crear': 'Crear backups',
   'backup.restaurar': 'Restaurar backups',

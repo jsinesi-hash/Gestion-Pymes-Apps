@@ -2,7 +2,7 @@
 // la prueba de conexión. La clave privada entra o se genera acá y no vuelve a salir.
 import { app, safeStorage, type IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { and, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { alicuotaDeId, cbteTipo, letraComprobante, normalizarCuit, urlQrArca, type FacturaImpresa, type FormatoFactura } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { requirePermiso, requireSession } from '../auth/guard';
@@ -11,10 +11,12 @@ import { generarPedido, leerCertificado } from '../arca/certificado';
 import { abrirPar } from '../arca/cms';
 import { crearEmisor } from '../arca/emisor';
 import { ambienteArca } from '../arca/factura';
+import { ALICUOTAS_DEBITO, cobrosDeNotas, crearNotaDebito, MEDIOS_DEBITO } from '../arca/notas';
 import { crearSecretosArca, type DepsSecretosArca } from '../arca/secretos';
 import { escribirParametro, leerFlag, leerParametro } from '../configuracion';
-import { id, oneOf, optStr, str, ValidationError } from '../validation/core';
+import { centavos, id, oneOf, optId, optStr, str, ValidationError } from '../validation/core';
 import { programarTareaSegura } from '../tareas';
+import { cajaGetActivaHandler } from './caja';
 import { invalidateCachedParametro } from './parametros-cache';
 
 type Db = BetterSQLite3Database<typeof schema>;
@@ -118,10 +120,22 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
     return { cliente: conectar(par).cliente, puntoVenta: pv };
   } });
 
-  const facturaDe = (ventaId: string) => db.select({ c: schema.comprobante, error: schema.comprobante_envio.ultimo_error }).from(schema.comprobante)
+  type Tipo = (typeof schema.comprobante.$inferSelect)['tipo'];
+  const comprobantesDe = (ventaId: string, tipos: Tipo[]) => db.select({ c: schema.comprobante, error: schema.comprobante_envio.ultimo_error }).from(schema.comprobante)
     .leftJoin(schema.comprobante_envio, eq(schema.comprobante_envio.comprobante_id, schema.comprobante.id))
-    .where(and(eq(schema.comprobante.venta_id, ventaId), inArray(schema.comprobante.tipo, ['factura_a', 'factura_b', 'factura_c'])))
-    .orderBy(desc(schema.comprobante.fecha_emision)).get();
+    .where(and(eq(schema.comprobante.venta_id, ventaId), inArray(schema.comprobante.tipo, tipos)));
+  const facturaDe = (ventaId: string) => comprobantesDe(ventaId, ['factura_a', 'factura_b', 'factura_c']).orderBy(desc(schema.comprobante.fecha_emision)).get();
+  // `updated_at` desempata: una vez autorizados, los del mismo día tienen la misma fecha.
+  const notasDe = (ventaId: string) => comprobantesDe(ventaId, ['nota_credito', 'nota_debito']).orderBy(asc(schema.comprobante.fecha_emision), asc(schema.comprobante.updated_at)).all();
+  const ventaDe = (ventaId: string) => db.select().from(schema.venta).where(eq(schema.venta.id, ventaId)).get();
+
+  const describir = ({ c, error }: NonNullable<ReturnType<typeof facturaDe>>) => ({
+    id: c.id, estado: c.estado, cbte_tipo: c.cbte_tipo!, punto_venta: c.punto_venta, numero: c.numero === null ? null : Number(c.numero),
+    cae: c.cae, cae_vencimiento: c.cae_vencimiento?.getTime() ?? null, de_prueba: c.ambiente !== 'produccion',
+    observaciones: c.observaciones_arca, motivo: c.motivo, importe_total_centavos: c.importe_total_centavos,
+    // «categoria|mensaje», como lo deja el emisor.
+    error: error === null ? null : { categoria: error.slice(0, error.indexOf('|')), mensaje: error.slice(error.indexOf('|') + 1) },
+  });
 
   function estado() {
     requirePermiso('config.fiscal');
@@ -282,42 +296,55 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
     /** Tarea de fondo: pide lo pendiente y renueva el ticket con una hora de anticipación, para no hacerlo en el mostrador. */
     async procesar(): Promise<void> {
       const activa = leerFlag(db, 'facturacion_arca_habilitada');
-      if (pendientes() > 0) await emisorCae.procesar();
+      await emisorCae.procesar(); // también arma las notas de crédito de las ventas anuladas en otra caja
       const par = activa && ambiente() === 'homologacion' && leer('arca_cuit') ? intentar(() => secretos().par.leer()) : null;
       if (par) await conectar(par).autenticador.ticket(HORA_MS).catch((e: unknown) => { if (!(e instanceof ErrorArca)) throw e; });
     },
 
-    /** La factura de una venta. Con `esperar`, si está pendiente la pide y espera unos segundos el CAE. */
+    /** La factura de una venta y sus notas. Con `esperar`, si hay algo pendiente lo pide y espera unos segundos el CAE. */
     async factura(payload: unknown) {
       requireSession();
       const p = (payload ?? {}) as Campos;
       const ventaId = id(p['venta_id'], 'venta_id');
-      let f = facturaDe(ventaId);
-      if (f?.c.estado === 'pendiente_cae' && p['esperar'] === true) {
+      const hayPendiente = () => [facturaDe(ventaId), ...notasDe(ventaId)].some((x) => x?.c.estado === 'pendiente_cae');
+      if (p['esperar'] === true && hayPendiente()) {
         let reloj: ReturnType<typeof setTimeout> | undefined;
         const limite = new Promise<void>((listo) => { reloj = setTimeout(listo, deps.esperaMs ?? ESPERA_MOSTRADOR_MS); });
         // La primera pasada puede haber empezado antes de esta venta; la segunda ya la ve.
-        const pasadas = emisorCae.procesar().then(() => (facturaDe(ventaId)?.c.estado === 'pendiente_cae' ? emisorCae.procesar() : undefined));
+        const pasadas = emisorCae.procesar().then(() => (hayPendiente() ? emisorCae.procesar() : undefined));
         await Promise.race([pasadas.catch((e: unknown) => console.error('[arca] falló la emisión:', e)), limite]);
         clearTimeout(reloj);
-        f = facturaDe(ventaId);
       }
-      if (!f) return null;
-      const { c, error } = f;
-      return {
-        estado: c.estado, cbte_tipo: c.cbte_tipo!, punto_venta: c.punto_venta, numero: c.numero === null ? null : Number(c.numero),
-        cae: c.cae, cae_vencimiento: c.cae_vencimiento?.getTime() ?? null, de_prueba: c.ambiente !== 'produccion',
-        observaciones: c.observaciones_arca,
-        // «categoria|mensaje», como lo deja el emisor.
-        error: error === null ? null : { categoria: error.slice(0, error.indexOf('|')), mensaje: error.slice(error.indexOf('|') + 1) },
-      };
+      const f = facturaDe(ventaId);
+      return f ? { ...describir(f), venta_anulada: ventaDe(ventaId)?.estado === 'anulada', notas: notasDe(ventaId).map(describir) } : null;
     },
 
-    /** Lo que va en la factura impresa, salvo las líneas, que son de cada app. `null` si la venta no tiene una con CAE. */
+    notaDebito(payload: unknown): void {
+      const { userId } = requirePermiso('comprobante.nota_debito');
+      const p = (payload ?? {}) as Campos;
+      const ventaId = id(p['venta_id'], 'venta_id');
+      const importeCentavos = centavos(p['importe_centavos'], 'importe_centavos');
+      if (importeCentavos === 0) throw new ValidationError('importe_centavos', 'MIN:1');
+      const alicuota = ALICUOTAS_DEBITO.find((a) => a === p['alicuota']);
+      if (alicuota === undefined) throw new ValidationError('alicuota', 'ENUM');
+      const cred = (p['supervisor_credenciales'] ?? {}) as Campos;
+      crearNotaDebito(db, facturaDe(ventaId)?.c, {
+        ventaId, importeCentavos, alicuota, motivo: str(p['motivo'], 'motivo', { max: 200 }), medio: oneOf(p['medio_pago'], 'medio_pago', MEDIOS_DEBITO),
+        credenciales: { nombre_usuario: str(cred['nombre_usuario'], 'nombre_usuario'), password: str(cred['password'], 'password') },
+        cajaId: cajaGetActivaHandler(db)?.id ?? null, userId,
+      });
+    },
+
+    /**
+     * Lo que va impreso en la factura o, con `comprobante_id`, en una de sus notas; salvo las líneas de la venta, que son de
+     * cada app. `null` si no tiene CAE.
+     */
     facturaImpresa(payload: unknown): FacturaImpresa | null {
       requireSession();
-      const ventaId = id(((payload ?? {}) as Campos)['venta_id'], 'venta_id');
-      const c = facturaDe(ventaId)?.c;
+      const p = (payload ?? {}) as Campos;
+      const ventaId = id(p['venta_id'], 'venta_id');
+      const notaId = optId(p['comprobante_id'], 'comprobante_id');
+      const c = (notaId ? [facturaDe(ventaId), ...notasDe(ventaId)].find((x) => x?.c.id === notaId) : facturaDe(ventaId))?.c;
       if (c?.estado !== 'autorizado') return null;
       const dia = (d: Date) => d.toISOString().slice(0, 10); // el emisor las guarda al mediodía argentino
       const ahora = emisor();
@@ -328,10 +355,15 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
       const comprobante = {
         fecha: dia(c.fecha_emision), cae: c.cae!, numero: Number(c.numero),
       };
+      const original = c.comprobante_referencia_id ? db.select().from(schema.comprobante).where(eq(schema.comprobante.id, c.comprobante_referencia_id)).get() : undefined;
+      // Una nota de débito, y la de crédito que la anula, no llevan las líneas de la venta sino su motivo.
+      const debito = [c, original].find((x) => x?.tipo === 'nota_debito');
       const receptor = { doc_tipo: c.doc_tipo!, doc_numero: c.doc_numero! };
       return {
         ...comprobante, formato: formato(), cbte_tipo: c.cbte_tipo!, punto_venta: c.punto_venta!, cae_vencimiento: dia(c.cae_vencimiento!),
-        numero_interno: db.select({ n: schema.venta.numero_interno }).from(schema.venta).where(eq(schema.venta.id, ventaId)).get()!.n,
+        numero_interno: ventaDe(ventaId)!.numero_interno,
+        concepto: debito ? debito.motivo ?? '' : null,
+        asociado: original ? { cbte_tipo: original.cbte_tipo!, punto_venta: original.punto_venta!, numero: Number(original.numero), fecha: dia(original.fecha_emision) } : null,
         de_prueba: c.ambiente !== 'produccion',
         emisor: { ...de, condicion_iva: c.condicion_fiscal_emisor ?? '' },
         receptor: { ...receptor, nombre: c.receptor_nombre ?? '', domicilio: c.receptor_domicilio, condicion_iva: c.condicion_fiscal_receptor ?? '' },
@@ -341,7 +373,7 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
           alicuotas: db.select().from(schema.comprobante_iva).where(eq(schema.comprobante_iva.comprobante_id, c.id)).orderBy(schema.comprobante_iva.alicuota_id).all()
             .map((a) => ({ alicuota: alicuotaDeId(a.alicuota_id), baseCentavos: a.base_centavos, importeCentavos: a.importe_centavos })),
         },
-        medios_pago: db.selectDistinct({ m: schema.venta_pago.medio_pago }).from(schema.venta_pago).where(eq(schema.venta_pago.venta_id, ventaId)).all().map((x) => x.m),
+        medios_pago: debito ? cobrosDeNotas(db, ventaId).filter((x) => x.notaId === debito.id).map((x) => x.medio) : db.selectDistinct({ m: schema.venta_pago.medio_pago }).from(schema.venta_pago).where(eq(schema.venta_pago.venta_id, ventaId)).all().map((x) => x.m),
         qr: urlQrArca({
           fecha: comprobante.fecha, cuit: de.cuit, puntoVenta: c.punto_venta!, cbteTipo: c.cbte_tipo!, numero: comprobante.numero,
           totalCentavos: c.importe_total_centavos, docTipo: receptor.doc_tipo, docNumero: receptor.doc_numero, cae: comprobante.cae,
@@ -400,5 +432,6 @@ export function registerArcaHandlers(ipcMain: IpcMain, db: Db): void {
   ipcMain.handle('arca:encender', async (_e, p) => servicio().encender(p));
   ipcMain.handle('arca:factura', async (_e, p) => servicio().factura(p));
   ipcMain.handle('arca:facturaImpresa', async (_e, p) => servicio().facturaImpresa(p));
+  ipcMain.handle('arca:notaDebito', async (_e, p) => servicio().notaDebito(p));
   ipcMain.handle('arca:aviso', async () => servicio().aviso());
 }

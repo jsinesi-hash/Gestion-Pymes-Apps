@@ -1,6 +1,6 @@
 // Textos de la facturación con ARCA (ADR-162) que comparten el POS, el detalle de la venta y la configuración.
-import { datosCbteTipo } from '@ferreteria/shared';
-import type { FacturaArca } from '@core/preload';
+import { datosCbteTipo, type ClaseCbte } from '@ferreteria/shared';
+import type { ComprobanteFiscal, FacturaArca } from '@core/preload';
 
 /** Qué hacer ante cada clase de error (ErrorArca.categoria en @core/main). */
 export const QUE_HACER: Record<string, string> = {
@@ -28,13 +28,18 @@ const SIN_PEDIR: Record<string, string> = {
   IMPUESTO_INCONSISTENTE: 'un producto exento o no gravado tiene una alícuota de IVA cargada.',
 };
 
+export const CLASE_CBTE: Record<ClaseCbte, string> = { factura: 'Factura', nota_credito: 'Nota de crédito', nota_debito: 'Nota de débito' };
+
 /** «Factura B 00004-00000012». */
-export function nombreFactura(f: Pick<FacturaArca, 'cbte_tipo' | 'punto_venta' | 'numero'>): string {
-  const nombre = `Factura ${datosCbteTipo(f.cbte_tipo).letra}`;
+export function nombreFactura(f: Pick<ComprobanteFiscal, 'cbte_tipo' | 'punto_venta' | 'numero'>): string {
+  const { letra, clase } = datosCbteTipo(f.cbte_tipo);
+  const nombre = `${CLASE_CBTE[clase]} ${letra}`;
   return f.numero === null ? nombre : `${nombre} ${String(f.punto_venta).padStart(5, '0')}-${String(f.numero).padStart(8, '0')}`;
 }
 
-export function textoFactura(f: FacturaArca, pidiendo: boolean): { tono: 'ok' | 'warn' | 'danger'; texto: string; detalle?: string } {
+export function textoFactura(f: ComprobanteFiscal, pidiendo: boolean): { tono: 'ok' | 'warn' | 'danger'; texto: string; detalle?: string } {
+  const { clase } = datosCbteTipo(f.cbte_tipo);
+  const nombre = CLASE_CBTE[clase];
   switch (f.estado) {
     case 'autorizado':
       return {
@@ -42,16 +47,16 @@ export function textoFactura(f: FacturaArca, pidiendo: boolean): { tono: 'ok' | 
         detalle: `CAE ${f.cae}, vence el ${new Date(f.cae_vencimiento!).toLocaleDateString('es-AR')}.${f.observaciones ? ` ARCA observó: ${f.observaciones}` : ''}`,
       };
     case 'pendiente_cae':
-      if (pidiendo) return { tono: 'warn', texto: 'Pidiendo la factura a ARCA…' };
+      if (pidiendo) return { tono: 'warn', texto: `Pidiendo la ${nombre.toLowerCase()} a ARCA…` };
       return f.error && HAY_QUE_REVISAR.has(f.error.categoria)
-        ? { tono: 'danger', texto: 'Factura pendiente', detalle: QUE_HACER[f.error.categoria] ?? f.error.mensaje }
-        : { tono: 'warn', texto: 'Factura pendiente', detalle: 'La venta ya está registrada. La factura se pide sola cuando ARCA responda.' };
+        ? { tono: 'danger', texto: `${nombre} pendiente`, detalle: QUE_HACER[f.error.categoria] ?? f.error.mensaje }
+        : { tono: 'warn', texto: `${nombre} pendiente`, detalle: `${clase === 'factura' ? 'La venta ya está registrada. La factura' : 'Ya está registrada:'} se pide sola cuando ARCA responda.` };
     case 'rechazado': {
       const propio = SIN_PEDIR[f.observaciones?.split(':')[0] ?? ''];
-      return { tono: 'danger', texto: 'Venta sin factura', detalle: propio ? `No se pudo pedir: ${propio}` : `ARCA la rechazó: ${f.observaciones ?? 'sin motivo'}` };
+      return { tono: 'danger', texto: clase === 'factura' ? 'Venta sin factura' : `${nombre} rechazada`, detalle: propio ? `No se pudo pedir: ${propio}` : `ARCA la rechazó: ${f.observaciones ?? 'sin motivo'}` };
     }
     default:
-      return { tono: 'warn', texto: 'Factura anulada' };
+      return { tono: 'warn', texto: `${nombre} anulada` };
   }
 }
 

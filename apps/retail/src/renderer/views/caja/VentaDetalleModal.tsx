@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useAuth, AnulacionModal, FacturaVenta, facturaDeVentaHtml, leyendaTicket, traducirError, useFacturaVenta, bridge, Modal } from '@core/ui';
+import { useAuth, AnulacionModal, FacturaVenta, NotaDebitoModal, facturaDeVentaHtml, leyendaTicket, traducirError, useFacturaVenta, bridge, Modal } from '@core/ui';
 import { GenerarRemitoModal } from '../remitos/GenerarRemitoModal';
 import { ticketDesdeVentaRetail } from '../pos/ticketRetail';
 import { useRemitosHabilitado } from '../../hooks/useRemitos';
@@ -71,7 +71,9 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
   const [anulada, setAnulada] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [errorImpresion, setErrorImpresion] = useState<string | null>(null);
-  const factura = useFacturaVenta(ventaId);
+  const [debitando, setDebitando] = useState(false);
+  const [recarga, setRecarga] = useState(0);
+  const factura = useFacturaVenta(ventaId, recarga);
   const conFactura = factura.factura?.estado === 'autorizado' && !anulada;
 
 
@@ -86,14 +88,14 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
       .finally(() => setLoading(false));
   }, [ventaId]);
 
-  async function handleImprimir() {
+  async function handleImprimir(comprobanteId?: string) {
     if (!data) return;
     setPrinting(true); setErrorImpresion(null);
     try {
       let html: string;
       try {
-        html = conFactura
-          ? await facturaDeVentaHtml(ventaId, ticketDesdeVentaRetail(data, '').items)
+        html = conFactura || comprobanteId
+          ? await facturaDeVentaHtml(ventaId, ticketDesdeVentaRetail(data, '').items, comprobanteId)
           : buildTicketHtml(data.venta, data.detalles, leyendaTicket(factura.factura));
       } catch (e) { setErrorImpresion(traducirError(e).mensaje); return; }
       await bridge().catalogo.print.html(html);
@@ -106,7 +108,7 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
 
   if (loading) {
     return (
-      <Modal ariaLabel="Cargando venta" ancho={640} onClose={onClose} bloqueado={showRemito || showAnulacion}>
+      <Modal ariaLabel="Cargando venta" ancho={640} onClose={onClose} bloqueado={showRemito || showAnulacion || debitando}>
         <div className="modal-body" style={{ textAlign: 'center', padding: '2rem' }}>Cargando…</div>
       </Modal>
     );
@@ -114,7 +116,7 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
 
   if (error || !data) {
     return (
-      <Modal ariaLabel="Detalle de venta" ancho={640} onClose={onClose} bloqueado={showRemito || showAnulacion}>
+      <Modal ariaLabel="Detalle de venta" ancho={640} onClose={onClose} bloqueado={showRemito || showAnulacion || debitando}>
         <div className="modal-header"><span className="modal-title">Detalle de venta</span></div>
         <div className="modal-body"><div className="alert-danger">{error ?? 'Error desconocido'}</div></div>
         <div className="modal-footer">
@@ -134,7 +136,7 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
     <>
       {/* `bloqueado` mientras un hijo (remito/anulación) está abierto encima: un solo Escape
           cierra solo el modal de arriba. */}
-      <Modal ariaLabel="Detalle de venta" ancho={640} onClose={onClose} bloqueado={showRemito || showAnulacion} style={{ maxHeight: '90vh', overflow: 'auto' }}>
+      <Modal ariaLabel="Detalle de venta" ancho={640} onClose={onClose} bloqueado={showRemito || showAnulacion || debitando} style={{ maxHeight: '90vh', overflow: 'auto' }}>
         <div className="modal-header">
           <div>
             <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.1em', color: 'var(--ink-3)', fontWeight: 700 }}>
@@ -158,7 +160,7 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
         </div>
 
         <div className="modal-body">
-          {!anulada && <FacturaVenta {...factura} />}
+          <FacturaVenta {...factura} onImprimir={handleImprimir} />
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
             <div className="card" style={{ padding: 'var(--pad)' }}>
               <div className="shift-label">Comprobante</div>
@@ -226,13 +228,16 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
           {avisoRemito && (
             <span className="text-muted text-sm" style={{ marginRight: 'auto' }}>{avisoRemito}</span>
           )}
-          <button type="button" className="btn-secondary" onClick={handleImprimir} disabled={printing}>
+          <button type="button" className="btn-secondary" onClick={() => handleImprimir()} disabled={printing}>
             {printing ? 'Abriendo...' : conFactura ? 'Imprimir factura' : 'Reimprimir'}
           </button>
           {puedeRemitir && (
             <button type="button" className="btn-secondary" onClick={() => setShowRemito(true)}>
               Generar remito
             </button>
+          )}
+          {can('comprobante.nota_debito') && factura.factura?.estado === 'autorizado' && !factura.factura.venta_anulada && (
+            <button type="button" className="btn-secondary" onClick={() => setDebitando(true)}>Nota de débito</button>
           )}
           {puedeAnular && (
             <button type="button" className="btn-danger" onClick={() => setShowAnulacion(true)}>
@@ -250,10 +255,19 @@ export function VentaDetalleModal({ ventaId, onClose, onAnulada }: Readonly<Prop
         />
       )}
 
+      {debitando && (
+        <NotaDebitoModal
+          ventaId={ventaId}
+          conIva={![11, 12, 13].includes(factura.factura?.cbte_tipo ?? 0)}
+          onSuccess={() => { setDebitando(false); setRecarga((n) => n + 1); }}
+          onCancel={() => setDebitando(false)}
+        />
+      )}
+
       {showAnulacion && (
         <AnulacionModal
           ventaId={venta.id}
-          onSuccess={() => { setAnulada(true); setShowAnulacion(false); onAnulada(); }}
+          onSuccess={() => { setAnulada(true); setRecarga((n) => n + 1); setShowAnulacion(false); onAnulada(); }}
           onCancel={() => setShowAnulacion(false)}
         />
       )}

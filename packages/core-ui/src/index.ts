@@ -77,6 +77,7 @@ export { RestoreWizard } from './views/config/RestoreWizard';
 export { TicketModal } from './views/venta/TicketModal';
 export { FacturaVenta, useFacturaVenta } from './views/venta/FacturaVenta';
 export { facturaDeVentaHtml } from './views/venta/facturaHtml';
+export { NotaDebitoModal } from './views/venta/NotaDebitoModal';
 export { leyendaTicket } from './lib/facturaArca';
 export { buildTicketHtml, formatPesos, etiquetaMedio } from './views/venta/ticketHtml';
 export { AnulacionModal } from './views/venta/AnulacionModal';
