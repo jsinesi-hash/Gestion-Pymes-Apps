@@ -5641,8 +5641,10 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 **Consecuencias.**
 - **La carpeta que el usuario creyó guardar no se puede recuperar.** Después de actualizar, `backup_destino_local` está vacía y el backup automático sigue sin correr hasta que alguien entre a la pantalla y guarde. Las notas de la versión lo tienen que decir.
-- **Límite conocido, también en Retail:** con la carpeta vacía, la pantalla muestra la carpeta por defecto como si estuviera elegida y la casilla del backup automático marcada, pero no hay copia al cerrar hasta guardar.
+- **Límite conocido, también en Retail (resuelto, ver la nota):** con la carpeta vacía, la pantalla muestra la carpeta por defecto como si estuviera elegida y la casilla del backup automático marcada, pero no hay copia al cerrar hasta guardar.
 
 **Alternativas descartadas.** Que `parametros:set` cree la clave que falta (rompe la regla de no crear claves desde la interfaz). Sembrar una carpeta por defecto (cambia el comportamiento de fábrica y deja la copia en el mismo disco que la base).
 
 **Verificación.** En la app, con datos aislados y por el menú. Antes: guardar, reabrir y encontrar los valores de fábrica; cerrar la caja y no tener copia. Después, sobre esa misma base ya actualizada: la carpeta y los cuatro números siguen al reabrir, y al cerrar la caja aparece el archivo `auto` en la carpeta y en la lista. Suite de Elaborados completa en verde (231 tests del renderer y 295 del main, más el typecheck).
+
+**Nota (2026-12-23) — aviso de carpeta sin guardar, en las dos apps.** La pantalla guarda aparte lo que está en la base y lo que muestra el campo. Con el backup automático marcado y sin carpeta guardada, avisa: «El backup automático no está activo: guardá la carpeta destino.». El aviso se va al guardar o al elegir una carpeta con «Examinar…», y no aparece si el backup automático está desmarcado. Los errores al guardar ahora se muestran: «Examinar…» los callaba y «Guardar configuración» no los atrapaba. No cambian los valores de fábrica ni se siembra una carpeta. **Verificado** en Retail y Elaborados, con datos aislados y por el menú: base nueva con aviso, guardar, aviso fuera, y sigue fuera al volver a entrar. **Abierto:** avisar también fuera de esta pantalla, por ejemplo al cerrar la caja; lo decide el usuario.
