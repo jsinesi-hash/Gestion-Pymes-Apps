@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-23 (**Servicios · PR2 — Empleados, horarios y recursos** (ADR-163) — rama `feat/servicios-pr2-equipo`: menú Equipo con empleados (usuario opcional, comisión, color), horario semanal con horario cortado, ausencias por días o por horas, feriados y recursos. Permiso `empleado.gestionar`, solo Supervisor. → siguiente: PR3, servicios.)
+**Última actualización:** 2026-12-23 (**Servicios · PR3 — Catálogo de servicios** (ADR-163) — rama `feat/servicios-pr3-servicios`: menú Servicios con el catálogo (precio o «a confirmar», impuesto, recurso que ocupa y duración en partes, con esperas en las que el empleado queda libre) y sus categorías. En Equipo → Empleados se marca qué hace cada uno, con precio, duración o comisión propios. Permiso `servicio.gestionar`, solo Supervisor. → siguiente: PR4, turnos.)
+
+**Anterior:** 2026-12-23 (**Servicios · PR2 — Empleados, horarios y recursos** (ADR-163) — rama `feat/servicios-pr2-equipo`: menú Equipo con empleados (usuario opcional, comisión, color), horario semanal con horario cortado, ausencias por días o por horas, feriados y recursos. Permiso `empleado.gestionar`, solo Supervisor. → siguiente: PR3, servicios.)
 
 **Anterior:** 2026-12-23 (**Servicios · PR1 — La app arranca** (ADR-163) — rama `feat/servicios-pr1-app-base`: tercera app del monorepo, `apps/servicios`, para negocios que venden tiempo de una persona. Primer cliente: un centro de estética. Una sola PC, sin internet. Este PR trae la base que ya da el núcleo (ingreso, clientes, caja, cuenta corriente, usuarios, backup y correo) y el rol PROFESIONAL. Plan de 12 PRs aprobado. → siguiente: PR2, empleados, horarios y recursos.)
 
@@ -305,7 +307,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 - ~~Elaborados E4 — gestión~~: **hecho** (ADR-102…106, 112). La «deuda previa» del traspaso se auditó en ADR-144: las cinco entradas ya estaban resueltas.
 - **Corte multi-rubro, Fases 3 y 4** (ADR-091): capa de perfiles de rubro data-driven; guía "cómo nace una app de familia" + reframe de docs + numeración de ADR. La tercera familia, Servicios, ya tiene diseño (ADR-163).
 - **Fase online (R4)**: análisis en `docs/Revisiones/2026-11-16-analisis-fase-online.md` e índice en `docs/Roadmap-fase-online-referencias.md`. F0 completa: ADR-149 a 156 aceptados. Próximo: plan de F1 (preparación local, en 1.x). F1 (preparación local) en 1.x; multi-terminal en 2.0.0.
-- **Servicios 1.0.0** (ADR-163): tercera app, para un centro de estética; después veterinaria, gimnasio y taller mecánico. Plan de 12 PRs aprobado (2026-12-22); PR1 y PR2 hechos. Segunda entrega: paquetes de sesiones y turnos fijos.
+- **Servicios 1.0.0** (ADR-163): tercera app, para un centro de estética; después veterinaria, gimnasio y taller mecánico. Plan de 12 PRs aprobado (2026-12-22); PR1 a PR3 hechos. Segunda entrega: paquetes de sesiones y turnos fijos.
 - **R2 fiscal** (Retail 2.2.0 y Elaborados 2.1.0): facturación ARCA en cada caja (ADR-013, ADR-162), CAE, facturas y notas A/B/C. Plan de 8 PRs aprobado (2026-12-22); PR1 a PR8 hechos; falta la primera factura real, con CUIT inscripto y certificado de producción, y publicar las versiones. La interfaz B1 (`ComprobantePayload`, ADR-097) ya existe con el ticket interno como consumidor.
 - **Elaborados, próxima versión:** incluye el arreglo del backup (ADR-164). En las notas hay que pedir que se vuelva a guardar Sistema → Backup/Restore.
 - **R3** restante: CCteProv diferida (ADR-019), comprobantes de compra (tabla existe, sin UI)
@@ -427,7 +429,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 160 | Época del hub: las cajas detectan una restauración, reenvían todo lo que tienen (cada fila con su caja de origen) y siguen trabajando; la restauración trae del hub previo cajas, bloques y turno | Aceptado — implementado (PR1 hub, PR2 caja) |
 | 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — implementado (PR1 a PR5; servidor real sin verificar) |
 | 162 | R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), replicando el flujo de Afip SDK sin depender de él | Aceptado — implementado (PR1 a PR8); producción sin estrenar |
-| 163 | Familia Servicios (`apps/servicios`): turnos, empleados y comisiones; una sola PC en la 1.0; un rubro es un conjunto de módulos encendidos | Aceptado; en implementación (PR1 y PR2 hechos) |
+| 163 | Familia Servicios (`apps/servicios`): turnos, empleados y comisiones; una sola PC en la 1.0; un rubro es un conjunto de módulos encendidos | Aceptado; en implementación (PR1 a PR3 hechos) |
 | 164 | Elaborados siembra las claves del backup; un test compara las claves que escribe la pantalla con las sembradas. La pantalla y el cierre de caja avisan si la carpeta no está guardada | Aceptado — implementado (sin publicar) |
 | 165 | El runner de tests del main exige constancia de que vitest terminó; runner único en `scripts/` | Aceptado — implementado |
 
@@ -490,6 +492,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-23` — **Servicios · PR3: catálogo de servicios (ADR-163)** (rama `feat/servicios-pr3-servicios`). Tablas `categoria_servicio`, `servicio`, `servicio_tramo` y `empleado_servicio` (migración `0003_adr163_servicios`), handlers en `ipc/catalogo.ts` y pantallas en `views/servicios`. `common/servicios.ts` calcula precio, duración y comisión de un servicio según quién lo hace; los turnos (PR4) usan lo mismo.
 - `2026-12-23` — **Servicios · PR2: empleados, horarios y recursos (ADR-163)** (rama `feat/servicios-pr2-equipo`). Tablas `empleado`, `empleado_horario`, `empleado_ausencia`, `feriado` y `recurso` (migración `0002_adr163_equipo`), handlers en `ipc/equipo.ts` y pantallas en `views/equipo`. `common/horarios.ts` revisa las franjas en la pantalla y en el main.
 - `2026-12-22` — **Servicios · PR1: la app arranca (ADR-163)** (rama `feat/servicios-pr1-app-base`). `apps/servicios` (`servicios-client`, `servicios.db`, `window.servicios`) solo con lo que da el núcleo. `runSeed` acepta roles de fábrica por app (`roles`). Impuestos y Consumidor Final pasan de Elaborados a `@core/main` (`seed/base.ts`). Las claves de configuración que ofrece la app están todas sembradas y un test lo comprueba: `parametros:set` ignora sin avisar una clave que no existe. Corregido en las tres apps: editar un cliente no guardaba el documento. **Hallazgo, sin corregir acá:** Elaborados nunca sembró las claves `backup_*`.
 - `2026-12-23` — **Backup: aviso de carpeta sin guardar (ADR-164)** (rama `fix/aviso-carpeta-backup`). `ConfigBackupRestore` (`@core/ui`) distingue la carpeta guardada de la propuesta y avisa mientras el backup automático esté marcado sin carpeta guardada. «Examinar…» ya no calla un error al guardar, y «Guardar configuración» lo muestra. El cierre de caja avisa lo mismo (`AvisoBackupInactivo`, pedido por el usuario) y deja cerrar igual. Valores de fábrica sin cambios. Verificado en las dos apps, por el menú y con datos aislados.

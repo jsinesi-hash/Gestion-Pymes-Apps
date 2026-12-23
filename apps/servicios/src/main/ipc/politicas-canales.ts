@@ -19,4 +19,14 @@ export const POLITICAS_CANALES_SERVICIOS: PoliticasCanales = {
   'recurso:list': 'permiso:empleado.gestionar',
   'recurso:guardar': 'permiso:empleado.gestionar',
   'recurso:activar': 'permiso:empleado.gestionar',
+  'empleado:servicios': 'permiso:empleado.gestionar',
+  'empleado:guardarServicios': 'permiso:empleado.gestionar',
+
+  'categoriaServicio:list': 'permiso:servicio.gestionar',
+  'categoriaServicio:guardar': 'permiso:servicio.gestionar',
+  'categoriaServicio:activar': 'permiso:servicio.gestionar',
+  'servicio:list': 'permiso:servicio.gestionar',
+  'servicio:impuestos': 'permiso:servicio.gestionar',
+  'servicio:guardar': 'permiso:servicio.gestionar',
+  'servicio:activar': 'permiso:servicio.gestionar',
 };

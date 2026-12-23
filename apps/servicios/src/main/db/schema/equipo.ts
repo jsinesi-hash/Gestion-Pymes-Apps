@@ -1,18 +1,6 @@
 import { sqliteTable, text, integer, real, index } from 'drizzle-orm/sqlite-core';
 import { usuario } from '@core/db';
-
-const auditoria = () => ({
-  usuario_creacion_id: text('usuario_creacion_id').notNull(),
-  fecha_creacion: integer('fecha_creacion', { mode: 'timestamp' }).notNull(),
-  usuario_modificacion_id: text('usuario_modificacion_id'),
-  fecha_actualizacion: integer('fecha_actualizacion', { mode: 'timestamp' }),
-});
-const sync = () => ({
-  version: integer('version').notNull().default(1),
-  origin_id: text('origin_id').notNull(),
-  sync_state: text('sync_state', { enum: ['pending', 'synced', 'conflict'] }).notNull().default('pending'),
-  updated_at: integer('updated_at', { mode: 'timestamp' }).notNull(),
-});
+import { auditoria, sync } from './columnas';
 
 /**
  * Quien atiende. Existe aparte del usuario: puede no entrar al sistema. Un usuario es de un solo empleado activo

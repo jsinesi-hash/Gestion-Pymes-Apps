@@ -35,6 +35,16 @@ export const NAV_SERVICIOS: NavGroup[] = [
     ],
   },
   {
+    key: 'servicios',
+    label: 'Servicios',
+    icon: I('M4 4h7l9 9-7 7-9-9zM8 8h.01'),
+    permiso: 'servicio.gestionar',
+    items: [
+      { label: 'Catálogo', to: '/servicios/catalogo', icon: I('M4 4h7l9 9-7 7-9-9zM8 8h.01'), permiso: 'servicio.gestionar' },
+      { label: 'Categorías', to: '/servicios/categorias', icon: I('M4 6h16M4 12h16M4 18h10'), permiso: 'servicio.gestionar' },
+    ],
+  },
+  {
     key: 'equipo',
     label: 'Equipo',
     icon: I('M4 7h16v13H4zM9 7V4h6v3M4 12h16'),

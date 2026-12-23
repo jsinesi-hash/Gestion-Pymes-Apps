@@ -14,6 +14,8 @@ export function canalesServicios(invoke: Invoke) {
       ausencias: (p: { empleado_id: string }) => invoke('empleado:ausencias', p),
       guardarAusencia: (p: unknown) => invoke('empleado:guardarAusencia', p),
       eliminarAusencia: (p: { id: string }) => invoke('empleado:eliminarAusencia', p),
+      servicios: (p: { empleado_id: string }) => invoke('empleado:servicios', p),
+      guardarServicios: (p: unknown) => invoke('empleado:guardarServicios', p),
     },
     feriado: {
       list: () => invoke('feriado:list'),
@@ -24,6 +26,17 @@ export function canalesServicios(invoke: Invoke) {
       list: () => invoke('recurso:list'),
       guardar: (p: unknown) => invoke('recurso:guardar', p),
       activar: (p: { id: string; activo: boolean }) => invoke('recurso:activar', p),
+    },
+    categoriaServicio: {
+      list: () => invoke('categoriaServicio:list'),
+      guardar: (p: unknown) => invoke('categoriaServicio:guardar', p),
+      activar: (p: { id: string; activo: boolean }) => invoke('categoriaServicio:activar', p),
+    },
+    servicio: {
+      list: () => invoke('servicio:list'),
+      impuestos: () => invoke('servicio:impuestos'),
+      guardar: (p: unknown) => invoke('servicio:guardar', p),
+      activar: (p: { id: string; activo: boolean }) => invoke('servicio:activar', p),
     },
   };
 }
