@@ -4,6 +4,8 @@ export const CRUMBS_SERVICIOS: Seccion[] = [
   { grupo: 'Caja', base: '/caja', baseLabel: 'Caja' },
   { grupo: 'Clientes', base: '/clientes', baseLabel: 'Clientes' },
   { grupo: 'Clientes', base: '/credito', baseLabel: 'Cuentas corrientes' },
+  { grupo: 'Servicios', base: '/servicios/catalogo', baseLabel: 'Catálogo' },
+  { grupo: 'Servicios', base: '/servicios/categorias', baseLabel: 'Categorías' },
   { grupo: 'Equipo', base: '/equipo/empleados', baseLabel: 'Empleados' },
   { grupo: 'Equipo', base: '/equipo/recursos', baseLabel: 'Recursos' },
   { grupo: 'Equipo', base: '/equipo/feriados', baseLabel: 'Feriados' },

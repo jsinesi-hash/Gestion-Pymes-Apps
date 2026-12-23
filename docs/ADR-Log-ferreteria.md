@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 y PR2 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR3 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5697,6 +5697,15 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Pendiente:** la baja no revisa turnos futuros (PR4). Los módulos que se encienden (`recursos_habilitados` y demás) se suman cuando un segundo rubro los necesite: hoy Recursos se ve siempre.
 
 **Verificación (PR2).** En la app, sobre la base que dejó el PR1: se actualizó sola, con su copia previa. Por el menú: dos empleados, uno con usuario; horario cortado de lunes a viernes, con el aviso de franjas que se pisan; vacaciones y una ausencia de dos horas; baja y reactivación; feriado repetido rechazado; una cabina. Un OPERADOR no ve Equipo y el main le rechaza el canal. **Sin probar:** la app empaquetada.
+
+**Implementación (PR3, 2026-12-23): catálogo de servicios.**
+- **Un servicio es una lista de partes** (`servicio_tramo`), cada una con sus minutos y con si ocupa al empleado y al recurso. La duración es la suma y no se guarda. Con una sola parte la pantalla no pregunta nada: atiende el empleado y ocupa el recurso.
+- **Las excepciones por empleado son tres datos independientes** (`empleado_servicio`): precio, duración en % y comisión. `null` usa el general; cero es cero. La duración se ajusta parte por parte, en minutos enteros.
+- **«Precio a confirmar» guarda 0** y las cuentas lo devuelven como `null`, para que nadie cobre cero sin querer. Un precio propio del empleado lo reemplaza.
+- **Quién hace cada servicio se marca desde el empleado**, no desde el servicio: son pocos empleados y muchos servicios. Un servicio nuevo no lo hace nadie hasta marcarlo, y el catálogo lo avisa.
+- **Bajas:** una categoría con servicios activos no se da de baja. Un servicio dado de baja conserva quién lo hacía, y si su categoría ya no está, al reactivarlo queda sin categoría.
+
+**Verificación (PR3).** En la app, sobre la base del PR2: se actualizó sola, con su copia previa. Por el menú: dos categorías; un servicio en cabina con espera y otro con precio a confirmar; nombre repetido rechazado; precio, duración y comisión propios que siguen al reabrir; baja y reactivación. Un OPERADOR no ve Servicios y el main le rechaza los canales. **Sin probar:** la app empaquetada.
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
 

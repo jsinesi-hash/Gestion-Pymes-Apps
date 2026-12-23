@@ -10,6 +10,10 @@ export const REGISTRO_SYNC_SERVICIOS: RegistroSync = {
   empleado_ausencia: { tipo: 'maestro' },
   feriado: { tipo: 'maestro' },
   recurso: { tipo: 'maestro' },
+  categoria_servicio: { tipo: 'maestro' },
+  servicio: { tipo: 'maestro' },
+  servicio_tramo: { tipo: 'maestro' },
+  empleado_servicio: { tipo: 'maestro' },
 };
 
 /** Registro completo de Servicios: núcleo + app. */

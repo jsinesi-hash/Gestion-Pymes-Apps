@@ -54,6 +54,7 @@ export const ETIQUETA_PERMISO: Record<string, string> = {
   'produccion.anular': 'Anular producciones',
   // Servicios (ADR-163).
   'empleado.gestionar': 'Gestionar empleados, horarios, feriados y recursos',
+  'servicio.gestionar': 'Gestionar servicios, precios y categorías',
 };
 
 /** Etiqueta legible de un código de permiso; si no está mapeado, cae al código tal cual. */

@@ -1,21 +1,12 @@
 import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import type { IpcMain } from 'electron';
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { generateId } from '@ferreteria/shared';
 import {
-  ValidationError, arr, bool, getOriginId, id as vId, int, num, oneOf, optId, optStr, requirePermission, requireSession, str,
+  ValidationError, arr, bool, id as vId, int, num, oneOf, optId, optStr, requirePermission, requireSession, str,
 } from '@core/main';
 import { MINUTOS_DIA, esFecha, revisarFranjas } from '../../common/horarios';
 import * as schema from '../db/schema';
-
-type Db = BetterSQLite3Database<typeof schema>;
-type Datos = Record<string, unknown>;
-
-const datos = (payload: unknown) => (payload ?? {}) as Datos;
-const alta = (now: Date) => ({ version: 1, origin_id: getOriginId(), sync_state: 'pending' as const, updated_at: now });
-const cambio = (version: number, now: Date) => ({ version: version + 1, sync_state: 'pending' as const, updated_at: now });
-const creado = (usuarioId: string, now: Date) => ({ usuario_creacion_id: usuarioId, fecha_creacion: now });
-const modificado = (usuarioId: string, now: Date) => ({ usuario_modificacion_id: usuarioId, fecha_actualizacion: now });
+import { alta, cambio, creado, datos, exigirNombreLibre, existe, modificado, type Db } from './comun';
 
 function fecha(v: unknown, campo: string): string {
   const s = str(v, campo);
@@ -23,10 +14,6 @@ function fecha(v: unknown, campo: string): string {
   return s;
 }
 const minutos = (v: unknown, campo: string) => int(v, campo, { min: 0, max: MINUTOS_DIA });
-const existe = <T>(fila: T | undefined): T => {
-  if (!fila) throw new Error('NOT_FOUND');
-  return fila;
-};
 
 // ── Empleados ────────────────────────────────────────────────────────────────
 
@@ -254,13 +241,10 @@ export function recursoListHandler(db: Db) {
   return db.select({ id: r.id, nombre: r.nombre, tipo: r.tipo, activo: r.activo }).from(r).orderBy(asc(r.nombre)).all();
 }
 
-function exigirNombreLibre(db: Db, nombre: string, recursoId: string): void {
-  const r = schema.recurso;
-  // En JS y no con lower(): el de SQLite no pasa a minúscula las letras con acento.
-  const repetido = db.select().from(r).where(and(eq(r.activo, true), ne(r.id, recursoId))).all()
-    .some((x) => x.nombre.toLowerCase() === nombre.toLowerCase());
-  if (repetido) throw new Error('RECURSO_REPETIDO');
-}
+const exigirRecursoLibre = (db: Db, nombre: string, id: string) =>
+  exigirNombreLibre(
+    db.select().from(schema.recurso).where(and(eq(schema.recurso.activo, true), ne(schema.recurso.id, id))).all(), nombre, 'RECURSO_REPETIDO',
+  );
 
 export function recursoGuardarHandler(db: Db, payload: unknown): { id: string } {
   const s = requireSession();
@@ -275,7 +259,7 @@ export function recursoGuardarHandler(db: Db, payload: unknown): { id: string } 
   const now = new Date();
   db.transaction((tx) => {
     const previo = editado ? existe(tx.select().from(r).where(eq(r.id, id)).get()) : null;
-    if (previo?.activo ?? true) exigirNombreLibre(tx, valores.nombre, id);
+    if (previo?.activo ?? true) exigirRecursoLibre(tx, valores.nombre, id);
     if (previo) {
       tx.update(r).set({ ...valores, ...modificado(s.userId, now), ...cambio(previo.version, now) }).where(eq(r.id, id)).run();
     } else {
@@ -294,7 +278,7 @@ export function recursoActivarHandler(db: Db, payload: unknown): void {
   const now = new Date();
   db.transaction((tx) => {
     const previo = existe(tx.select().from(r).where(eq(r.id, id)).get());
-    if (activo) exigirNombreLibre(tx, previo.nombre, id);
+    if (activo) exigirRecursoLibre(tx, previo.nombre, id);
     tx.update(r).set({ activo, ...modificado(s.userId, now), ...cambio(previo.version, now) }).where(eq(r.id, id)).run();
   });
 }

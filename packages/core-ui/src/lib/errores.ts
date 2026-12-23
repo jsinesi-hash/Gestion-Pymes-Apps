@@ -272,6 +272,14 @@ const CODIGOS: Record<string, Formateador> = {
   AUSENCIA_HORAS_UN_DIA: msg('Una ausencia por horas tiene que ser de un solo día.'),
   FERIADO_REPETIDO: msg('Ya hay un feriado cargado en esa fecha.'),
   RECURSO_REPETIDO: msg('Ya hay un recurso activo con ese nombre.'),
+  CATEGORIA_REPETIDA: msg('Ya hay una categoría activa con ese nombre.'),
+  CATEGORIA_CON_SERVICIOS: a => ({ mensaje: `Esa categoría tiene ${a[0] === '1' ? '1 servicio activo' : `${a[0] ?? 'varios'} servicios activos`}. Cambialos de categoría o dalos de baja primero.` }),
+  CATEGORIA_INACTIVA: msg('Esa categoría está dada de baja. Elegí otra.'),
+  SERVICIO_REPETIDO: msg('Ya hay un servicio activo con ese nombre.'),
+  SERVICIO_SIN_DURACION: msg('Cada parte del servicio tiene que durar al menos un minuto.'),
+  SERVICIO_MUY_LARGO: msg('Un servicio no puede durar más de un día.'),
+  SERVICIO_SIN_ATENCION: msg('Marcá en qué parte del servicio atiende el empleado.'),
+  SERVICIO_RECURSO_SIN_USO: msg('Marcá en qué parte del servicio se usa la cabina, el equipo o el box, o elegí «Ninguno».'),
   OC_NO_EMITIDA: msg('La orden de compra no está emitida.'),
 };
 

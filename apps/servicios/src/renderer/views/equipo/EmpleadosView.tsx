@@ -5,8 +5,9 @@ import { listarEmpleados, type Empleado } from './api';
 import { AusenciasModal } from './AusenciasModal';
 import { EmpleadoModal } from './EmpleadoModal';
 import { HorarioModal } from './HorarioModal';
+import { ServiciosEmpleadoModal } from './ServiciosEmpleadoModal';
 
-type Abierto = { que: 'datos'; empleado: Empleado | null } | { que: 'horario' | 'ausencias'; empleado: Empleado };
+type Abierto = { que: 'datos'; empleado: Empleado | null } | { que: 'servicios' | 'horario' | 'ausencias'; empleado: Empleado };
 
 export function EmpleadosView() {
   const toast = useToast();
@@ -60,6 +61,7 @@ export function EmpleadosView() {
                   <button className="btn-secondary btn-sm" onClick={() => setAbierto({ que: 'datos', empleado: e })}>Editar</button>{' '}
                   {e.activo && (
                     <>
+                      <button className="btn-secondary btn-sm" onClick={() => setAbierto({ que: 'servicios', empleado: e })}>Servicios</button>{' '}
                       <button className="btn-secondary btn-sm" onClick={() => setAbierto({ que: 'horario', empleado: e })}>Horario</button>{' '}
                       <button className="btn-secondary btn-sm" onClick={() => setAbierto({ que: 'ausencias', empleado: e })}>Ausencias</button>{' '}
                     </>
@@ -72,6 +74,7 @@ export function EmpleadosView() {
         </table>
       </div>
       {abierto?.que === 'datos' && <EmpleadoModal empleado={abierto.empleado} usados={(datos ?? []).filter((e) => e.activo)} onClose={cerrar} onGuardado={recargar} />}
+      {abierto?.que === 'servicios' && <ServiciosEmpleadoModal empleado={abierto.empleado} onClose={cerrar} />}
       {abierto?.que === 'horario' && <HorarioModal empleado={abierto.empleado} onClose={cerrar} />}
       {abierto?.que === 'ausencias' && <AusenciasModal empleado={abierto.empleado} onClose={cerrar} />}
     </div>

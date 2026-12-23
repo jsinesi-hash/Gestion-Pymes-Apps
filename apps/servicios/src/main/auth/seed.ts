@@ -4,6 +4,8 @@ import type { PermisoDef, SeedAuthOpts } from '@core/main';
 export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [
   // Empleados con sus horarios y ausencias, feriados y recursos. Solo Supervisor.
   { codigo: 'empleado.gestionar', modulo: 'equipo' },
+  // Catálogo de servicios y sus categorías, con los precios. Solo Supervisor.
+  { codigo: 'servicio.gestionar', modulo: 'servicios' },
 ];
 
 export const OPERADOR_PERMISOS_SERVICIOS: readonly string[] = [];
