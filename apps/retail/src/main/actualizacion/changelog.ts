@@ -9,6 +9,16 @@ export interface NotasVersion {
  * Al preparar un release nuevo, agregar acá la entrada de esa versión.
  */
 export const CHANGELOG: Record<string, NotasVersion> = {
+  '2.2.0': {
+    titulo: 'Novedades de la versión 2.2.0',
+    notas: [
+      'Facturación electrónica con ARCA: cada caja pide el CAE de sus facturas A, B o C al vender. Sin internet la venta se cobra igual con ticket interno y la factura sale sola después.',
+      'Al anular una venta facturada sale su nota de crédito. Un Supervisor también puede emitir notas de débito desde el detalle de la venta.',
+      'Impresión de facturas y notas con su código QR, en rollo de 80 mm o en hoja A4.',
+      'Pantalla de Comprobantes: buscar, exportar, volver a pedir los rechazados y facturar ventas que quedaron sin factura.',
+      'Viene apagada. Se configura en Sistema → Facturación ARCA, con un certificado y un punto de venta por caja, y tiene un ambiente de pruebas. Si hay varias cajas, conviene actualizarlas todas antes de encenderla.',
+    ],
+  },
   '2.1.0': {
     titulo: 'Novedades de la versión 2.1.0',
     notas: [

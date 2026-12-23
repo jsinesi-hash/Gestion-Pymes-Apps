@@ -38,6 +38,33 @@ describe('ConfigFacturacion', () => {
     expect(await screen.findByText(/ambiente de pruebas de ARCA.*no tienen validez fiscal/)).toBeInTheDocument();
   });
 
+  it('pasa a producción solo si se confirma, y lo dice', async () => {
+    const cambiarAmbiente = vi.fn(async ({ ambiente }: { ambiente: EstadoArca['ambiente'] }) => ({ ...vacio, emisor, ambiente }));
+    montar({ ...vacio, emisor }, { cambiarAmbiente });
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Pasar a producción' }));
+    expect(cambiarAmbiente).not.toHaveBeenCalled();
+    clic('Pasar a producción');
+    expect(await screen.findByText(/tienen validez fiscal/)).toHaveTextContent('Conectada a ARCA en producción');
+    expect(confirmar.mock.calls[0]![0]).toContain('validez fiscal');
+    expect(screen.queryByText(/ambiente de pruebas/)).toBeNull();
+    clic('Volver a pruebas');
+    await waitFor(() => expect(cambiarAmbiente).toHaveBeenLastCalledWith({ ambiente: 'homologacion' }));
+  });
+
+  it('con el simulador no ofrece producción', async () => {
+    montar({ ...vacio, simulador: true });
+    await screen.findByText(/simulador local/);
+    expect(screen.queryByRole('button', { name: 'Pasar a producción' })).toBeNull();
+  });
+
+  it('con un pedido hecho acá, no ofrece importar una clave', async () => {
+    montar(conPedido);
+    await screen.findByLabelText('Certificado');
+    expect(screen.getByText(/La clave privada ya está guardada en esta PC/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/con su clave privada/)).toBeNull();
+  });
+
   it('dice qué falta para encender y no deja', async () => {
     montar(vacio);
     expect(await screen.findByText('Para encenderlo falta: CUIT, certificado vigente.')).toBeInTheDocument();
@@ -122,7 +149,7 @@ describe('ConfigFacturacion', () => {
   it('importa un par con su clave, y la clave no queda en pantalla', async () => {
     const cargarCertificado = vi.fn().mockResolvedValue({ ...vacio, emisor, certificado });
     montar({ ...vacio, emisor }, { cargarCertificado });
-    fireEvent.click(await screen.findByLabelText('Ya tengo un certificado con su clave privada'));
+    fireEvent.click(await screen.findByLabelText(/Ya tengo un certificado con su clave privada/));
     escribir('Certificado', 'PEM'); escribir('Clave privada', 'CLAVE');
     clic('Cargar certificado');
     await waitFor(() => expect(cargarCertificado).toHaveBeenCalledWith({ certPem: 'PEM', keyPem: 'CLAVE' }));

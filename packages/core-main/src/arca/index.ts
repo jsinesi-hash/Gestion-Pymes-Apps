@@ -17,17 +17,25 @@ export interface UrlsArca {
   readonly wsfe: string;
 }
 
-const HOMOLOGACION: UrlsArca & { ventanaMs: number } = {
-  wsaa: 'https://wsaahomo.afip.gov.ar/ws/services/LoginCms',
-  wsfe: 'https://wswhomo.afip.gov.ar/wsfev1/service.asmx',
-  ventanaMs: 10 * 60_000,
+/** Referencia §3.3, §3.4 y §4.1. */
+const AMBIENTES: Record<AmbienteArca, UrlsArca & { ventanaMs: number }> = {
+  homologacion: {
+    wsaa: 'https://wsaahomo.afip.gov.ar/ws/services/LoginCms',
+    wsfe: 'https://wswhomo.afip.gov.ar/wsfev1/service.asmx',
+    ventanaMs: 10 * 60_000,
+  },
+  produccion: {
+    wsaa: 'https://wsaa.afip.gov.ar/ws/services/LoginCms',
+    wsfe: 'https://servicios1.afip.gov.ar/wsfev1/service.asmx',
+    ventanaMs: 2 * 60_000,
+  },
 };
 
 /** ¿Contesta ARCA? No necesita certificado. */
-export function estadoServidorArca(simulador?: UrlsArca): ReturnType<ClienteArca['estado']> {
+export function estadoServidorArca(ambiente: AmbienteArca, simulador?: UrlsArca): ReturnType<ClienteArca['estado']> {
   const sinTicket = async () => { throw new Error('ARCA_SIN_CERTIFICADO'); };
   return crearClienteWsfe({
-    url: (simulador ?? HOMOLOGACION).wsfe, cuit: '00000000000', // no viaja: FEDummy no lleva credenciales
+    url: (simulador ?? AMBIENTES[ambiente]).wsfe, cuit: '00000000000', // no viaja: FEDummy no lleva credenciales
     autenticador: { ticket: sinTicket, renovar: sinTicket, olvidarError: () => undefined },
   }).estado();
 }
@@ -44,12 +52,13 @@ export interface OpcionesClienteArca {
 }
 
 export function crearClienteArca(o: OpcionesClienteArca): { cliente: ClienteArca; autenticador: Autenticador } {
-  // Se habilita en el PR8 de R2, con una emisión real en homologación ya probada.
-  if (o.ambiente !== 'homologacion') throw new Error('ARCA_PRODUCCION_BLOQUEADA');
+  // Un CAE inventado por el simulador no puede quedar como real.
+  if (o.simulador && o.ambiente === 'produccion') throw new Error('ARCA_SIMULADOR_EN_PRODUCCION');
   if (o.simulador && ![o.simulador.wsaa, o.simulador.wsfe].every((u) => esLocal(new URL(u)))) throw new Error('ARCA_URL_INSEGURA');
-  const urls = o.simulador ?? HOMOLOGACION;
+  const { ventanaMs, ...oficiales } = AMBIENTES[o.ambiente];
+  const urls = o.simulador ?? oficiales;
   const autenticador = crearAutenticador({
-    url: urls.wsaa, par: o.par, almacen: o.almacen, ventanaMs: HOMOLOGACION.ventanaMs,
+    url: urls.wsaa, par: o.par, almacen: o.almacen, ventanaMs,
     ...(o.ahora ? { ahora: o.ahora } : {}), ...(o.alError ? { alError: o.alError } : {}),
   });
   return { cliente: crearClienteWsfe({ url: urls.wsfe, cuit: o.cuit, autenticador }), autenticador };

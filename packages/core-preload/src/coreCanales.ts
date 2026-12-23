@@ -304,6 +304,7 @@ export function coreCanales(invoke: Invoke) {
       generarPedido: (p: { nombre: string; reemplazar?: boolean }): Promise<EstadoArca> => invoke('arca:generarPedido', p),
       cargarCertificado: (p: { certPem: string; keyPem?: string; aceptarOtroCuit?: boolean }): Promise<EstadoArca> => invoke('arca:cargarCertificado', p),
       probar: (): Promise<PruebaArca> => invoke('arca:probar'),
+      cambiarAmbiente: (p: { ambiente: EstadoArca['ambiente'] }): Promise<EstadoArca> => invoke('arca:cambiarAmbiente', p),
       encender: (p: { encendida: boolean }): Promise<EstadoArca> => invoke('arca:encender', p),
       factura: (p: { venta_id: string; esperar?: boolean }): Promise<FacturaArca | null> => invoke('arca:factura', p),
       facturaImpresa: (p: { venta_id: string; comprobante_id?: string }): Promise<FacturaImpresa | null> => invoke('arca:facturaImpresa', p),

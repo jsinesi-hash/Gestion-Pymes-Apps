@@ -116,7 +116,6 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
   const emisorCae = crearEmisor({ db, ambiente, conectar: () => {
     const par = secretos().par.leer();
     const pv = puntoVenta();
-    if (ambiente() !== 'homologacion') throw new ErrorArca('configuracion', 'PRODUCCION_BLOQUEADA');
     if (!par) throw new ErrorArca('configuracion', 'SIN_CERTIFICADO');
     if (!pv) throw new ErrorArca('configuracion', 'SIN_PUNTO_VENTA');
     return { cliente: conectar(par).cliente, puntoVenta: pv };
@@ -255,10 +254,9 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
       const pv = puntoVenta();
       let puntos_venta: number[] | null = null;
       const par = secretos().par.leer();
-      if (ambiente() !== 'homologacion') throw new Error('ARCA_PRODUCCION_BLOQUEADA');
 
       const responde = await correr(0, async () => {
-        const e = await estadoServidorArca(deps.simulador);
+        const e = await estadoServidorArca(ambiente(), deps.simulador);
         return Object.values(e).join(', ');
       });
       if (responde && par && cuit) {
@@ -283,15 +281,26 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
       return { pasos, puntos_venta };
     },
 
+    /**
+     * Pasa esta caja de pruebas a producción, o al revés. Queda apagada: el certificado es otro, y encenderla es lo que hace
+     * que la próxima venta tenga validez fiscal. Con algo pendiente no se puede, porque nadie lo seguiría pidiendo.
+     */
+    cambiarAmbiente(payload: unknown) {
+      const { userId } = requirePermiso('config.fiscal');
+      const nuevo = oneOf((payload as Campos | null)?.['ambiente'], 'ambiente', ['homologacion', 'produccion'] as const);
+      if (nuevo === ambiente()) return estado();
+      if (nuevo === 'produccion' && deps.simulador) throw new Error('ARCA_SIMULADOR_EN_PRODUCCION');
+      if (pendientes() > 0) throw new Error('ARCA_CAMBIO_CON_PENDIENTES');
+      escribir({ arca_ambiente: nuevo, facturacion_arca_habilitada: 'false' }, userId);
+      return estado();
+    },
+
     /** Apagarla deja de crear facturas en las ventas nuevas; las que ya están pendientes se siguen pidiendo. */
     encender(payload: unknown) {
       const { userId } = requirePermiso('config.fiscal');
       const encendida = (payload as Campos | null)?.['encendida'];
       if (typeof encendida !== 'boolean') throw new ValidationError('encendida', 'TIPO');
-      if (encendida) {
-        if (ambiente() !== 'homologacion') throw new Error('ARCA_PRODUCCION_BLOQUEADA');
-        if (falta(intentar(() => secretos().par.leer())).length > 0) throw new Error('ARCA_CONFIGURACION_INCOMPLETA');
-      }
+      if (encendida && falta(intentar(() => secretos().par.leer())).length > 0) throw new Error('ARCA_CONFIGURACION_INCOMPLETA');
       escribir({ facturacion_arca_habilitada: String(encendida) }, userId);
       return estado();
     },
@@ -300,7 +309,7 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
     async procesar(): Promise<void> {
       const activa = leerFlag(db, 'facturacion_arca_habilitada');
       await emisorCae.procesar(); // también arma las notas de crédito de las ventas anuladas en otra caja
-      const par = activa && ambiente() === 'homologacion' && leer('arca_cuit') ? intentar(() => secretos().par.leer()) : null;
+      const par = activa && leer('arca_cuit') ? intentar(() => secretos().par.leer()) : null;
       if (par) await conectar(par).autenticador.ticket(HORA_MS).catch((e: unknown) => { if (!(e instanceof ErrorArca)) throw e; });
     },
 
@@ -457,6 +466,7 @@ export function registerArcaHandlers(ipcMain: IpcMain, db: Db, lineasDeVenta?: L
   ipcMain.handle('arca:generarPedido', async (_e, p) => servicio().generarPedido(p));
   ipcMain.handle('arca:cargarCertificado', async (_e, p) => servicio().cargarCertificado(p));
   ipcMain.handle('arca:probar', async () => servicio().probar());
+  ipcMain.handle('arca:cambiarAmbiente', async (_e, p) => servicio().cambiarAmbiente(p));
   ipcMain.handle('arca:encender', async (_e, p) => servicio().encender(p));
   ipcMain.handle('arca:factura', async (_e, p) => servicio().factura(p));
   ipcMain.handle('arca:facturaImpresa', async (_e, p) => servicio().facturaImpresa(p));

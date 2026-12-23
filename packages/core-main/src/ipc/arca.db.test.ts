@@ -604,6 +604,72 @@ describe('facturar al vender', () => {
     });
   });
 
+  describe('pasar a producción', () => {
+    /** La caja sin el simulador: con él no se puede pasar a producción. */
+    const real = () => { const { simulador: _, ...sin } = deps; return crearServicioArca(db, sin); };
+
+    it('apaga la facturación, pide otro certificado y no pierde el de pruebas', async () => {
+      await lista();
+      const s = real();
+      const e = s.cambiarAmbiente({ ambiente: 'produccion' });
+      expect(e).toMatchObject({ ambiente: 'produccion', habilitada: false, certificado: null, falta: ['certificado'] });
+      expect(() => s.encender({ encendida: true })).toThrow('ARCA_CONFIGURACION_INCOMPLETA');
+      s.cargarCertificado(certificadoDePrueba({ cuit: CUIT }));
+      expect(s.encender({ encendida: true })).toMatchObject({ habilitada: true, falta: [] });
+      vender();
+      expect(facturas()).toMatchObject([{ ambiente: 'produccion' }]);
+      await expect(s.probar()).rejects.toThrow('TEST_SIN_RED: servicios1.afip.gov.ar');
+    });
+
+    it('vuelve a pruebas con su certificado', async () => {
+      await lista();
+      const s = real();
+      s.cambiarAmbiente({ ambiente: 'produccion' });
+      expect(s.cambiarAmbiente({ ambiente: 'homologacion' })).toMatchObject({ ambiente: 'homologacion', habilitada: false, falta: [], certificado: { nombre: 'caja1' } });
+    });
+
+    it('con algo pendiente, con el simulador, sin permiso o a otro ambiente: no', async () => {
+      const s = await lista();
+      expect(() => s.cambiarAmbiente({ ambiente: 'produccion' })).toThrow('ARCA_SIMULADOR_EN_PRODUCCION');
+      vender();
+      expect(() => real().cambiarAmbiente({ ambiente: 'produccion' })).toThrow('ARCA_CAMBIO_CON_PENDIENTES');
+      expect(() => real().cambiarAmbiente({ ambiente: 'otro' })).toThrow('VALIDATION:ambiente:');
+      loginAsOperador(db);
+      expect(() => real().cambiarAmbiente({ ambiente: 'produccion' })).toThrow('FORBIDDEN');
+      expect(leerParametro(db, 'arca_ambiente')).toBe('homologacion');
+    });
+
+    it('lo facturado de prueba no sigue en producción: ni nota de débito, ni de crédito al anular', async () => {
+      const prueba = await lista();
+      const id = vender();
+      await prueba.procesar();
+      const s = real();
+      s.cambiarAmbiente({ ambiente: 'produccion' });
+      s.cargarCertificado(certificadoDePrueba({ cuit: CUIT }));
+      s.encender({ encendida: true });
+      expect(() => s.notaDebito({ venta_id: id, importe_centavos: 1_210, alicuota: 21, motivo: 'Flete', medio_pago: 'efectivo', supervisor_credenciales: { nombre_usuario: 'admin', password: 'admin1234' } })).toThrow('COMPROBANTE_DE_OTRO_AMBIENTE');
+      expect(db.select().from(schema.movimiento_caja).all().filter((m) => m.referencia_tipo === 'nota_debito')).toEqual([]);
+      anular(id);
+      expect(facturas()).toHaveLength(1);
+      expect(s.aviso()).toMatchObject({ pendientes: 0 });
+      s.cambiarAmbiente({ ambiente: 'homologacion' });
+      await prueba.procesar(); // de vuelta en pruebas, la nota sale
+      expect(facturas()).toMatchObject([{ cbte_tipo: 6 }, { cbte_tipo: 8, ambiente: 'homologacion', estado: 'autorizado' }]);
+    });
+
+    it('una nota de prueba rechazada no se vuelve a pedir en producción', async () => {
+      const prueba = await lista();
+      const venta_id = vender();
+      await prueba.procesar();
+      anular(venta_id);
+      const nota = facturas().find((c) => c.tipo === 'nota_credito')!;
+      db.update(schema.comprobante).set({ estado: 'rechazado' }).where(eq(schema.comprobante.id, nota.id)).run();
+      const s = real();
+      s.cambiarAmbiente({ ambiente: 'produccion' });
+      expect(() => s.emitir({ venta_id, comprobante_id: nota.id }, undefined)).toThrow('COMPROBANTE_DE_OTRO_AMBIENTE');
+    });
+  });
+
   it('apagarla no abandona lo pendiente', async () => {
     const s = await lista();
     const id = vender();

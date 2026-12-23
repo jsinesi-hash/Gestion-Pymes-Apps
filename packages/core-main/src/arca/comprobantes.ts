@@ -6,7 +6,7 @@ import { leerFlag } from '../configuracion';
 import { getOriginId } from '../context';
 import { oneOf, optStr, ValidationError } from '../validation/core';
 import type { SyncFields, VentaDb, VentaTx } from '../venta/types';
-import { crearFactura } from './factura';
+import { ambienteArca, crearFactura } from './factura';
 
 const { comprobante, comprobante_envio: envio, venta, cliente } = schema;
 
@@ -124,6 +124,7 @@ export function repetirNota(db: VentaDb, ventaId: string, notaId: string): void 
   db.transaction((tx) => {
     const n = tx.select().from(comprobante).where(and(eq(comprobante.id, notaId), eq(comprobante.venta_id, ventaId), inArray(comprobante.tipo, ['nota_credito', 'nota_debito']))).get();
     if (n?.estado !== 'rechazado') throw new Error('COMPROBANTE_NO_RECHAZADO');
+    if (n.ambiente !== ambienteArca(tx)) throw new Error('COMPROBANTE_DE_OTRO_AMBIENTE');
     if (!tx.select().from(envio).where(eq(envio.comprobante_id, n.id)).get()) throw new Error('COMPROBANTE_DE_OTRA_CAJA');
     tx.update(comprobante).set({ estado: 'pendiente_cae', punto_venta: null, observaciones_arca: null, version: n.version + 1, sync_state: 'pending', updated_at: new Date() }).where(eq(comprobante.id, n.id)).run();
     tx.update(envio).set({ intentos: 0, ultimo_error: null, proximo_intento_at: null }).where(eq(envio.comprobante_id, n.id)).run();
