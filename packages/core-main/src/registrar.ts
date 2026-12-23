@@ -19,6 +19,7 @@ import { registerMenuHandlers } from './ipc/menu';
 import { registerSistemaHandlers } from './ipc/sistema';
 import { registerSmtpHandlers } from './ipc/smtp';
 import { registerArcaHandlers } from './ipc/arca';
+import type { LineasDeVenta } from './arca/comprobantes';
 import { registerHubLocalHandlers, registerSyncHandlers } from './ipc/sync';
 import type { OpcionesSyncTerminal } from './sync/terminal-sync';
 import type { OpcionesHubLocal } from './sync/hub-local';
@@ -35,6 +36,8 @@ export type CoreHandlersOpts = {
   caja?: CajaHooks;
   proveedor?: ProveedorHooks;
   imprimirHtml?: ImpresorHtml;
+  /** Facturar una venta ya hecha (ADR-162): de dónde salen sus líneas. Sin esto, FACTURAR_NO_CONFIGURADO. */
+  lineasDeVenta?: LineasDeVenta;
   /** Reconstruye el menú nativo según la sesión; la app lo inyecta (el core no conoce su menú). */
   reconstruirMenu?: () => void;
   /**
@@ -69,7 +72,7 @@ export function registerCoreHandlers(ipcMain: IpcMain, db: BetterSQLite3Database
   registerMenuHandlers(ipcMain, opts.reconstruirMenu);
   registerSistemaHandlers(ipcMain);
   registerSmtpHandlers(ipcMain, db);
-  registerArcaHandlers(ipcMain, db);
+  registerArcaHandlers(ipcMain, db, opts.lineasDeVenta);
   registerSyncHandlers(ipcMain, db as unknown as DbSync, opts.sync);
   registerHubLocalHandlers(ipcMain, opts.hubLocal);
   registerExportarHandlers(ipcMain, db, crearExportarEjecutar([...EXPORTADORES_CORE, ...(opts.exportadores ?? [])]));

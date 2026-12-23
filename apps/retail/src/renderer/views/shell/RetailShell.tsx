@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth, AppShell, buscadorClientes, bridge } from '@core/ui';
+import { useAuth, AppShell, buscadorClientes, bridge, useFacturacionHabilitada } from '@core/ui';
 import { buildNavRetail } from '../../shell/navRetail';
 import { CRUMBS_RETAIL, LEAF_KEYWORDS_RETAIL } from '../../shell/crumbsRetail';
 import {
@@ -102,9 +102,10 @@ export function RetailShell() {
   const agenda = useAgendaHabilitado();
   const motorV2 = useMotorPreciosV2Habilitado();
   const hub = useHubPreciosHabilitado();
+  const comprobantes = useFacturacionHabilitada();
   const nav = useMemo(
-    () => buildNavRetail({ remitos, presupuestos, agenda, motorV2, hub }),
-    [remitos, presupuestos, agenda, motorV2, hub],
+    () => buildNavRetail({ remitos, presupuestos, agenda, motorV2, hub, comprobantes }),
+    [remitos, presupuestos, agenda, motorV2, hub, comprobantes],
   );
   return (
     <AppShell

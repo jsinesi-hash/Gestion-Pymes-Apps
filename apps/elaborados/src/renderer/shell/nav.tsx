@@ -104,3 +104,12 @@ export const NAV_ELABORADOS: NavGroup[] = [
     ],
   },
 ];
+
+/** ADR-162: con la facturación de ARCA encendida, Caja pasa a ser un grupo con «Comprobantes». */
+export function buildNavElaborados(flags: { comprobantes: boolean }): NavGroup[] {
+  if (!flags.comprobantes) return NAV_ELABORADOS;
+  return NAV_ELABORADOS.map((g) => (g.key !== 'caja' ? g : {
+    key: g.key, label: g.label, icon: g.icon,
+    items: [...g.items, { label: 'Comprobantes', to: '/comprobantes', icon: I('M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4'), permiso: 'comprobante.emitir' }],
+  }));
+}

@@ -2,7 +2,7 @@
 // la prueba de conexión. La clave privada entra o se genera acá y no vuelve a salir.
 import { app, safeStorage, type IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { and, asc, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, min, sql } from 'drizzle-orm';
 import { alicuotaDeId, cbteTipo, letraComprobante, normalizarCuit, urlQrArca, type FacturaImpresa, type FormatoFactura } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { requirePermiso, requireSession } from '../auth/guard';
@@ -10,6 +10,7 @@ import { crearClienteArca, ErrorArca, esLocal, estadoServidorArca, type Ambiente
 import { generarPedido, leerCertificado } from '../arca/certificado';
 import { abrirPar } from '../arca/cms';
 import { crearEmisor } from '../arca/emisor';
+import { facturarVenta, leerFiltros, listarComprobantes, repetirNota, TIPOS_FACTURA, type LineasDeVenta } from '../arca/comprobantes';
 import { ambienteArca } from '../arca/factura';
 import { ALICUOTAS_DEBITO, cobrosDeNotas, crearNotaDebito, MEDIOS_DEBITO } from '../arca/notas';
 import { crearSecretosArca, type DepsSecretosArca } from '../arca/secretos';
@@ -33,6 +34,7 @@ const DIA_MS = 86_400_000;
 const HORA_MS = 3_600_000;
 /** Lo que espera el mostrador por el CAE antes de seguir con el ticket interno. */
 const ESPERA_MOSTRADOR_MS = 8_000;
+const POR_PAGINA = 100;
 const intentar = <T>(f: () => T): T | null => { try { return f(); } catch { return null; } };
 
 function entero(v: unknown, campo: string, min: number, max: number): number {
@@ -124,7 +126,8 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
   const comprobantesDe = (ventaId: string, tipos: Tipo[]) => db.select({ c: schema.comprobante, error: schema.comprobante_envio.ultimo_error }).from(schema.comprobante)
     .leftJoin(schema.comprobante_envio, eq(schema.comprobante_envio.comprobante_id, schema.comprobante.id))
     .where(and(eq(schema.comprobante.venta_id, ventaId), inArray(schema.comprobante.tipo, tipos)));
-  const facturaDe = (ventaId: string) => comprobantesDe(ventaId, ['factura_a', 'factura_b', 'factura_c']).orderBy(desc(schema.comprobante.fecha_emision)).get();
+  const facturaDe = (ventaId: string) => comprobantesDe(ventaId, [...TIPOS_FACTURA])
+    .orderBy(sql`${schema.comprobante.estado} = 'anulado'`, desc(schema.comprobante.fecha_emision)).get();
   // `updated_at` desempata: una vez autorizados, los del mismo día tienen la misma fecha.
   const notasDe = (ventaId: string) => comprobantesDe(ventaId, ['nota_credito', 'nota_debito']).orderBy(asc(schema.comprobante.fecha_emision), asc(schema.comprobante.updated_at)).all();
   const ventaDe = (ventaId: string) => db.select().from(schema.venta).where(eq(schema.venta.id, ventaId)).get();
@@ -319,6 +322,25 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
       return f ? { ...describir(f), venta_anulada: ventaDe(ventaId)?.estado === 'anulada', notas: notasDe(ventaId).map(describir) } : null;
     },
 
+    /** De a 100, con los filtros de la pantalla. */
+    comprobantes(payload: unknown) {
+      requirePermiso('comprobante.emitir');
+      const pagina = entero(((payload ?? {}) as Campos)['pagina'] ?? 0, 'pagina', 0, 100_000);
+      const filas = listarComprobantes(db, leerFiltros(payload), POR_PAGINA + 1, pagina * POR_PAGINA);
+      return { filas: filas.slice(0, POR_PAGINA), hay_mas: filas.length > POR_PAGINA };
+    },
+
+    /** Vuelve a pedir la nota `comprobante_id`; sin ella, factura la venta. El CAE se espera después con `factura`. */
+    emitir(payload: unknown, lineasDeVenta: LineasDeVenta | undefined): void {
+      requirePermiso('comprobante.emitir');
+      const p = (payload ?? {}) as Campos;
+      const ventaId = id(p['venta_id'], 'venta_id');
+      const notaId = optId(p['comprobante_id'], 'comprobante_id');
+      if (notaId) { repetirNota(db, ventaId, notaId); return; }
+      if (!lineasDeVenta) throw new Error('FACTURAR_NO_CONFIGURADO');
+      facturarVenta(db, ventaId, lineasDeVenta);
+    },
+
     notaDebito(payload: unknown): void {
       const { userId } = requirePermiso('comprobante.nota_debito');
       const p = (payload ?? {}) as Campos;
@@ -381,12 +403,18 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
       };
     },
 
-    /** Para la barra superior: facturas sin CAE y días que le quedan al certificado (`null` = no hay uno que sirva). */
-    aviso(): { dias: number | null; pendientes: number } | null {
-      const n = pendientes();
-      if (n === 0 && !leerFlag(db, 'facturacion_arca_habilitada')) return null;
+    /**
+     * Para la barra superior, lo de esta caja: comprobantes sin CAE y desde cuándo, rechazados, y días que le quedan al
+     * certificado (`null` = no hay uno que sirva).
+     */
+    aviso(): { dias: number | null; pendientes: number; desde: number | null; rechazados: number } | null {
+      const contar = (estado: 'pendiente_cae' | 'rechazado') => db.select({ n: count(), desde: min(schema.comprobante.fecha_emision) }).from(schema.comprobante_envio)
+        .innerJoin(schema.comprobante, and(eq(schema.comprobante.estado, estado), eq(schema.comprobante.id, schema.comprobante_envio.comprobante_id))).get()!;
+      const { n, desde } = contar('pendiente_cae');
+      const encendida = leerFlag(db, 'facturacion_arca_habilitada');
+      if (n === 0 && !encendida) return null;
       const par = intentar(() => secretos().par.leer());
-      return { dias: par ? Math.ceil((leerCertificado(par.certPem).vence - Date.now()) / DIA_MS) : null, pendientes: n };
+      return { dias: par ? Math.ceil((leerCertificado(par.certPem).vence - Date.now()) / DIA_MS) : null, pendientes: n, desde: desde?.getTime() ?? null, rechazados: encendida ? contar('rechazado').n : 0 };
     },
   };
 }
@@ -421,7 +449,7 @@ export function programarFacturacion(db: Db): void {
   programarTareaSegura('arca-pendientes', 30_000, () => servicioArca(db).procesar(), undefined, { tipo: 'local', ejecutarAlInicio: true });
 }
 
-export function registerArcaHandlers(ipcMain: IpcMain, db: Db): void {
+export function registerArcaHandlers(ipcMain: IpcMain, db: Db, lineasDeVenta?: LineasDeVenta): void {
   const servicio = () => servicioArca(db);
   ipcMain.handle('arca:estado', async () => servicio().estado());
   ipcMain.handle('arca:guardarEmisor', async (_e, p) => servicio().guardarEmisor(p));
@@ -432,6 +460,8 @@ export function registerArcaHandlers(ipcMain: IpcMain, db: Db): void {
   ipcMain.handle('arca:encender', async (_e, p) => servicio().encender(p));
   ipcMain.handle('arca:factura', async (_e, p) => servicio().factura(p));
   ipcMain.handle('arca:facturaImpresa', async (_e, p) => servicio().facturaImpresa(p));
+  ipcMain.handle('arca:comprobantes', async (_e, p) => servicio().comprobantes(p));
+  ipcMain.handle('arca:emitir', async (_e, p) => servicio().emitir(p, lineasDeVenta));
   ipcMain.handle('arca:notaDebito', async (_e, p) => servicio().notaDebito(p));
   ipcMain.handle('arca:aviso', async () => servicio().aviso());
 }

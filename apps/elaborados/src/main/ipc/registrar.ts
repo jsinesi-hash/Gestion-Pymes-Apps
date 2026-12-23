@@ -17,7 +17,7 @@ import { registerCategoriaVentaHandlers } from './categoria-venta';
 import { registerGrupoModificadorHandlers } from './grupo-modificador';
 import { registerProductoVentaHandlers } from './producto-venta';
 import { registerDemoCatalogHandlers } from './demo-catalog';
-import { registerVentaHandlers } from './venta';
+import { registerVentaHandlers, lineasFiscalesElaborados } from './venta';
 import { registerVentaEsperaHandlers } from './venta-espera';
 
 type Db = BetterSQLite3Database<typeof schema>;
@@ -42,6 +42,7 @@ export function registrarHandlersElaborados(ipcMain: IpcMain, db: Db, deps: Regi
     migrationsFolder: deps.migrationsFolder,
     navegacion: navegacionElaborados,
     exportadores: EXPORTADORES_REPORTES,
+    lineasDeVenta: lineasFiscalesElaborados,
     imprimirHtml: deps.imprimirHtml,
     ...(deps.sync ? { sync: deps.sync } : {}),
     ...(deps.hubLocal ? { hubLocal: deps.hubLocal } : {}),

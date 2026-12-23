@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type { DefinicionExport, ExportRequest } from '@ferreteria/shared';
-import { exportClientes, exportCaja, exportCtaCte } from '@ferreteria/shared';
+import { exportClientes, exportCaja, exportComprobantes, exportCtaCte } from '@ferreteria/shared';
 import type * as coreSchema from '@core/db';
 import { getSession } from '../auth/session';
 import { buildCsv } from '../export/csv-writer';
@@ -10,6 +10,7 @@ import { buildXlsx } from '../export/xlsx-writer';
 import { clienteQueryAll } from './cliente';
 import { cajaArqueosQueryAll } from './caja';
 import { ctacteQueryAll } from './ctacte';
+import { leerFiltros, listarComprobantes } from '../arca/comprobantes';
 
 type Db = BetterSQLite3Database<typeof coreSchema>;
 
@@ -25,6 +26,7 @@ export type ExportarEjecutar = ((db: Db, req: ExportRequest, filePath: string) =
 export const EXPORTADORES_CORE: readonly Exportador[] = [
   { definicion: exportClientes, fetch: (db) => clienteQueryAll(db) as Record<string, unknown>[] },
   { definicion: exportCaja,     fetch: (db) => cajaArqueosQueryAll(db) as Record<string, unknown>[] },
+  { definicion: exportComprobantes, fetch: (db, req) => listarComprobantes(db, leerFiltros(req.filtros)) as unknown as Record<string, unknown>[] },
   { definicion: exportCtaCte,   fetch: (db) => ctacteQueryAll(db) as Record<string, unknown>[] },
 ];
 

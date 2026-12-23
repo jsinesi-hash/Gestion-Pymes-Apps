@@ -12,8 +12,8 @@ const fake: Exportador = {
 
 describe('crearExportarEjecutar', () => {
   beforeEach(() => clearSession());
-  it('el core registra clientes, caja y ctacte', () => {
-    expect(EXPORTADORES_CORE.map(e => e.definicion.entidad).sort()).toEqual(['caja', 'clientes', 'ctacte']);
+  it('el core registra clientes, caja, comprobantes y ctacte', () => {
+    expect(EXPORTADORES_CORE.map(e => e.definicion.entidad).sort()).toEqual(['caja', 'clientes', 'comprobantes', 'ctacte']);
   });
   it('definicionDe expone el label de la entidad para el diálogo de guardado', () => {
     expect(crearExportarEjecutar([...EXPORTADORES_CORE]).definicionDe('clientes')?.label).toBe(exportClientes.label);

@@ -28,6 +28,11 @@ const SIN_PEDIR: Record<string, string> = {
   IMPUESTO_INCONSISTENTE: 'un producto exento o no gravado tiene una alícuota de IVA cargada.',
 };
 
+export function motivoRechazo(observaciones: string | null): string {
+  const propio = SIN_PEDIR[observaciones?.split(':')[0] ?? ''];
+  return propio ? `No se pudo pedir: ${propio}` : `ARCA la rechazó: ${observaciones ?? 'sin motivo'}`;
+}
+
 export const CLASE_CBTE: Record<ClaseCbte, string> = { factura: 'Factura', nota_credito: 'Nota de crédito', nota_debito: 'Nota de débito' };
 
 /** «Factura B 00004-00000012». */
@@ -51,10 +56,8 @@ export function textoFactura(f: ComprobanteFiscal, pidiendo: boolean): { tono: '
       return f.error && HAY_QUE_REVISAR.has(f.error.categoria)
         ? { tono: 'danger', texto: `${nombre} pendiente`, detalle: QUE_HACER[f.error.categoria] ?? f.error.mensaje }
         : { tono: 'warn', texto: `${nombre} pendiente`, detalle: `${clase === 'factura' ? 'La venta ya está registrada. La factura' : 'Ya está registrada:'} se pide sola cuando ARCA responda.` };
-    case 'rechazado': {
-      const propio = SIN_PEDIR[f.observaciones?.split(':')[0] ?? ''];
-      return { tono: 'danger', texto: clase === 'factura' ? 'Venta sin factura' : `${nombre} rechazada`, detalle: propio ? `No se pudo pedir: ${propio}` : `ARCA la rechazó: ${f.observaciones ?? 'sin motivo'}` };
-    }
+    case 'rechazado':
+      return { tono: 'danger', texto: clase === 'factura' ? 'Venta sin factura' : `${nombre} rechazada`, detalle: motivoRechazo(f.observaciones) };
     default:
       return { tono: 'warn', texto: `${nombre} anulada` };
   }

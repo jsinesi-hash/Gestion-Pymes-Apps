@@ -3,6 +3,7 @@ import type { EmisorArca, EstadoArca, PruebaArca } from '@core/preload';
 import type { FormatoFactura } from '@ferreteria/shared';
 import { useAuth } from '../../auth/AuthContext';
 import { bridge } from '../../bridge';
+import { avisarFacturacion } from '../../hooks/useFacturacionHabilitada';
 import { aCentavos } from '../../lib/importe';
 import { traducirError } from '../../lib/errores';
 import { QUE_HACER } from '../../lib/facturaArca';
@@ -156,7 +157,7 @@ export function ConfigFacturacion() {
 
   const encender = () => {
     const encendida = !estado.habilitada;
-    void accion('encender', () => bridge().arca.encender({ encendida }), encendida ? 'Esta caja factura desde la próxima venta.' : 'Las próximas ventas salen solo con ticket interno.');
+    void accion('encender', async () => { const e = await bridge().arca.encender({ encendida }); avisarFacturacion(encendida); return e; }, encendida ? 'Esta caja factura desde la próxima venta.' : 'Las próximas ventas salen solo con ticket interno.');
   };
 
   const de = (campo: string) => (err?.campo === campo ? err.mensaje : undefined);

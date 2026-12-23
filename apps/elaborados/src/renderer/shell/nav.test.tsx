@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { matchRoutes } from 'react-router-dom';
 import { buildBreadcrumb } from '@core/ui';
-import { NAV_ELABORADOS } from './nav';
+import { buildNavElaborados } from './nav';
 import { CRUMBS_ELABORADOS } from './crumbs';
 import { routes } from '../routes';
 
@@ -15,7 +15,7 @@ describe('árbol de rutas de Elaborados', () => {
 });
 
 describe('NAV de Elaborados', () => {
-  const items = NAV_ELABORADOS.flatMap((g) => g.items).filter((i) => i.to);
+  const items = buildNavElaborados({ comprobantes: true }).flatMap((g) => g.items).filter((i) => i.to);
 
   it.each(items.map((i) => [i.label, i.to!]))('%s (%s) tiene ruta', (_l, to) => {
     // Cast: react-router-dom's public `RouteObject` marca `caseSensitive` opcional, pero su

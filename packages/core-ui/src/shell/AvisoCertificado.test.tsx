@@ -12,7 +12,7 @@ function montar(aviso: unknown, permisos: string[] = ['config.fiscal']) {
   const fn = vi.fn().mockResolvedValue(aviso);
   (globalThis as any).appDePrueba = { arca: { aviso: fn } };
   render(<AuthContext.Provider value={{ can: (c: string) => permisos.includes(c) } as any}><MemoryRouter initialEntries={['/pos']}>
-    <AvisoCertificado /><Routes><Route path="/pos" element={<div>POS</div>} /><Route path="/config/facturacion" element={<div>Pantalla fiscal</div>} /></Routes>
+    <AvisoCertificado /><Routes><Route path="/pos" element={<div>POS</div>} /><Route path="/comprobantes" element={<div>Pantalla de comprobantes</div>} /><Route path="/config/facturacion" element={<div>Pantalla fiscal</div>} /></Routes>
   </MemoryRouter></AuthContext.Provider>);
   return fn;
 }
@@ -37,6 +37,13 @@ describe('AvisoCertificado', () => {
     montar({ dias: null, pendientes: 3 });
     expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('3 comprobantes pendientes');
     expect(screen.getByTestId('aviso-certificado')).toBeInTheDocument();
+  });
+
+  it('dice hace cuánto esperan y cuántos se rechazaron; lleva a Comprobantes a quien puede pedirlos', async () => {
+    montar({ dias: 400, pendientes: 2, desde: Date.now() - 3.5 * 86_400_000, rechazados: 1 }, ['comprobante.emitir']);
+    expect(await screen.findByTestId('aviso-facturas')).toHaveTextContent('2 comprobantes pendientes hace 3 días');
+    fireEvent.click(screen.getByRole('button', { name: /1 comprobante rechazado/ }));
+    expect(screen.getByText('Pantalla de comprobantes')).toBeInTheDocument();
   });
 
   it('lleva a la pantalla a quien puede resolverlo; al resto solo le avisa', async () => {

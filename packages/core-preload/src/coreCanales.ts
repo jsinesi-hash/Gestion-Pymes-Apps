@@ -69,6 +69,36 @@ export interface FacturaArca extends ComprobanteFiscal {
   notas: ComprobanteFiscal[];
 }
 
+/** Una fila de la pantalla de comprobantes. `id` null = una venta sin factura. */
+export interface FilaComprobanteArca {
+  id: string | null;
+  venta_id: string;
+  numero_interno: string;
+  fecha: number;
+  estado: ComprobanteFiscal['estado'] | 'sin_factura';
+  cbte_tipo: number | null;
+  punto_venta: number | null;
+  numero: number | null;
+  receptor_nombre: string;
+  importe_total_centavos: number;
+  observaciones: string | null;
+  /** «categoria|mensaje» de lo que la frena. */
+  error: string | null;
+  motivo: string | null;
+  de_prueba: boolean;
+  /** Es de esta caja: puede pedirlo a ARCA. */
+  propio: boolean;
+}
+
+/** Vacío = sin filtrar. Las fechas, `aaaa-mm-dd`. */
+export interface FiltrosComprobantesArca {
+  estado?: FilaComprobanteArca['estado'] | '';
+  clase?: 'factura' | 'nota_credito' | 'nota_debito' | '';
+  desde?: string;
+  hasta?: string;
+  texto?: string;
+}
+
 export interface NotaDebitoArca {
   venta_id: string;
   /** Con IVA incluido. */
@@ -277,8 +307,10 @@ export function coreCanales(invoke: Invoke) {
       encender: (p: { encendida: boolean }): Promise<EstadoArca> => invoke('arca:encender', p),
       factura: (p: { venta_id: string; esperar?: boolean }): Promise<FacturaArca | null> => invoke('arca:factura', p),
       facturaImpresa: (p: { venta_id: string; comprobante_id?: string }): Promise<FacturaImpresa | null> => invoke('arca:facturaImpresa', p),
+      comprobantes: (p: FiltrosComprobantesArca & { pagina?: number }): Promise<{ filas: FilaComprobanteArca[]; hay_mas: boolean }> => invoke('arca:comprobantes', p),
+      emitir: (p: { venta_id: string; comprobante_id?: string }): Promise<void> => invoke('arca:emitir', p),
       notaDebito: (p: NotaDebitoArca): Promise<void> => invoke('arca:notaDebito', p),
-      aviso: (): Promise<{ dias: number | null; pendientes: number } | null> => invoke('arca:aviso'),
+      aviso: (): Promise<{ dias: number | null; pendientes: number; desde: number | null; rechazados: number } | null> => invoke('arca:aviso'),
     },
     // F2 PR4: modo distribuido (Configuración → Sincronización). El estado lo ve cualquier sesión; el
     // resto pide administración de usuarios. La credencial y el certificado nunca vuelven al renderer.
