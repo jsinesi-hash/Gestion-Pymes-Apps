@@ -4,15 +4,11 @@ import { generateId } from '@ferreteria/shared';
 import {
   ValidationError, arr, bool, id as vId, int, num, oneOf, optId, optStr, requirePermission, requireSession, str,
 } from '@core/main';
-import { MINUTOS_DIA, esFecha, revisarFranjas } from '../../common/horarios';
+import { MINUTOS_DIA, revisarFranjas } from '../../common/horarios';
 import * as schema from '../db/schema';
-import { alta, cambio, creado, datos, exigirNombreLibre, existe, modificado, type Db } from './comun';
+import { alta, cambio, creado, datos, exigirNombreLibre, existe, fecha, modificado, type Db } from './comun';
+import { turnosPendientes } from './turnos';
 
-function fecha(v: unknown, campo: string): string {
-  const s = str(v, campo);
-  if (!esFecha(s)) throw new ValidationError(campo, 'FECHA');
-  return s;
-}
 const minutos = (v: unknown, campo: string) => int(v, campo, { min: 0, max: MINUTOS_DIA });
 
 // ── Empleados ────────────────────────────────────────────────────────────────
@@ -73,15 +69,16 @@ export function empleadoGuardarHandler(db: Db, payload: unknown): { id: string }
   return { id };
 }
 
-/** Baja y reactivación. Al dar de baja, su usuario queda libre para otro empleado. */
-export function empleadoActivarHandler(db: Db, payload: unknown): void {
+/** Baja y reactivación. Al dar de baja, su usuario queda libre para otro empleado; con turnos por venir, se rechaza. */
+export function empleadoActivarHandler(db: Db, payload: unknown, now = new Date()): void {
   const s = requireSession();
   const p = datos(payload);
   const id = vId(p['id'], 'id');
   const activo = bool(p['activo'], 'activo');
-  const now = new Date();
   db.transaction((tx) => {
     const previo = buscarEmpleado(tx, id);
+    const turnos = activo ? 0 : turnosPendientes(tx, { empleado_id: id }, now);
+    if (turnos > 0) throw new Error(`EMPLEADO_CON_TURNOS:${turnos}`);
     if (activo && previo.usuario_id) exigirUsuarioLibre(tx, previo.usuario_id, id);
     tx.update(schema.empleado).set({ activo, ...modificado(s.userId, now), ...cambio(previo.version, now) })
       .where(eq(schema.empleado.id, id)).run();
@@ -269,15 +266,16 @@ export function recursoGuardarHandler(db: Db, payload: unknown): { id: string } 
   return { id };
 }
 
-export function recursoActivarHandler(db: Db, payload: unknown): void {
+export function recursoActivarHandler(db: Db, payload: unknown, now = new Date()): void {
   const s = requireSession();
   const p = datos(payload);
   const id = vId(p['id'], 'id');
   const activo = bool(p['activo'], 'activo');
   const r = schema.recurso;
-  const now = new Date();
   db.transaction((tx) => {
     const previo = existe(tx.select().from(r).where(eq(r.id, id)).get());
+    const turnos = activo ? 0 : turnosPendientes(tx, { recurso_id: id }, now);
+    if (turnos > 0) throw new Error(`RECURSO_CON_TURNOS:${turnos}`);
     if (activo) exigirRecursoLibre(tx, previo.nombre, id);
     tx.update(r).set({ activo, ...modificado(s.userId, now), ...cambio(previo.version, now) }).where(eq(r.id, id)).run();
   });

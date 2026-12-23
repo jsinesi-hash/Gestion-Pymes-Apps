@@ -78,3 +78,11 @@ describe('códigos de totales de venta (P1 2026-10-20)', () => {
     expect(traducirError(new Error('PRECIO_INVALIDO')).mensaje).toMatch(/precio inválido/);
   });
 });
+
+describe('turnos (ADR-163)', () => {
+  it('explica por qué no entra en la agenda, con todos los motivos', () => {
+    expect(traducirError(new Error('TURNO_SUPERPUESTO:empleado_ocupado,feriado')).mensaje)
+      .toBe('No entra en la agenda: el empleado ya tiene otro turno a esa hora; es feriado.');
+    expect(traducirError(new Error('TURNO_SUPERPUESTO')).mensaje).toBe('No entra en la agenda: se superpone con otro turno.');
+  });
+});
