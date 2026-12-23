@@ -5,6 +5,7 @@ import * as schema from '@core/db';
 import { verificarAutorizacion } from '../auth/verificarAutorizacion';
 import { leerFlag, leerParametro } from '../configuracion';
 import { getOriginId } from '../context';
+import { ambienteArca } from './factura';
 import type { ComprobanteRow, SupervisorCredenciales, SyncFields, VentaDb, VentaTx } from '../venta/types';
 
 const { comprobante, comprobante_envio: envio, comprobante_iva, venta } = schema;
@@ -36,7 +37,7 @@ function insertarNota(tx: VentaTx, original: ComprobanteRow, clase: 'nota_credit
  * nunca recibió queda anulado. Uno en duda se deja para cuando el emisor lo resuelva.
  *
  * Solo toca los de `comprobante_envio`, o sea los que emitió esta caja: si la venta se anuló en otra, la nota sale cuando
- * llega la anulación, y dos cajas nunca hacen la misma. Repetirla no hace nada.
+ * llega la anulación, y dos cajas nunca hacen la misma. Repetirla no hace nada. Los del otro ambiente esperan a que la caja vuelva.
  */
 export function conciliarAnuladas(tx: VentaTx, now: Date, solo?: { ventaId: string; motivo: string }): void {
   const nota = tx.$with('nota').as(tx.select({ de: comprobante.comprobante_referencia_id }).from(comprobante)
@@ -48,7 +49,7 @@ export function conciliarAnuladas(tx: VentaTx, now: Date, solo?: { ventaId: stri
     .where(and(
       // Literal, para que use el índice de las anuladas.
       sql`${venta.estado} = 'anulada'`, solo ? eq(venta.id, solo.ventaId) : undefined,
-      sql`${comprobante.tipo} <> 'nota_credito'`, isNull(nota.de),
+      eq(comprobante.ambiente, ambienteArca(tx)), sql`${comprobante.tipo} <> 'nota_credito'`, isNull(nota.de),
       or(eq(comprobante.estado, 'autorizado'), eq(comprobante.estado, 'rechazado'), and(eq(comprobante.estado, 'pendiente_cae'), isNull(envio.numero_enviado))),
     )).all();
   for (const { c, anulada } of filas) {
@@ -107,6 +108,7 @@ export function crearNotaDebito(db: VentaDb, factura: ComprobanteRow | undefined
   const v = db.select().from(venta).where(eq(venta.id, d.ventaId)).get();
   if (v?.estado !== 'confirmada') throw new Error('VENTA_NO_CONFIRMADA');
   if (factura?.estado !== 'autorizado') throw new Error('FACTURA_SIN_CAE');
+  if (factura.ambiente !== ambienteArca(db)) throw new Error('COMPROBANTE_DE_OTRO_AMBIENTE');
   const { letra } = datosCbteTipo(factura.cbte_tipo!);
   const monto = leerParametro(db, 'arca_monto_identificar_centavos');
   // La factura pudo salir sin identificar al comprador; la nota, por su importe, puede necesitarlo.

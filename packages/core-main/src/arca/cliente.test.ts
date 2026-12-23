@@ -1,20 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { crearClienteArca } from './index';
+import { crearClienteArca, estadoServidorArca } from './index';
 import { certificadoDePrueba } from './simulador/certificado';
 
 const par = certificadoDePrueba();
 const base = { cuit: '30711111118', par, almacen: { leer: () => null, guardar: () => undefined } };
 
 describe('cliente de ARCA: armado', () => {
-  it('producción está bloqueada hasta probar en homologación (R2 PR8)', () => {
-    expect(() => crearClienteArca({ ...base, ambiente: 'produccion' })).toThrow('ARCA_PRODUCCION_BLOQUEADA');
+  it('en producción va a los hosts de producción', async () => {
+    const { cliente } = crearClienteArca({ ...base, ambiente: 'produccion' });
+    await expect(cliente.estado()).rejects.toThrow('TEST_SIN_RED: servicios1.afip.gov.ar');
+    await expect(cliente.ultimoAutorizado(1, 6)).rejects.toThrow('TEST_SIN_RED: wsaa.afip.gov.ar');
+    await expect(estadoServidorArca('produccion')).rejects.toThrow('TEST_SIN_RED: servicios1.afip.gov.ar');
   });
 
   it('las direcciones solo se cambian por las del simulador, en esta PC', () => {
     expect(() => crearClienteArca({ ...base, ambiente: 'homologacion', simulador: { wsaa: 'https://otro.com/', wsfe: 'http://127.0.0.1/' } })).toThrow('ARCA_URL_INSEGURA');
-    expect(() => crearClienteArca({ ...base, ambiente: 'produccion', simulador: { wsaa: 'http://127.0.0.1/', wsfe: 'http://127.0.0.1/' } })).toThrow('ARCA_PRODUCCION_BLOQUEADA');
+    expect(() => crearClienteArca({ ...base, ambiente: 'produccion', simulador: { wsaa: 'http://127.0.0.1/', wsfe: 'http://127.0.0.1/' } })).toThrow('ARCA_SIMULADOR_EN_PRODUCCION');
   });
 
   it('en homologación va al host de ARCA (el corte de red de los tests lo frena)', async () => {

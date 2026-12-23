@@ -67,7 +67,7 @@ const FALTA: Record<string, string> = {
   ingresos_brutos: 'Ingresos Brutos', inicio_actividades: 'inicio de actividades', monto_identificar_centavos: 'importe para identificar al comprador', punto_venta: 'punto de venta', certificado: 'certificado vigente',
 };
 
-type Seccion = 'encender' | 'emisor' | 'caja' | 'pedido' | 'certificado' | 'probar';
+type Seccion = 'ambiente' | 'encender' | 'emisor' | 'caja' | 'pedido' | 'certificado' | 'probar';
 
 /** Texto que se pega o se lee de un archivo; el archivo no sale de esta PC. */
 function CampoPem(p: { id: string; etiqueta: string; valor: string; cambiar: (v: string) => void; error?: string | undefined }) {
@@ -133,6 +133,7 @@ export function ConfigFacturacion() {
     () => bridge().arca.guardarCaja({ punto_venta: Number(pv), formato }), 'Datos de esta caja guardados.'); };
 
   const generar = () => {
+    setImportar(false); setClave('');
     const reemplazar = !!estado.pedido;
     if (reemplazar && !window.confirm('Ya hay un pedido esperando su certificado.\n\nSi generás otro, el certificado que ARCA emita para el anterior no va a servir. ¿Seguir?')) return;
     void accion('pedido', () => bridge().arca.generarPedido({ nombre, ...(reemplazar ? { reemplazar } : {}) }), 'Pedido generado. Subilo a ARCA para obtener el certificado.');
@@ -154,6 +155,18 @@ export function ConfigFacturacion() {
   }, 'Certificado cargado. Probá la conexión.'); };
 
   const probar = () => void accion('probar', async () => { setPrueba(null); setPrueba(await bridge().arca.probar()); return null; });
+
+  const cambiarAmbiente = () => {
+    const aProduccion = estado.ambiente === 'homologacion';
+    if (!window.confirm(aProduccion
+      ? 'Vas a conectar esta caja a ARCA en producción.\n\nLas facturas que salgan desde que enciendas la facturación tienen validez fiscal y no se pueden borrar: se corrigen con una nota de crédito. Hace falta otro certificado, sacado en ARCA para producción.\n\n¿Seguir?'
+      : 'Vas a volver al ambiente de pruebas.\n\nLas facturas que salgan de esta caja dejan de tener validez fiscal. ¿Seguir?')) return;
+    void accion('ambiente', async () => {
+      const e = await bridge().arca.cambiarAmbiente({ ambiente: aProduccion ? 'produccion' : 'homologacion' });
+      avisarFacturacion(false);
+      return e;
+    }, 'Ambiente cambiado. La facturación quedó apagada: revisá el certificado y el punto de venta, probá la conexión y encendela.');
+  };
 
   const encender = () => {
     const encendida = !estado.habilitada;
@@ -178,15 +191,22 @@ export function ConfigFacturacion() {
   );
   const c = estado.certificado;
   const emisorListo = !!estado.emisor.cuit && !!estado.emisor.razon_social;
+  const produccion = estado.ambiente === 'produccion';
   const puedeCargar = importar || !!estado.pedido || !!c;
 
   return (
     <div className="flex-col gap-4">
       <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>Facturación ARCA</h2>
-      <div className="alert-warn">
-        {estado.simulador ? 'Conectada al simulador local de ARCA (desarrollo).' : 'Conectada al ambiente de pruebas de ARCA (homologación).'}{' '}
-        Las facturas que salgan de acá no tienen validez fiscal.
+      <div className={produccion ? 'alert-ok' : 'alert-warn'}>
+        {produccion ? 'Conectada a ARCA en producción. Las facturas que salgan de acá tienen validez fiscal.'
+          : `${estado.simulador ? 'Conectada al simulador local de ARCA (desarrollo).' : 'Conectada al ambiente de pruebas de ARCA (homologación).'} Las facturas que salgan de acá no tienen validez fiscal.`}
       </div>
+      {!estado.simulador && (
+        <button type="button" className="btn-secondary" style={boton} onClick={cambiarAmbiente} disabled={ocupado !== null}>
+          {produccion ? 'Volver a pruebas' : 'Pasar a producción'}
+        </button>
+      )}
+      {resultado('ambiente')}
 
       <section className="panel" style={panel} aria-label="Facturar las ventas">
         <h3 style={titulo}>Facturar las ventas de esta caja</h3>
@@ -297,9 +317,16 @@ export function ConfigFacturacion() {
         {resultado('certificado')}
         <form onSubmit={cargarCertificado} style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--line)', paddingTop: 12 }}>
           <h4 style={{ margin: 0, fontSize: 14 }}>2. Cargar el certificado que dio ARCA</h4>
-          <label style={{ fontSize: 13, display: 'block' }}>
-            <input type="checkbox" checked={importar} onChange={(e) => { setImportar(e.target.checked); setClave(''); }} /> Ya tengo un certificado con su clave privada
-          </label>
+          <p style={{ ...ayuda, margin: 0 }}>
+            {produccion
+              ? 'Se saca con clave fiscal en «Administración de Certificados Digitales». Después, en el «Administrador de Relaciones», asociá el certificado al servicio «Facturación Electrónica».'
+              : 'Se saca con clave fiscal en «WSASS - Autogestión Certificados Homologación». Ahí también hay que crear la autorización al servicio «wsfe».'}
+          </p>
+          {estado.pedido ? <p style={{ ...ayuda, margin: 0 }}>La clave privada ya está guardada en esta PC: solo hace falta el certificado.</p> : (
+            <label style={{ fontSize: 13, display: 'block' }}>
+              <input type="checkbox" checked={importar} onChange={(e) => { setImportar(e.target.checked); setClave(''); }} /> Ya tengo un certificado con su clave privada, hecho fuera de esta app
+            </label>
+          )}
           <CampoPem id="f-cert" etiqueta="Certificado" valor={cert} cambiar={setCert} error={de('certPem')} />
           {importar && <CampoPem id="f-clave" etiqueta="Clave privada" valor={clave} cambiar={setClave} error={de('keyPem')} />}
           <button type="submit" className="btn-primary" style={boton} disabled={ocupado !== null || !puedeCargar || !cert.trim() || (importar && !clave.trim())}>Cargar certificado</button>
