@@ -127,7 +127,7 @@ recibe los totales ya calculados y no conoce `venta_detalle` ni el stock de ning
 `better-sqlite3` es un módulo nativo compilado para un Node Module Version (NMV) específico. Electron 32 usa **NMV 128**; Node 24 del sistema usa **NMV 137** — son incompatibles entre sí.
 
 - **Tests del renderer** (`src/renderer/**/*.test.{ts,tsx}`): corren con `vitest` bajo jsdom — sin módulos nativos, el Node del sistema funciona.
-- **Tests del main process** (`src/main/**/*.test.ts`): corren vía `scripts/test-node.cjs`, que lanza el binario de Electron con `ELECTRON_RUN_AS_NODE=1`, garantizando el mismo NMV que producción.
+- **Tests del main process** (`src/main/**/*.test.ts`): corren vía `scripts/test-node.cjs`, que lanza el binario de Electron con `ELECTRON_RUN_AS_NODE=1`, garantizando el mismo NMV que producción. El script llama al runner compartido `scripts/correr-tests-electron.cjs`, que falla si vitest no llegó al final aunque Electron salga con 0 (ADR-165); no copiar su lógica en una app nueva.
 
 `pnpm test` en cada app (`apps/retail`, `apps/elaborados`) ejecuta ambos en secuencia: `vitest run && node scripts/test-node.cjs`.
 

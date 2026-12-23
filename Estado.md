@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-23 (**R2 · PR8 — Homologación real, producción y versiones** (ADR-162) — rama `feat/r2-pr8-homologacion`: con un certificado de WSASS, ARCA de homologación autorizó facturas, notas de crédito y de débito A, B y C sin cambiar el cliente; un corte después de autorizar recupera el mismo CAE. Las respuestas reales quedan en los tests. Cada caja puede pasar a producción desde Sistema → Facturación ARCA: queda apagada y pide su certificado. Versiones Retail 2.2.0 y Elaborados 2.1.0, sin publicar. → siguiente: validar los puntos abiertos con un contador; la primera factura real la emite el usuario.)
+**Última actualización:** 2026-12-23 (**Los tests del main fallan si la corrida se corta** (ADR-165) — rama `fix/test-node-caida`: `test-node.cjs` devolvía 0 aunque Electron se cayera antes de terminar la suite. Ahora exige una constancia de que vitest llegó al final, además del código de salida. Los cuatro `test-node.cjs` usan un solo runner en `scripts/`. No cambia nada en las apps.)
+
+**Anterior:** 2026-12-23 (**R2 · PR8 — Homologación real, producción y versiones** (ADR-162) — rama `feat/r2-pr8-homologacion`: con un certificado de WSASS, ARCA de homologación autorizó facturas, notas de crédito y de débito A, B y C sin cambiar el cliente; un corte después de autorizar recupera el mismo CAE. Las respuestas reales quedan en los tests. Cada caja puede pasar a producción desde Sistema → Facturación ARCA: queda apagada y pide su certificado. Versiones Retail 2.2.0 y Elaborados 2.1.0, sin publicar. → siguiente: validar los puntos abiertos con un contador; la primera factura real la emite el usuario.)
 
 **Anterior:** 2026-12-23 (**R2 · PR7 — Pantalla de comprobantes** (ADR-162) — rama `feat/r2-pr7-comprobantes`: listado de facturas y notas con filtros y exportación, volver a pedir las rechazadas y facturar una venta que quedó sin factura. La barra superior dice hace cuánto esperan las pendientes y cuántas se rechazaron. Solo se ve en una caja con la facturación encendida. → siguiente: PR8, homologación real; bloqueado hasta tener el certificado.)
 
@@ -415,6 +417,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 160 | Época del hub: las cajas detectan una restauración, reenvían todo lo que tienen (cada fila con su caja de origen) y siguen trabajando; la restauración trae del hub previo cajas, bloques y turno | Aceptado — implementado (PR1 hub, PR2 caja) |
 | 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — implementado (PR1 a PR5; servidor real sin verificar) |
 | 162 | R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), replicando el flujo de Afip SDK sin depender de él | Aceptado — implementado (PR1 a PR8); producción sin estrenar |
+| 165 | El runner de tests del main exige constancia de que vitest terminó; runner único en `scripts/` | Aceptado — implementado |
 
 > Detalle completo en `docs/ADR-Log-ferreteria.md`. **Nota:** esta tabla saltea 052–063 (el
 > ADR-Log está más adelantado que este Estado; pendiente de reconciliar).
@@ -425,7 +428,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 - **NMV:** Electron 32 = NMV 128; Node 24 sistema = NMV 137. `pnpm rebuild:electron` antes de dev, `pnpm rebuild:node` antes de tests.
 - **Tests renderer:** `vitest run` bajo jsdom (rápidos, sin módulos nativos).
-- **Tests main:** `node scripts/test-node.cjs` bajo Electron (`ELECTRON_RUN_AS_NODE=1`).
+- **Tests main:** `node scripts/test-node.cjs` bajo Electron (`ELECTRON_RUN_AS_NODE=1`); runner compartido en `scripts/correr-tests-electron.cjs` (ADR-165).
 - **IPC:** Retail bajo `window.ferreteria.<namespace>.*` y Elaborados bajo `window.elaborados.<namespace>.*`; el renderer accede siempre con `bridge()` de `@core/ui`, nunca con `globalThis`. Namespaces activos: `catalogo`, `stock`, `caja`, `pos`, `precios`, `config`, `backup`, `restore`, `geo`, `export`, `importar`, `etiquetas`, `reportes`, `unidad`, `presentacion`, `remito`, `presupuesto`.
 - **Precios:** centavos en toda la lógica; formateo solo en render.
 - **Migraciones:** Retail en `apps/retail/src/main/db/migrations/` (última `0049_adr089_tipografias.sql`); Elaborados en `apps/elaborados/src/main/db/migrations/` (última `0005_add_venta_linea.sql`, generadas con `drizzle-kit generate`; en Retail el snapshot chain está desactualizado y `generate` no sirve).
@@ -475,6 +478,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-23` — **Runner de tests del main: una corrida cortada ya no figura como aprobada (ADR-165)** (rama `fix/test-node-caida`). Reproducido con Electron y vitest reales: sale con 0 y sin resumen si el proceso se queda sin trabajo pendiente o muere con código 0. `scripts/correr-tests-electron.cjs` y `reporter-fin.mjs`; tests en `@core/main` (`runner-electron.test.ts`). La causa exacta de la caída del 2026-12-23 en Retail no se pudo confirmar.
 - `2026-12-23` — **R2 · PR8: homologación real, producción y versiones (ADR-162)** (rama `feat/r2-pr8-homologacion`). Sesión contra homologación con certificado propio: nueve tipos de comprobante, rechazos, observación `10217` y corte con recuperación del CAE. Grabaciones sin credenciales en `__fixtures__/grabado` y `homologacion.test.ts`. Canal `arca:cambiarAmbiente` y botón «Pasar a producción»; un comprobante de prueba no se corrige en producción ni al revés. Huecos de la referencia §8 cerrados: 5, 7, 11 y 13. Retail 2.2.0 y Elaborados 2.1.0, sin tag.
 - `2026-12-23` — **R2 · PR7: pantalla de comprobantes (ADR-162)** (rama `feat/r2-pr7-comprobantes`). `arca/comprobantes.ts` (listado, `facturarVenta`, `repetirNota`), canales `arca:comprobantes` y `arca:emitir`, `lineasDeVenta` inyectada por cada app, `ComprobantesView` y `useFacturacionHabilitada` en `@core/ui`, exportación `comprobantes`. Permiso `comprobante.emitir` en los dos roles (38 en Retail, 19 del núcleo). Sin migraciones. Probado en las dos apps contra el simulador.
 - `2026-12-22` — **R2 · PR6: notas de crédito y débito (ADR-162)** (rama `feat/r2-pr6-notas`). `arca/notas.ts`: `conciliarAnuladas` deja cada venta anulada con sus notas, desde la anulación y desde el emisor; `crearNotaDebito` con su cobro. `comprobante_envio` ya no se vacía: es la marca de qué caja emitió. Permiso `comprobante.nota_debito` (Supervisor; 37 en Retail, 18 del núcleo), canal `arca:notaDebito`, `NotaDebitoModal`, índices por venta (migraciones 0066 y 0025). Probado en las dos apps contra el simulador.

@@ -5656,3 +5656,31 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 **Verificación (PR8).** Contra ARCA de homologación, con el código de la app: ticket, tablas, los nueve comprobantes y su consulta, cuatro rechazos y un corte simulado al recibir la respuesta de un CAE ya otorgado (el emisor recuperó ese CAE y la venta siguiente tomó el número que seguía). En las dos apps, con datos aislados y por el menú: pasar a producción, ver que el servidor de producción responde y que sin certificado no deja encender, y volver a pruebas. Suite completa en serie en verde. **Sin probar:** un ticket y un CAE de producción, una venta hecha desde el POS contra homologación, una impresora y el QR con un teléfono.
 
 **Abierto.** Con un contador: hasta cuándo se puede facturar una venta vieja, recargo de tarjeta (hoy fuera de `venta.total`), fecha de la factura pedida después de la venta, monto para identificar al consumidor final (la RG 5866/2026 lo lleva a $10.000.000), «Otros Impuestos Nacionales Indirectos» siempre en $0 y el diseño del rollo. Técnicos: los huecos de la referencia §8.
+
+## ADR-165 — Los tests del main process exigen constancia de que la corrida terminó
+
+**Estado:** Aceptado — implementado · **Fecha:** 2026-12-23
+
+**Motivo.** El 2026-12-23, el main de Retail corrió en paralelo con la PC muy cargada: el log se cortó sin el resumen de vitest y `test-node.cjs` devolvió 0. El script terminaba con `process.exit(result.status ?? 0)`: una señal o un proceso que no se pudo lanzar figuraban como aprobados.
+
+**Qué se encontró.** Corregir solo ese `?? 0` no alcanza. Con Electron 32 y vitest 2.1.9:
+
+| Caso | Código | Resumen |
+|------|:------:|:-------:|
+| Muere un worker | 1 | sí |
+| Matan el proceso principal en Windows | 1, sin señal | no |
+| El proceso principal se queda sin trabajo pendiente (una promesa que nadie resuelve) | **0** | **no** |
+| El proceso principal muere con código 0 | **0** | **no** |
+
+En Windows, cuando otro programa mata el proceso, Node informa un código y no una señal, así que `status` casi nunca es null. La caída observada, con salida 0 y sin resumen, coincide con los dos últimos casos. Cuál fue, y qué la disparó, **no se pudo confirmar**: no se volvió a dar.
+
+**Decisión.**
+1. **Constancia de fin:** un reporter de vitest (`scripts/reporter-fin.mjs`) escribe un archivo temporal al terminar la corrida. Sin ese archivo el runner sale distinto de 0 e informa el código, la señal o el error de `spawnSync`.
+2. **Un solo runner**, `scripts/correr-tests-electron.cjs`. Los `test-node.cjs` de Retail, Elaborados, `@core/main` y `@core/hub` eran cuatro copias iguales; ahora lo llaman. Un test falla si aparece uno con su propia copia.
+3. **Sin `--passWithNoTests`:** un filtro que no encuentra ningún archivo falla. Todos los que usan el runner tienen tests.
+
+**Alternativa descartada.** Buscar «Test Files» en la salida: obliga a capturarla, se pierden los colores y el avance en vivo, y depende del texto de vitest.
+
+**Límite conocido.** Detecta una corrida que se cortó, no una que se cuelga: si el proceso sigue vivo, el runner espera.
+
+**Verificación.** `packages/core-main/src/testing/runner-electron.test.ts` corre el runner con Electron y vitest reales sobre proyectos mínimos: pasa, falla, queda sin trabajo, muere con 0, lo matan y filtro vacío. Además, se mató Electron a mitad de la suite real de Retail y el script salió con 1. Suites del main con `--serial` en verde: Retail 1634, Elaborados 279, `@core/main` 321, `@core/hub` 169. Con dos suites a la vez, `nube.test.ts` de Retail pasó su límite de 5 segundos (solo, tarda 4,4); la suite repetida sin otra carga pasa entera.
