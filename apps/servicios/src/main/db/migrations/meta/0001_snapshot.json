@@ -140,15 +140,15 @@
         "recuperacion_password_usuario_id_usuario_id_fk": {
           "name": "recuperacion_password_usuario_id_usuario_id_fk",
           "tableFrom": "recuperacion_password",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -307,28 +307,28 @@
         "rol_permiso_rol_id_rol_id_fk": {
           "name": "rol_permiso_rol_id_rol_id_fk",
           "tableFrom": "rol_permiso",
+          "tableTo": "rol",
           "columnsFrom": [
             "rol_id"
           ],
-          "tableTo": "rol",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rol_permiso_permiso_id_permiso_id_fk": {
           "name": "rol_permiso_permiso_id_permiso_id_fk",
           "tableFrom": "rol_permiso",
+          "tableTo": "permiso",
           "columnsFrom": [
             "permiso_id"
           ],
-          "tableTo": "permiso",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -416,28 +416,28 @@
         "rol_permiso_override_rol_id_rol_id_fk": {
           "name": "rol_permiso_override_rol_id_rol_id_fk",
           "tableFrom": "rol_permiso_override",
+          "tableTo": "rol",
           "columnsFrom": [
             "rol_id"
           ],
-          "tableTo": "rol",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rol_permiso_override_permiso_id_permiso_id_fk": {
           "name": "rol_permiso_override_permiso_id_permiso_id_fk",
           "tableFrom": "rol_permiso_override",
+          "tableTo": "permiso",
           "columnsFrom": [
             "permiso_id"
           ],
-          "tableTo": "permiso",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -583,15 +583,15 @@
         "usuario_rol_id_rol_id_fk": {
           "name": "usuario_rol_id_rol_id_fk",
           "tableFrom": "usuario",
+          "tableTo": "rol",
           "columnsFrom": [
             "rol_id"
           ],
-          "tableTo": "rol",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -714,15 +714,15 @@
         "usuario_preferencias_usuario_id_usuario_id_fk": {
           "name": "usuario_preferencias_usuario_id_usuario_id_fk",
           "tableFrom": "usuario_preferencias",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1096,28 +1096,28 @@
         "cliente_localidad_id_localidad_id_fk": {
           "name": "cliente_localidad_id_localidad_id_fk",
           "tableFrom": "cliente",
+          "tableTo": "localidad",
           "columnsFrom": [
             "localidad_id"
           ],
-          "tableTo": "localidad",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "cliente_lista_precio_id_lista_precio_id_fk": {
           "name": "cliente_lista_precio_id_lista_precio_id_fk",
           "tableFrom": "cliente",
+          "tableTo": "lista_precio",
           "columnsFrom": [
             "lista_precio_id"
           ],
-          "tableTo": "lista_precio",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1378,15 +1378,15 @@
         "proveedor_localidad_id_localidad_id_fk": {
           "name": "proveedor_localidad_id_localidad_id_fk",
           "tableFrom": "proveedor",
+          "tableTo": "localidad",
           "columnsFrom": [
             "localidad_id"
           ],
-          "tableTo": "localidad",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1438,15 +1438,15 @@
         "departamento_provincia_id_provincia_id_fk": {
           "name": "departamento_provincia_id_provincia_id_fk",
           "tableFrom": "departamento",
+          "tableTo": "provincia",
           "columnsFrom": [
             "provincia_id"
           ],
-          "tableTo": "provincia",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1526,28 +1526,28 @@
         "localidad_provincia_id_provincia_id_fk": {
           "name": "localidad_provincia_id_provincia_id_fk",
           "tableFrom": "localidad",
+          "tableTo": "provincia",
           "columnsFrom": [
             "provincia_id"
           ],
-          "tableTo": "provincia",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "localidad_departamento_id_departamento_id_fk": {
           "name": "localidad_departamento_id_departamento_id_fk",
           "tableFrom": "localidad",
+          "tableTo": "departamento",
           "columnsFrom": [
             "departamento_id"
           ],
-          "tableTo": "departamento",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1677,15 +1677,15 @@
         "cuenta_corriente_cliente_cliente_id_cliente_id_fk": {
           "name": "cuenta_corriente_cliente_cliente_id_cliente_id_fk",
           "tableFrom": "cuenta_corriente_cliente",
+          "tableTo": "cliente",
           "columnsFrom": [
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1808,28 +1808,28 @@
         "movimiento_cuenta_corriente_cuenta_id_cuenta_corriente_cliente_id_fk": {
           "name": "movimiento_cuenta_corriente_cuenta_id_cuenta_corriente_cliente_id_fk",
           "tableFrom": "movimiento_cuenta_corriente",
+          "tableTo": "cuenta_corriente_cliente",
           "columnsFrom": [
             "cuenta_id"
           ],
-          "tableTo": "cuenta_corriente_cliente",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "movimiento_cuenta_corriente_usuario_id_usuario_id_fk": {
           "name": "movimiento_cuenta_corriente_usuario_id_usuario_id_fk",
           "tableFrom": "movimiento_cuenta_corriente",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1969,15 +1969,15 @@
         "parametros_sistema_actualizado_por_usuario_id_fk": {
           "name": "parametros_sistema_actualizado_por_usuario_id_fk",
           "tableFrom": "parametros_sistema",
+          "tableTo": "usuario",
           "columnsFrom": [
             "actualizado_por"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2109,15 +2109,15 @@
         "caja_usuario_id_usuario_id_fk": {
           "name": "caja_usuario_id_usuario_id_fk",
           "tableFrom": "caja",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2379,7 +2379,15 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "ix_comprobante_venta": {
+          "name": "ix_comprobante_venta",
+          "columns": [
+            "venta_id"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -2521,15 +2529,15 @@
         "comprobante_iva_comprobante_id_comprobante_id_fk": {
           "name": "comprobante_iva_comprobante_id_comprobante_id_fk",
           "tableFrom": "comprobante_iva",
+          "tableTo": "comprobante",
           "columnsFrom": [
             "comprobante_id"
           ],
-          "tableTo": "comprobante",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2652,15 +2660,15 @@
         "movimiento_caja_caja_id_caja_id_fk": {
           "name": "movimiento_caja_caja_id_caja_id_fk",
           "tableFrom": "movimiento_caja",
+          "tableTo": "caja",
           "columnsFrom": [
             "caja_id"
           ],
-          "tableTo": "caja",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2882,60 +2890,68 @@
             "numero_interno"
           ],
           "isUnique": true
+        },
+        "ix_venta_anulada": {
+          "name": "ix_venta_anulada",
+          "columns": [
+            "id"
+          ],
+          "isUnique": false,
+          "where": "\"venta\".\"estado\" = 'anulada'"
         }
       },
       "foreignKeys": {
         "venta_cliente_id_cliente_id_fk": {
           "name": "venta_cliente_id_cliente_id_fk",
           "tableFrom": "venta",
+          "tableTo": "cliente",
           "columnsFrom": [
             "cliente_id"
           ],
-          "tableTo": "cliente",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_usuario_id_usuario_id_fk": {
           "name": "venta_usuario_id_usuario_id_fk",
           "tableFrom": "venta",
+          "tableTo": "usuario",
           "columnsFrom": [
             "usuario_id"
           ],
-          "tableTo": "usuario",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_caja_id_caja_id_fk": {
           "name": "venta_caja_id_caja_id_fk",
           "tableFrom": "venta",
+          "tableTo": "caja",
           "columnsFrom": [
             "caja_id"
           ],
-          "tableTo": "caja",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "venta_comprobante_id_comprobante_id_fk": {
           "name": "venta_comprobante_id_comprobante_id_fk",
           "tableFrom": "venta",
+          "tableTo": "comprobante",
           "columnsFrom": [
             "comprobante_id"
           ],
-          "tableTo": "comprobante",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3053,15 +3069,15 @@
         "venta_pago_venta_id_venta_id_fk": {
           "name": "venta_pago_venta_id_venta_id_fk",
           "tableFrom": "venta_pago",
+          "tableTo": "venta",
           "columnsFrom": [
             "venta_id"
           ],
-          "tableTo": "venta",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

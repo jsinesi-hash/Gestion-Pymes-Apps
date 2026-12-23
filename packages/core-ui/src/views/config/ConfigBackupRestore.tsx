@@ -4,6 +4,7 @@ import type { BackupListItem, ResumenDepuracion } from '@ferreteria/shared';
 import { RestoreWizard } from './RestoreWizard';
 import { DepuracionBackupsModal } from '../../shell/DepuracionBackupsModal';
 import { ErroresSistemaCard } from './ErroresSistemaCard';
+import { traducirError } from '../../lib/errores';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -23,6 +24,9 @@ function formatFecha(iso: string): string {
 export function ConfigBackupRestore() {
   const [backups, setBackups]           = useState<BackupListItem[]>([]);
   const [directorio, setDirectorio]     = useState('');
+  // Lo que está en la base, no lo que muestra el campo: vacío = al cerrar la caja no hay copia.
+  // null = todavía no se leyó.
+  const [destinoGuardado, setDestinoGuardado] = useState<string | null>(null);
   const [autoHabilitado, setAutoHab]    = useState('true');
   const [retencionDias, setRetencion]   = useState('30');
   const [incluirCerts, setIncluirCerts] = useState('false');
@@ -54,6 +58,7 @@ export function ConfigBackupRestore() {
         .catch(() => null);
       setDirectorio(rutaDefault ?? '');
     }
+    setDestinoGuardado(destino ?? '');
     setAutoHab(auto ?? 'true');
     setRetencion(ret ?? '30');
     setIncluirCerts(certs ?? 'false');
@@ -84,16 +89,22 @@ export function ConfigBackupRestore() {
     Promise.resolve().then(() => bridge().sync.estado()).then((e) => setDistribuido(e.modo === 'distribuido')).catch(() => setDistribuido(false));
   }, []);
 
+  async function guardarDestino(valor: string) {
+    await bridge().parametros.set({ clave: 'backup_destino_local', valor });
+    setDestinoGuardado(valor);
+  }
+
   async function handleExaminarCarpeta() {
     const ruta = await bridge().dialog.seleccionarCarpeta();
     if (ruta) {
       setDirectorio(ruta);
       setError(null);
+      setOk(null);
       try {
-        await bridge().parametros.set({ clave: 'backup_destino_local', valor: ruta });
+        await guardarDestino(ruta);
         setOk('Carpeta guardada.');
-      } catch {
-        // silencioso: el estado se actualiza igual
+      } catch (e) {
+        setError(`No se guardó la carpeta. ${traducirError(e).mensaje}`);
       }
       await cargarBackups();
     }
@@ -134,14 +145,21 @@ export function ConfigBackupRestore() {
   }
 
   async function guardarParametros() {
-    await bridge().parametros.set({ clave: 'backup_destino_local',   valor: directorio });
-    await bridge().parametros.set({ clave: 'backup_auto_habilitado', valor: autoHabilitado });
-    await bridge().parametros.set({ clave: 'backup_retencion_dias',  valor: retencionDias });
-    await bridge().parametros.set({ clave: 'backup_incluir_certs',   valor: incluirCerts });
-    await bridge().parametros.set({ clave: 'backup_retencion_cantidad', valor: cantCand });
-    await bridge().parametros.set({ clave: 'backup_retencion_piso',     valor: piso });
-    await bridge().parametros.set({ clave: 'backup_retencion_size_mb',  valor: sizeMb });
-    setOk('Parámetros guardados.');
+    setError(null);
+    setOk(null);
+    try {
+      await guardarDestino(directorio);
+      await bridge().parametros.set({ clave: 'backup_auto_habilitado', valor: autoHabilitado });
+      await bridge().parametros.set({ clave: 'backup_retencion_dias',  valor: retencionDias });
+      await bridge().parametros.set({ clave: 'backup_incluir_certs',   valor: incluirCerts });
+      await bridge().parametros.set({ clave: 'backup_retencion_cantidad', valor: cantCand });
+      await bridge().parametros.set({ clave: 'backup_retencion_piso',     valor: piso });
+      await bridge().parametros.set({ clave: 'backup_retencion_size_mb',  valor: sizeMb });
+      setOk('Parámetros guardados.');
+    } catch (e) {
+      setError(`No se guardó toda la configuración. ${traducirError(e).mensaje}`);
+      return;
+    }
     await cargarBackups();
     await evaluarDep();
   }
@@ -162,6 +180,11 @@ export function ConfigBackupRestore() {
       {/* Parámetros */}
       <section style={{ marginBottom: 32, padding: '16px 20px', border: '1px solid var(--line)', borderRadius: 10, background: 'var(--surface)' }}>
         <h3 style={{ fontSize: 11, fontWeight: 700, marginBottom: 14, textTransform: 'uppercase', letterSpacing: '.1em', color: 'var(--ink-3)' }}>Configuración</h3>
+        {destinoGuardado === '' && autoHabilitado === 'true' && (
+          <div className="alert-warn" role="note" aria-label="Backup automático" style={{ marginBottom: 14 }}>
+            El backup automático no está activo: guardá la carpeta destino.
+          </div>
+        )}
         <div style={{ display: 'grid', gap: 12 }}>
           <div className="field">
             <label htmlFor="cbr-dir">Carpeta destino</label>

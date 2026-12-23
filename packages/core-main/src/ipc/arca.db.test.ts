@@ -12,6 +12,8 @@ import { iniciarSimuladorArca, type SimuladorArca } from '../arca/simulador/serv
 import { confirmarVenta } from '../venta/confirmar-venta';
 import { anularVenta } from '../venta/anular-venta';
 import { getSession } from '../auth/session';
+import { texto, todos } from '../arca/xml';
+import { crearExportarEjecutar, EXPORTADORES_CORE } from './exportar';
 import { crearServicioArca, simuladorDesdeEntorno, type DepsArca } from './arca';
 
 const CUIT = '30711111111';
@@ -219,10 +221,10 @@ describe('aviso de vencimiento', () => {
     const s = await configurar();
     expect(s.aviso()).toBeNull();
     db.update(schema.parametros_sistema).set({ valor: 'true' }).where(eq(schema.parametros_sistema.clave, 'facturacion_arca_habilitada')).run();
-    expect(s.aviso()).toEqual({ dias: 729, pendientes: 0 });
+    expect(s.aviso()).toEqual({ dias: 729, pendientes: 0, desde: null, rechazados: 0 });
     fs.rmSync(deps.carpeta, { recursive: true });
     fs.mkdirSync(deps.carpeta);
-    expect(s.aviso()).toEqual({ dias: null, pendientes: 0 });
+    expect(s.aviso()).toEqual({ dias: null, pendientes: 0, desde: null, rechazados: 0 });
   });
 });
 
@@ -361,19 +363,311 @@ describe('facturar al vender', () => {
     expect(s.aviso()).toMatchObject({ pendientes: 0 });
   });
 
-  it('anular una facturada, una en duda o la de otra caja: no, y la venta queda como estaba', async () => {
-    const s = await lista();
-    const facturada = vender();
-    await s.procesar();
-    expect(() => anular(facturada)).toThrow('VENTA_FACTURADA');
-    const enDuda = vender();
-    sim.fallar('corte_despues');
-    await s.procesar();
-    expect(() => anular(enDuda)).toThrow('FACTURA_EN_CURSO');
-    expect(() => s.guardarEmisor({ ...completo, cuit: '20-11111111-2' })).toThrow('ARCA_ENVIO_EN_CURSO');
-    db.delete(schema.comprobante_envio).run();
-    expect(() => anular(enDuda)).toThrow('FACTURA_DE_OTRA_CAJA');
-    expect(db.select().from(schema.venta).all().map((v) => v.estado)).toEqual(['confirmada', 'confirmada']);
+  describe('notas', () => {
+    const CREDENCIALES = { nombre_usuario: 'admin', password: 'admin1234' };
+    const notas = () => facturas().filter((c) => c.tipo === 'nota_credito' || c.tipo === 'nota_debito');
+    const asociado = (n: number) => {
+      const a = todos(sim.comprobantes[n]!.detalle, 'CbtesAsoc', 'CbteAsoc')[0]!;
+      return ['Tipo', 'PtoVta', 'Nro'].map((k) => Number(texto(a, k)));
+    };
+    const debito = (venta_id: string, extra = {}) => ({ venta_id, importe_centavos: 1_210, alicuota: 21, motivo: 'Flete', medio_pago: 'efectivo', supervisor_credenciales: CREDENCIALES, ...extra });
+    const movimientos = (tipo: string) => db.select().from(schema.movimiento_caja).where(eq(schema.movimiento_caja.referencia_tipo, tipo)).all().map((m) => [m.tipo, m.forma_pago, m.monto_centavos]);
+
+    it('anular una facturada: sale la nota de crédito por el total, asociada, una sola vez', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      anular(id);
+      expect(notas()).toMatchObject([{ tipo: 'nota_credito', cbte_tipo: 8, estado: 'pendiente_cae', numero: null, cae: null, motivo: 'error' }]);
+      const f = (await s.factura({ venta_id: id, esperar: true }))!;
+      expect(f).toMatchObject({ estado: 'autorizado', venta_anulada: true, notas: [{ estado: 'autorizado', cbte_tipo: 8, numero: 1, importe_total_centavos: 12_100 }] });
+      await s.procesar();
+      await s.procesar();
+      expect(sim.comprobantes).toHaveLength(2);
+      expect(asociado(1)).toEqual([6, 4, 1]);
+      const iva = db.select().from(schema.comprobante_iva).where(eq(schema.comprobante_iva.comprobante_id, notas()[0]!.id)).all();
+      expect(iva).toMatchObject([{ alicuota_id: 5, base_centavos: 10_000, importe_centavos: 2_100 }]);
+    });
+
+    it('en duda y había quedado autorizada: primero se resuelve y después sale la nota', async () => {
+      const s = await lista();
+      const id = vender();
+      sim.fallar('corte_despues');
+      await s.procesar();
+      expect(() => s.guardarEmisor({ ...completo, cuit: '20-11111111-2' })).toThrow('ARCA_ENVIO_EN_CURSO');
+      anular(id);
+      expect(notas()).toEqual([]);
+      await s.probar(); // saltea la espera
+      await s.procesar();
+      expect(facturas().map((c) => [c.cbte_tipo, c.estado])).toEqual([[6, 'autorizado'], [8, 'autorizado']]);
+      expect(sim.comprobantes).toHaveLength(2);
+    });
+
+    it('en duda y ARCA nunca la otorgó: queda anulada, sin pedirla de nuevo', async () => {
+      const s = await lista();
+      const id = vender();
+      sim.fallar('corte_antes');
+      await s.procesar();
+      anular(id);
+      await s.probar();
+      await s.procesar();
+      expect(facturas().map((c) => c.estado)).toEqual(['anulado']);
+      expect(sim.comprobantes).toEqual([]);
+    });
+
+    it('anulada desde otra caja: la nota la pide la que facturó, cuando se entera; las demás no hacen nada', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      const marca = db.select().from(schema.comprobante_envio).get()!;
+      db.delete(schema.comprobante_envio).run(); // esta caja no facturó
+      anular(id);
+      await s.procesar();
+      expect(notas()).toEqual([]);
+      expect(await s.factura({ venta_id: id })).toMatchObject({ estado: 'autorizado', venta_anulada: true, notas: [] });
+      db.insert(schema.comprobante_envio).values(marca).run(); // la que facturó
+      await s.procesar();
+      expect(notas()).toMatchObject([{ estado: 'autorizado' }]);
+    });
+
+    it('la nota de crédito impresa: comprobante asociado y las líneas de la venta', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      anular(id);
+      const f = (await s.factura({ venta_id: id, esperar: true }))!;
+      expect(s.facturaImpresa({ venta_id: id, comprobante_id: f.notas[0]!.id })).toMatchObject({ cbte_tipo: 8, numero: 1, concepto: null, asociado: { cbte_tipo: 6, punto_venta: 4, numero: 1 } });
+      expect(s.facturaImpresa({ venta_id: id })).toMatchObject({ cbte_tipo: 6, asociado: null });
+      expect(s.facturaImpresa({ venta_id: 'otra', comprobante_id: f.notas[0]!.id })).toBeNull();
+    });
+
+    it('nota de débito al contado: sale asociada y suma un ingreso de caja', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      s.notaDebito(debito(id));
+      const f = (await s.factura({ venta_id: id, esperar: true }))!;
+      expect(f.notas).toMatchObject([{ estado: 'autorizado', cbte_tipo: 7, importe_total_centavos: 1_210, motivo: 'Flete' }]);
+      expect(asociado(1)).toEqual([6, 4, 1]);
+      expect(movimientos('nota_debito')).toEqual([['ingreso', 'efectivo', 1_210]]);
+      expect(s.facturaImpresa({ venta_id: id, comprobante_id: f.notas[0]!.id })).toMatchObject({ concepto: 'Flete', medios_pago: ['efectivo'], importes: { netoCentavos: 1_000, ivaCentavos: 210 } });
+    });
+
+    it('nota de débito en cuenta corriente: suma un cargo; sobre el límite, no', async () => {
+      const s = await lista();
+      const id = vender('ri');
+      await s.procesar();
+      expect(() => s.notaDebito(debito(id, { medio_pago: 'cuenta_corriente' }))).toThrow('CCC_NO_DISPONIBLE');
+      const now = new Date();
+      db.insert(schema.cuenta_corriente_cliente).values({ id: 'cc', cliente_id: 'ri', saldo_centavos: 100, limite_credito_centavos: 0, origin_id: 'C1', updated_at: now }).run();
+      s.notaDebito(debito(id, { medio_pago: 'cuenta_corriente' }));
+      expect(db.select().from(schema.movimiento_cuenta_corriente).all()).toMatchObject([{ tipo: 'cargo', motivo: 'nota_debito', monto_centavos: 1_210, saldo_resultante_centavos: 1_310 }]);
+      expect(movimientos('nota_debito')).toEqual([]);
+    });
+
+    it('anular una venta con nota de débito: acredita las dos y devuelve también lo cobrado por la nota', async () => {
+      const s = await lista();
+      const id = vender('ri');
+      await s.procesar();
+      const now = new Date();
+      db.insert(schema.cuenta_corriente_cliente).values({ id: 'cc', cliente_id: 'ri', saldo_centavos: 0, limite_credito_centavos: 0, origin_id: 'C1', updated_at: now }).run();
+      s.notaDebito(debito(id));
+      s.notaDebito(debito(id, { medio_pago: 'cuenta_corriente' }));
+      await s.procesar();
+      anular(id);
+      await s.procesar();
+      expect(notas().filter((c) => c.tipo === 'nota_credito').map((c) => [c.cbte_tipo, c.estado, c.importe_total_centavos]).sort()).toEqual([[3, 'autorizado', 1_210], [3, 'autorizado', 1_210], [3, 'autorizado', 12_100]]);
+      expect(movimientos('anulacion_venta')).toEqual([['egreso', 'efectivo', 12_100], ['egreso', 'efectivo', 1_210]]);
+      expect(db.select().from(schema.cuenta_corriente_cliente).get()!.saldo_centavos).toBe(0);
+    });
+
+    it('nota de débito: qué se controla antes de hacer nada', async () => {
+      const s = await lista();
+      const id = vender();
+      expect(() => s.notaDebito(debito(id))).toThrow('FACTURA_SIN_CAE');
+      await s.procesar();
+      expect(() => s.notaDebito(debito(id, { importe_centavos: 0 }))).toThrow('VALIDATION:importe_centavos');
+      expect(() => s.notaDebito(debito(id, { alicuota: 19 }))).toThrow('VALIDATION:alicuota');
+      expect(() => s.notaDebito(debito(id, { motivo: ' ' }))).toThrow('VALIDATION:motivo');
+      expect(() => s.notaDebito(debito(id, { importe_centavos: 1_000_000 }))).toThrow('RECEPTOR_SIN_IDENTIFICAR');
+      expect(() => s.notaDebito(debito(id, { supervisor_credenciales: { nombre_usuario: 'admin', password: 'x' } }))).toThrow('SUPERVISOR_INVALIDO');
+      db.update(schema.caja).set({ estado: 'cerrada' }).run();
+      expect(() => s.notaDebito(debito(id))).toThrow('CAJA_REQUERIDA');
+      loginAsOperador(db);
+      expect(() => s.notaDebito(debito(id))).toThrow('FORBIDDEN');
+      expect(notas()).toEqual([]);
+      expect(movimientos('nota_debito')).toEqual([]);
+    });
+  });
+
+  describe('comprobantes', () => {
+    const lineas = () => [{ subtotalCentavos: 12_100, alicuotaIva: 21, impuestoTipo: 'iva' as const }];
+    const CREDENCIALES = { nombre_usuario: 'admin', password: 'admin1234' };
+    const cliente = (id: string, campos: object) => db.update(schema.cliente).set(campos).where(eq(schema.cliente.id, id)).run();
+    const apagar = (s: ReturnType<typeof servicio>, encendida: boolean) => s.encender({ encendida });
+
+    it('rechazada por falta de datos: se corrige el cliente y sale; la rechazada queda anulada', async () => {
+      const s = await lista();
+      const venta_id = vender('ri-dni');
+      expect(s.aviso()).toMatchObject({ pendientes: 0, rechazados: 1 });
+      expect(() => s.emitir({ venta_id }, lineas)).toThrow('RECEPTOR_SIN_CUIT');
+      expect(facturas().map((c) => c.estado)).toEqual(['rechazado']); // no quedó nada a medias
+      cliente('ri-dni', { tipo_documento: 'CUIT', numero_documento: '20-11111111-2' });
+      loginAsOperador(db);
+      s.emitir({ venta_id }, lineas);
+      expect(await s.factura({ venta_id, esperar: true })).toMatchObject({ estado: 'autorizado', cbte_tipo: 1, numero: 1 });
+      expect(facturas().map((c) => c.estado).sort()).toEqual(['anulado', 'autorizado']);
+      expect(() => s.emitir({ venta_id }, lineas)).toThrow('VENTA_YA_FACTURADA');
+      expect(s.aviso()).toMatchObject({ pendientes: 0, rechazados: 0 });
+    });
+
+    it('una venta hecha con la facturación apagada se puede facturar, una sola vez', async () => {
+      const s = await lista();
+      apagar(s, false);
+      const venta_id = vender();
+      expect(() => s.emitir({ venta_id }, lineas)).toThrow('FACTURACION_APAGADA');
+      apagar(s, true);
+      expect(s.comprobantes({}).filas).toEqual([]);
+      expect(s.comprobantes({ estado: 'sin_factura' })).toMatchObject({ hay_mas: false, filas: [{ id: null, venta_id, estado: 'sin_factura', receptor_nombre: 'Consumidor Final', importe_total_centavos: 12_100, propio: true }] });
+      s.emitir({ venta_id }, lineas);
+      expect(() => s.emitir({ venta_id }, lineas)).toThrow('VENTA_YA_FACTURADA');
+      expect(s.aviso()!.desde).toBe(db.select().from(schema.venta).get()!.fecha.getTime());
+      await s.procesar();
+      expect(sim.comprobantes).toHaveLength(1);
+      expect(s.comprobantes({ estado: 'sin_factura' }).filas).toEqual([]);
+      const iva = db.select().from(schema.comprobante_iva).all();
+      expect(iva).toMatchObject([{ base_centavos: 10_000, importe_centavos: 2_100 }]);
+    });
+
+    it('la venta de otra caja, anulada o de otra factura en curso: no', async () => {
+      const s = await lista();
+      const pendiente = vender();
+      expect(() => s.emitir({ venta_id: pendiente }, lineas)).toThrow('VENTA_YA_FACTURADA');
+      apagar(s, false);
+      const [ajena, anulada] = [vender(), vender()];
+      anular(anulada);
+      apagar(s, true);
+      db.update(schema.venta).set({ origin_id: 'C2' }).where(eq(schema.venta.id, ajena)).run();
+      expect(() => s.emitir({ venta_id: ajena }, lineas)).toThrow('COMPROBANTE_DE_OTRA_CAJA');
+      expect(s.comprobantes({ estado: 'sin_factura' }).filas).toMatchObject([{ venta_id: ajena, propio: false }]);
+      expect(() => s.emitir({ venta_id: anulada }, lineas)).toThrow('VENTA_NO_CONFIRMADA');
+      expect(() => s.emitir({ venta_id: 'x' }, undefined)).toThrow('FACTURAR_NO_CONFIGURADO');
+    });
+
+    it('una nota de débito rechazada se repite: la misma, con su cobro', async () => {
+      const s = await lista();
+      const venta_id = vender();
+      await s.procesar();
+      s.notaDebito({ venta_id, importe_centavos: 1_210, alicuota: 21, motivo: 'Flete', medio_pago: 'efectivo', supervisor_credenciales: CREDENCIALES });
+      const nota = facturas().find((c) => c.tipo === 'nota_debito')!;
+      expect(() => s.emitir({ venta_id, comprobante_id: nota.id }, lineas)).toThrow('COMPROBANTE_NO_RECHAZADO');
+      db.update(schema.comprobante).set({ estado: 'rechazado', observaciones_arca: '10016: x' }).where(eq(schema.comprobante.id, nota.id)).run();
+      s.emitir({ venta_id, comprobante_id: nota.id }, undefined);
+      const f = (await s.factura({ venta_id, esperar: true }))!;
+      expect(f.notas).toMatchObject([{ id: nota.id, estado: 'autorizado', observaciones: null }]);
+      expect(s.facturaImpresa({ venta_id, comprobante_id: nota.id })!.medios_pago).toEqual(['efectivo']);
+    });
+
+    it('listado: filtros, búsqueda y páginas', async () => {
+      const s = await lista();
+      const [cf, ri] = [vender(), vender('ri')];
+      await s.procesar();
+      anular(cf);
+      await s.procesar();
+      vender('ri-dni');
+      const ver = (f: object) => s.comprobantes(f).filas.map((c) => [c.cbte_tipo, c.estado]);
+      expect(ver({})).toHaveLength(4);
+      expect(ver({ estado: 'rechazado' })).toEqual([[1, 'rechazado']]);
+      expect(ver({ clase: 'nota_credito' })).toEqual([[8, 'autorizado']]);
+      expect(ver({ clase: 'factura', estado: 'autorizado' }).sort()).toEqual([[1, 'autorizado'], [6, 'autorizado']]);
+      expect(s.comprobantes({ texto: 'paz' }).filas).toMatchObject([{ venta_id: ri, receptor_documento: '20111111112', propio: true, de_prueba: true }]);
+      expect(s.comprobantes({ texto: '%' }).filas).toHaveLength(4);
+      const hoy = new Date();
+      const dia = (n: number) => { const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      expect(ver({ desde: dia(0), hasta: dia(0) })).toHaveLength(4);
+      expect(ver({ hasta: dia(-1) })).toEqual([]);
+      expect(ver({ pagina: 1 })).toEqual([]);
+      expect(() => s.comprobantes({ desde: 'ayer' })).toThrow('VALIDATION:desde:');
+      expect(() => s.comprobantes({ estado: 'otro' })).toThrow('VALIDATION:estado:');
+    });
+
+    it('exportar: respeta los filtros', async () => {
+      const s = await lista();
+      vender();
+      await s.procesar();
+      vender('ri-dni');
+      const archivo = path.join(deps.carpeta, 'c.csv');
+      await crearExportarEjecutar(EXPORTADORES_CORE)(db, { entidad: 'comprobantes', perfilId: 'comprobantes', formato: 'csv', alcance: 'filtrado', filtros: { estado: 'autorizado' } }, archivo);
+      const csv = fs.readFileSync(archivo, 'utf8').trim().split(/\r?\n/);
+      expect(csv).toHaveLength(2);
+      expect(csv[1]).toMatch(/Factura B.*Consumidor Final.*100,00.*21,00.*121,00.*Autorizado/);
+    });
+  });
+
+  describe('pasar a producción', () => {
+    /** La caja sin el simulador: con él no se puede pasar a producción. */
+    const real = () => { const { simulador: _, ...sin } = deps; return crearServicioArca(db, sin); };
+
+    it('apaga la facturación, pide otro certificado y no pierde el de pruebas', async () => {
+      await lista();
+      const s = real();
+      const e = s.cambiarAmbiente({ ambiente: 'produccion' });
+      expect(e).toMatchObject({ ambiente: 'produccion', habilitada: false, certificado: null, falta: ['certificado'] });
+      expect(() => s.encender({ encendida: true })).toThrow('ARCA_CONFIGURACION_INCOMPLETA');
+      s.cargarCertificado(certificadoDePrueba({ cuit: CUIT }));
+      expect(s.encender({ encendida: true })).toMatchObject({ habilitada: true, falta: [] });
+      vender();
+      expect(facturas()).toMatchObject([{ ambiente: 'produccion' }]);
+      await expect(s.probar()).rejects.toThrow('TEST_SIN_RED: servicios1.afip.gov.ar');
+    });
+
+    it('vuelve a pruebas con su certificado', async () => {
+      await lista();
+      const s = real();
+      s.cambiarAmbiente({ ambiente: 'produccion' });
+      expect(s.cambiarAmbiente({ ambiente: 'homologacion' })).toMatchObject({ ambiente: 'homologacion', habilitada: false, falta: [], certificado: { nombre: 'caja1' } });
+    });
+
+    it('con algo pendiente, con el simulador, sin permiso o a otro ambiente: no', async () => {
+      const s = await lista();
+      expect(() => s.cambiarAmbiente({ ambiente: 'produccion' })).toThrow('ARCA_SIMULADOR_EN_PRODUCCION');
+      vender();
+      expect(() => real().cambiarAmbiente({ ambiente: 'produccion' })).toThrow('ARCA_CAMBIO_CON_PENDIENTES');
+      expect(() => real().cambiarAmbiente({ ambiente: 'otro' })).toThrow('VALIDATION:ambiente:');
+      loginAsOperador(db);
+      expect(() => real().cambiarAmbiente({ ambiente: 'produccion' })).toThrow('FORBIDDEN');
+      expect(leerParametro(db, 'arca_ambiente')).toBe('homologacion');
+    });
+
+    it('lo facturado de prueba no sigue en producción: ni nota de débito, ni de crédito al anular', async () => {
+      const prueba = await lista();
+      const id = vender();
+      await prueba.procesar();
+      const s = real();
+      s.cambiarAmbiente({ ambiente: 'produccion' });
+      s.cargarCertificado(certificadoDePrueba({ cuit: CUIT }));
+      s.encender({ encendida: true });
+      expect(() => s.notaDebito({ venta_id: id, importe_centavos: 1_210, alicuota: 21, motivo: 'Flete', medio_pago: 'efectivo', supervisor_credenciales: { nombre_usuario: 'admin', password: 'admin1234' } })).toThrow('COMPROBANTE_DE_OTRO_AMBIENTE');
+      expect(db.select().from(schema.movimiento_caja).all().filter((m) => m.referencia_tipo === 'nota_debito')).toEqual([]);
+      anular(id);
+      expect(facturas()).toHaveLength(1);
+      expect(s.aviso()).toMatchObject({ pendientes: 0 });
+      s.cambiarAmbiente({ ambiente: 'homologacion' });
+      await prueba.procesar(); // de vuelta en pruebas, la nota sale
+      expect(facturas()).toMatchObject([{ cbte_tipo: 6 }, { cbte_tipo: 8, ambiente: 'homologacion', estado: 'autorizado' }]);
+    });
+
+    it('una nota de prueba rechazada no se vuelve a pedir en producción', async () => {
+      const prueba = await lista();
+      const venta_id = vender();
+      await prueba.procesar();
+      anular(venta_id);
+      const nota = facturas().find((c) => c.tipo === 'nota_credito')!;
+      db.update(schema.comprobante).set({ estado: 'rechazado' }).where(eq(schema.comprobante.id, nota.id)).run();
+      const s = real();
+      s.cambiarAmbiente({ ambiente: 'produccion' });
+      expect(() => s.emitir({ venta_id, comprobante_id: nota.id }, undefined)).toThrow('COMPROBANTE_DE_OTRO_AMBIENTE');
+    });
   });
 
   it('apagarla no abandona lo pendiente', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AnulacionModal, FacturaVenta, facturaDeVentaHtml, useFacturaVenta, bridge, formatPesos, traducirError, useAuth, Modal } from '@core/ui';
+import { AnulacionModal, FacturaVenta, NotaDebitoModal, facturaDeVentaHtml, useFacturaVenta, bridge, formatPesos, traducirError, useAuth, Modal } from '@core/ui';
 import { ticketDesdeVentaElaborados, type ResultadoVentaElaborados } from '../pos/ticketElaborados';
 
 type Modificador = { id: string; descripcion: string };
@@ -24,15 +24,16 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
   const [recarga, setRecarga] = useState(0);
   const { can } = useAuth();
   const [imprimiendo, setImprimiendo] = useState(false);
-  const factura = useFacturaVenta(ventaId);
+  const [debitando, setDebitando] = useState(false);
+  const factura = useFacturaVenta(ventaId, recarga);
 
-  async function imprimirFactura() {
+  async function imprimirFactura(comprobanteId?: string) {
     setImprimiendo(true); setErrorImpresion(null);
     try {
       let html: string;
       try {
         // `venta:get` devuelve las líneas completas, igual que `venta:confirmar`.
-        html = await facturaDeVentaHtml(ventaId, ticketDesdeVentaElaborados(detalle as unknown as ResultadoVentaElaborados, { nombre: '' }, []).items);
+        html = await facturaDeVentaHtml(ventaId, ticketDesdeVentaElaborados(detalle as unknown as ResultadoVentaElaborados, { nombre: '' }, []).items, comprobanteId);
       } catch (e) { setErrorImpresion(traducirError(e).mensaje); return; }
       await bridge().print.html(html);
     } catch {
@@ -72,7 +73,7 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
                 {detalle.venta.estado === 'anulada' && <span className="badge" style={{ marginLeft: 8 }}>ANULADA</span>}
               </p>
               <p>{new Date(detalle.venta.fecha).toLocaleString('es-AR')} · {detalle.cliente?.nombre_completo ?? 'Consumidor Final'}</p>
-              {detalle.venta.estado !== 'anulada' && <FacturaVenta {...factura} />}
+              <FacturaVenta {...factura} onImprimir={imprimirFactura} />
               <ul style={{ listStyle: 'none', padding: 0 }}>
                 {detalle.lineas.map((l) => {
                   const mods = l.modificadores.map((m) => m.descripcion).join(', ');
@@ -93,7 +94,10 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
         <div className="modal-footer">
           {errorImpresion && <span className="field-error" role="alert" style={{ marginRight: 'auto' }}>{errorImpresion}</span>}
           {factura.factura?.estado === 'autorizado' && detalle?.venta.estado === 'confirmada' && (
-            <button type="button" className="btn-secondary" onClick={imprimirFactura} disabled={imprimiendo}>{imprimiendo ? 'Abriendo...' : 'Imprimir factura'}</button>
+            <button type="button" className="btn-secondary" onClick={() => imprimirFactura()} disabled={imprimiendo}>{imprimiendo ? 'Abriendo...' : 'Imprimir factura'}</button>
+          )}
+          {can('comprobante.nota_debito') && factura.factura?.estado === 'autorizado' && !factura.factura.venta_anulada && (
+            <button type="button" className="btn-secondary" onClick={() => setDebitando(true)}>Nota de débito</button>
           )}
           {can('venta.anular') && detalle?.venta.estado === 'confirmada' && (
             <button type="button" className="btn-danger" onClick={() => setAnulando(true)}>Anular venta</button>
@@ -101,6 +105,14 @@ export function VentaDetalleModal({ ventaId, onClose }: Readonly<Props>) {
           <button type="button" className="btn-secondary" onClick={onClose}>Cerrar</button>
         </div>
       </Modal>
+      {debitando && (
+        <NotaDebitoModal
+          ventaId={ventaId}
+          conIva={![11, 12, 13].includes(factura.factura?.cbte_tipo ?? 0)}
+          onSuccess={() => { setDebitando(false); setRecarga((n) => n + 1); }}
+          onCancel={() => setDebitando(false)}
+        />
+      )}
       {anulando && (
         <AnulacionModal
           ventaId={ventaId}

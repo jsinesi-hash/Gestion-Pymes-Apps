@@ -1,5 +1,5 @@
 // La factura de una venta en la base (ADR-162): nace con la venta, sin número, y el emisor le consigue el CAE después.
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import {
   cbteTipo, condicionIvaReceptorId, documentoReceptor, generateId, importesFiscales, letraComprobante, nombreCompletoCliente,
   tipoComprobante, type CondicionFiscalComprobante, type Letra, type LineaFiscal,
@@ -63,29 +63,8 @@ export function crearFactura(tx: VentaTx, d: DatosFactura): ComprobanteRow | nul
         id: generateId(), comprobante_id: id, alicuota_id: a.alicuotaId, base_centavos: a.baseCentavos, importe_centavos: a.importeCentavos, ...d.sync,
       }).run();
     }
-    // Estar en esta tabla, que no sincroniza, es lo que hace que la pida esta caja y ninguna otra.
-    tx.insert(schema.comprobante_envio).values({ comprobante_id: id }).run();
   }
+  // Estar en esta tabla, que no sincroniza, es lo que hace que la pida esta caja y ninguna otra; también su nota de crédito.
+  tx.insert(schema.comprobante_envio).values({ comprobante_id: id }).run();
   return tx.select().from(schema.comprobante).where(eq(schema.comprobante.id, id)).get()!;
-}
-
-/**
- * Al anular la venta. Hasta que existan las notas de crédito (R2 PR6) solo se puede si ARCA nunca recibió la factura: con
- * una autorizada, una en duda o una que maneja otra caja, corta la anulación.
- */
-export function anularFacturas(tx: VentaTx, ventaId: string, now: Date): void {
-  const facturas = tx.select().from(schema.comprobante).where(and(
-    eq(schema.comprobante.venta_id, ventaId), ne(schema.comprobante.tipo, 'ticket_interno'),
-    inArray(schema.comprobante.estado, ['pendiente_cae', 'autorizado', 'rechazado']))).all();
-  for (const f of facturas) {
-    if (f.estado === 'autorizado') throw new Error('VENTA_FACTURADA');
-    if (f.estado === 'pendiente_cae') {
-      const envio = tx.select().from(schema.comprobante_envio).where(eq(schema.comprobante_envio.comprobante_id, f.id)).get();
-      if (!envio) throw new Error('FACTURA_DE_OTRA_CAJA');
-      if (envio.numero_enviado !== null) throw new Error('FACTURA_EN_CURSO');
-      tx.delete(schema.comprobante_envio).where(eq(schema.comprobante_envio.comprobante_id, f.id)).run();
-    }
-    tx.update(schema.comprobante).set({ estado: 'anulado', version: f.version + 1, sync_state: 'pending', updated_at: now })
-      .where(eq(schema.comprobante.id, f.id)).run();
-  }
 }

@@ -4,6 +4,8 @@ CREATE UNIQUE INDEX `ux_rol_permiso_override` ON `rol_permiso_override` (`rol_id
 --> statement-breakpoint
 CREATE INDEX `ix_sync_outbox_pendiente` ON `sync_outbox` (`seq`) WHERE `enviado_en` IS NULL;
 --> statement-breakpoint
+CREATE INDEX `ix_venta_anulada` ON `venta` (`id`) WHERE `estado` = 'anulada';
+--> statement-breakpoint
 CREATE UNIQUE INDEX `ux_sync_recibido_en_espera_seq` ON `sync_recibido_en_espera` (`seq`);
 --> statement-breakpoint
 -- Del negocio. Con hora 0: si algún día hay varias cajas, estos valores no pisan los que otra ya cargó.

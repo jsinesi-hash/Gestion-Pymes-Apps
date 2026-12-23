@@ -73,7 +73,7 @@ describe('emisión', () => {
     await emisor.procesar();
     expect(fila(id)).toMatchObject({ estado: 'autorizado', numero: '1', punto_venta: 1, cae: sim.comprobantes[0]!.cae, importe_neto_centavos: 10_000, importe_iva_centavos: 2_100 });
     expect(fila(id).cae_vencimiento!.toISOString()).toBe('2027-01-01T15:00:00.000Z');
-    expect(envio(id)).toBeUndefined();
+    expect(envio(id)).toMatchObject({ numero_enviado: null, ultimo_error: null });
   });
 
   it('varias ventas, dos pedidos a la vez: numeradas en orden y una sola vez cada una', async () => {
@@ -105,7 +105,7 @@ describe('emisión', () => {
     expect(fila(a)).toMatchObject({ estado: 'rechazado', cae: null });
     expect(fila(a).observaciones_arca).toContain('99001');
     expect(fila(b).estado).toBe('autorizado');
-    expect(envio(a)).toBeUndefined();
+    expect(envio(a)).toMatchObject({ numero_enviado: null });
   });
 
   it('autorizada con observaciones: quedan guardadas', async () => {
@@ -238,7 +238,7 @@ describe('base restaurada de un backup', () => {
     // El backup es de antes de facturar: vuelven las dos a pendiente, sin rastro del número.
     for (const id of [a, b]) {
       db.update(schema.comprobante).set({ estado: 'pendiente_cae', numero: null, cae: null, cae_vencimiento: null, punto_venta: null }).where(eq(schema.comprobante.id, id)).run();
-      db.insert(schema.comprobante_envio).values({ ...copia, comprobante_id: id }).run();
+      db.update(schema.comprobante_envio).set({ ...copia, comprobante_id: id }).where(eq(schema.comprobante_envio.comprobante_id, id)).run();
     }
     reloj += DIA;
     const nuevo = nuevoEmisor();

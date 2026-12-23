@@ -478,4 +478,5 @@ CREATE TABLE `sync_recibido_en_espera` (
 	`cambio` text NOT NULL,
 	`motivo` text NOT NULL,
 	`recibido_en` integer NOT NULL
-);
+);--> statement-breakpoint
+CREATE INDEX `ix_comprobante_venta` ON `comprobante` (`venta_id`);

@@ -481,6 +481,24 @@ aprobado con observaciones, rechazado), `FECompConsultar`, los `FEParamGet*` y u
 guardan como fixtures **sin token, sign ni certificado reales** (se reemplazan por marcadores). La
 suite nunca le pega a ARCA.
 
+### 6.1 Lo que se comprobó con certificado propio (2026-12-23)
+
+Con un certificado de WSASS sacado con el CUIL de una persona, negocio configurado como Responsable Inscripto:
+
+- **WSASS:** alcanza un CUIL con clave fiscal. Un alias que ya existe no se crea otra vez: se usa «Agregar Certificado a Alias».
+  Sin la autorización a `wsfe`, WSAA contesta `coe.notAuthorized`.
+- **Ticket:** dura 12 horas. Se pudo pedir otro a los pocos minutos de tener uno vigente.
+- **Los nueve comprobantes** (factura, nota de débito y nota de crédito en A, B y C), aprobados. Homologación no controla la
+  condición del emisor: el mismo CUIT emitió A, B y C. **En producción sí puede controlarla.**
+- **Punto de venta:** `FEParamGetPtosVenta` contesta `602`, sin datos, y aun así el 1 y el 2 autorizan. No sirve para probar el
+  alta de un punto de venta, que se ve recién en producción.
+- **Observación `10217`** en clase A («El crédito fiscal discriminado…»): viene con el CAE, el comprobante es válido.
+- **`10016`** sale tanto por el número como por una fecha anterior a la del último comprobante.
+- **Rechazo de A a un consumidor final:** `10013`, `10015` y `10243` juntos, en `Observaciones` y no en `Errors`.
+- **Corte después de autorizar:** el número pedido figura en `FECompConsultar` y el emisor recupera ese CAE sin pedir otro.
+
+Las respuestas están en `packages/core-main/src/arca/__fixtures__/grabado/`.
+
 ## 7. Pasar a producción
 
 1. Certificado de producción con la clave fiscal nivel 3 del titular (§2.3), una clave por caja
@@ -498,13 +516,13 @@ suite nunca le pega a ARCA.
 2. Trámite exacto de alta del punto de venta para web services (§2.3).
 3. Dominios `afip.gov.ar` vs `arca.gov.ar` (§3.3).
 4. ~~SHA-256 vs el «SHA1+RSA» de la especificación 1.2.2~~: cerrado, WSAA acepta SHA-256 (§3.2).
-5. Códigos de comprobante y alícuotas: verificar contra las tablas de referencia (§4.4).
+5. ~~Códigos de comprobante y alícuotas~~: cerrado, coinciden con `FEParamGetTiposCbte` y `FEParamGetTiposIva` (§6.1).
 6. ~~Obligatoriedad de `CbtesAsoc`~~: cerrado, es obligatorio (§4.5).
-7. Columna C de la tabla de condición IVA (§4.6).
-8. ~~Monto de la RG 4444~~: $10.000.000 (§4.7); a validar con un contador.
+7. ~~Columna C de la tabla de condición IVA~~: cerrado con `FEParamGetCondicionIvaReceptor`: las 11 condiciones valen en C (§6.1).
+8. ~~Monto de la RG 4444~~: $10.000.000 (§4.7); homologación rechaza con `10015` una B sin identificar desde ese importe.
 9. Plazo para informar comprobantes CAEA (§4.11).
 10. ~~TLS con OpenSSL 3~~: cerrado, funciona (§5).
-11. Punto de venta en homologación (§6).
+11. ~~Punto de venta en homologación~~: cerrado, acepta cualquiera sin alta previa (§6.1).
 12. ~~Contenido del comprobante impreso, QR y leyendas~~: cerrado (§4.12), salvo el modelo gráfico de Tique-Factura de la
     RG 3561: no se encontró su anexo.
-13. Si para WSASS alcanza un CUIL en lugar de un CUIT (§6).
+13. ~~Si para WSASS alcanza un CUIL~~: cerrado, alcanza, y homologación autoriza comprobantes con él (§6.1).

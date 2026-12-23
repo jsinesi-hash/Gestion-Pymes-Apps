@@ -2379,7 +2379,15 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "ix_comprobante_venta": {
+          "name": "ix_comprobante_venta",
+          "columns": [
+            "venta_id"
+          ],
+          "isUnique": false
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -2882,6 +2890,14 @@
             "numero_interno"
           ],
           "isUnique": true
+        },
+        "ix_venta_anulada": {
+          "name": "ix_venta_anulada",
+          "columns": [
+            "id"
+          ],
+          "isUnique": false,
+          "where": "\"venta\".\"estado\" = 'anulada'"
         }
       },
       "foreignKeys": {

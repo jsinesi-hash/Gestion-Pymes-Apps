@@ -10,6 +10,7 @@ export { exportProveedores } from './descriptores/proveedores';
 export { exportClientes } from './descriptores/clientes';
 export { exportVentas } from './descriptores/ventas';
 export { exportCaja } from './descriptores/caja';
+export { exportComprobantes } from './descriptores/comprobantes';
 export { exportCtaCte } from './descriptores/ctacte';
 export { exportReporteVentas } from './descriptores/reporte-ventas';
 export { exportCategorias } from './descriptores/categorias';

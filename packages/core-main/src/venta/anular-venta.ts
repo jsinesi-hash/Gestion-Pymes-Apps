@@ -3,7 +3,7 @@ import { generateId } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { getSession } from '../auth/session';
 import { getOriginId } from '../context';
-import { anularFacturas } from '../arca/factura';
+import { cobrosDeNotas, conciliarAnuladas, moverCuentaCorriente } from '../arca/notas';
 import { verificarAutorizacion } from '../auth/verificarAutorizacion';
 import type {
   VentaDb, VentaRow, SyncFields, AnularVentaInput, AnularVentaHooks,
@@ -36,8 +36,6 @@ export function anularVenta(
   const sync: SyncFields = { version: 1, origin_id: terminal, sync_state: 'pending', updated_at: now };
 
   return db.transaction((tx) => {
-    anularFacturas(tx, input.venta_id, now);
-
     tx.update(schema.venta).set({
       estado: 'anulada',
       usuario_modificacion_id: session.userId,
@@ -46,6 +44,9 @@ export function anularVenta(
       sync_state: 'pending',
       updated_at: now,
     }).where(eq(schema.venta.id, input.venta_id)).run();
+
+    // ADR-162: lo facturado lleva su nota de crédito; la pide la caja que facturó.
+    conciliarAnuladas(tx, now, { ventaId: input.venta_id, motivo: input.motivo.trim() });
 
     hooks.revertirLineas(tx, { venta: ventaRow, now, sync, userId: session.userId, motivo: input.motivo });
 
@@ -116,6 +117,21 @@ export function anularVenta(
         sync_state: 'pending',
         updated_at: now,
       }).where(eq(schema.cuenta_corriente_cliente.id, cuenta.id)).run();
+    }
+
+    // Lo cobrado por notas de débito
+    for (const cobro of cobrosDeNotas(tx, input.venta_id)) {
+      if (cobro.medio === 'cuenta_corriente') {
+        moverCuentaCorriente(tx, {
+          clienteId: ventaRow.cliente_id, tipo: 'pago', motivo: 'nota_credito', montoCentavos: cobro.montoCentavos,
+          referencia: { tipo: 'anulacion_venta', id: input.venta_id }, userId: session.userId, now, sync,
+        });
+        continue;
+      }
+      tx.insert(schema.movimiento_caja).values({
+        id: generateId(), caja_id: ventaRow.caja_id, tipo: 'egreso', motivo: 'ajuste', monto_centavos: cobro.montoCentavos, forma_pago: cobro.medio,
+        referencia_tipo: 'anulacion_venta', referencia_id: input.venta_id, usuario_id: session.userId, fecha: now, observaciones: input.motivo, ...sync,
+      }).run();
     }
 
     return tx.select().from(schema.venta)
