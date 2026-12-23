@@ -54,6 +54,8 @@ function detalleValidacion(detalle: string, args: string[]): string {
   }
 }
 
+const DIAS_HORARIO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
 // Catálogo de códigos de dominio (inventario §4 del spec). Clave = primer segmento antes de ':'.
 const CODIGOS: Record<string, Formateador> = {
   // Transversales
@@ -261,6 +263,15 @@ const CODIGOS: Record<string, Formateador> = {
   CERTIFICADO_NO_CORRESPONDE_A_LA_CLAVE: msg('Ese certificado no corresponde a la clave de esta caja. Tiene que ser el que ARCA emitió para el último pedido generado acá.'),
   CLAVE_ILEGIBLE: msg('No se pudo leer la clave privada. Si tiene contraseña, quitásela antes de importarla.'),
   CLAVE_NO_RSA: msg('La clave privada tiene que ser RSA.'),
+  // Servicios (ADR-163)
+  USUARIO_DE_OTRO_EMPLEADO: a => ({ mensaje: `Ese usuario ya es de ${a[0] ?? 'otro empleado'}.` }),
+  FRANJA_INVERTIDA: a => ({ mensaje: `El ${DIAS_HORARIO[Number(a[0])] ?? 'horario'} tiene una franja que termina antes de empezar.` }),
+  FRANJAS_PISADAS: a => ({ mensaje: `Las franjas del ${DIAS_HORARIO[Number(a[0])] ?? 'horario'} se pisan.` }),
+  RANGO_FECHAS_INVERTIDO: msg('La fecha final es anterior a la inicial.'),
+  RANGO_HORAS_INVERTIDO: msg('La hora final tiene que ser posterior a la inicial.'),
+  AUSENCIA_HORAS_UN_DIA: msg('Una ausencia por horas tiene que ser de un solo día.'),
+  FERIADO_REPETIDO: msg('Ya hay un feriado cargado en esa fecha.'),
+  RECURSO_REPETIDO: msg('Ya hay un recurso activo con ese nombre.'),
   OC_NO_EMITIDA: msg('La orden de compra no está emitida.'),
 };
 

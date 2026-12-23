@@ -3,4 +3,20 @@ import { POLITICAS_CANALES_CORE, type PoliticasCanales } from '@core/main';
 // ADR-145: qué exige cada canal IPC. Un canal que no figure acá no arranca.
 export const POLITICAS_CANALES_SERVICIOS: PoliticasCanales = {
   ...POLITICAS_CANALES_CORE,
+
+  'empleado:list': 'permiso:empleado.gestionar',
+  'empleado:usuarios': 'permiso:empleado.gestionar',
+  'empleado:guardar': 'permiso:empleado.gestionar',
+  'empleado:activar': 'permiso:empleado.gestionar',
+  'empleado:horario': 'permiso:empleado.gestionar',
+  'empleado:guardarHorario': 'permiso:empleado.gestionar',
+  'empleado:ausencias': 'permiso:empleado.gestionar',
+  'empleado:guardarAusencia': 'permiso:empleado.gestionar',
+  'empleado:eliminarAusencia': 'permiso:empleado.gestionar',
+  'feriado:list': 'permiso:empleado.gestionar',
+  'feriado:guardar': 'permiso:empleado.gestionar',
+  'feriado:eliminar': 'permiso:empleado.gestionar',
+  'recurso:list': 'permiso:empleado.gestionar',
+  'recurso:guardar': 'permiso:empleado.gestionar',
+  'recurso:activar': 'permiso:empleado.gestionar',
 };

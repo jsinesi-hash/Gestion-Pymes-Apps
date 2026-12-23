@@ -3,6 +3,7 @@ import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { registerCoreHandlers, ipcConPoliticas, type ImpresorHtml } from '@core/main';
 import type * as schema from '../db/schema';
 import { navegacionServicios } from '../../common/navegacion';
+import { registerEquipoHandlers } from './equipo';
 import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
 
 type Db = BetterSQLite3Database<typeof schema>;
@@ -24,4 +25,5 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
     navegacion: navegacionServicios,
     imprimirHtml: deps.imprimirHtml,
   });
+  registerEquipoHandlers(ipc, db);
 }

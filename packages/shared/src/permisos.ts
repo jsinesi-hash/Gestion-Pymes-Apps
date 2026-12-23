@@ -52,6 +52,8 @@ export const ETIQUETA_PERMISO: Record<string, string> = {
   'sync.conflictos': 'Revisar y resolver conflictos de sincronización',
   'compra.anular': 'Anular compras',
   'produccion.anular': 'Anular producciones',
+  // Servicios (ADR-163).
+  'empleado.gestionar': 'Gestionar empleados, horarios, feriados y recursos',
 };
 
 /** Etiqueta legible de un código de permiso; si no está mapeado, cae al código tal cual. */

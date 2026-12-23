@@ -1,7 +1,10 @@
 import type { PermisoDef, SeedAuthOpts } from '@core/main';
 
-// Por ahora la app usa solo los permisos del core. Los de turnos, ficha y comisiones se suman con cada módulo.
-export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [];
+// Los de turnos, ficha y comisiones se suman con cada módulo.
+export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [
+  // Empleados con sus horarios y ausencias, feriados y recursos. Solo Supervisor.
+  { codigo: 'empleado.gestionar', modulo: 'equipo' },
+];
 
 export const OPERADOR_PERMISOS_SERVICIOS: readonly string[] = [];
 
