@@ -22,6 +22,8 @@ import { AgendaView } from '../views/agenda/AgendaView';
 import { EmpleadosView } from '../views/equipo/EmpleadosView';
 import { FeriadosView } from '../views/equipo/FeriadosView';
 import { RecursosView } from '../views/equipo/RecursosView';
+import { CobrarView } from '../views/cobrar/CobrarView';
+import { VentaTicket } from '../views/cobrar/VentaTicket';
 import { CategoriasView } from '../views/servicios/CategoriasView';
 import { ServiciosView } from '../views/servicios/ServiciosView';
 import { StockView } from '../views/stock/StockView';
@@ -44,7 +46,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <InicioRedirect /> },
       { path: 'agenda', element: <AgendaView /> },
-      { path: 'caja', element: <CajaView /> },
+      { path: 'cobrar', element: <CobrarView /> },
+      { path: 'caja', element: <CajaView renderVentaDetalle={(id, onClose) => <VentaTicket ventaId={id} textoCerrar="Cerrar" onClose={onClose} />} /> },
       { path: 'caja/cerrar', element: <CajaCierreView /> },
       { path: 'clientes', element: <ClientesListado /> },
       { path: 'clientes/nuevo', element: <ClienteForm documentoOpcional /> },

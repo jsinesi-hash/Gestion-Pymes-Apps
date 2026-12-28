@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR6 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR7 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5741,6 +5741,20 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Los insumos se cargan, pero todavía no se descuentan:** el consumo al finalizar va en el PR7, con el cobro.
 
 **Verificación (PR6).** En Servicios, sobre la base del PR5 (se actualizó sola, con su copia previa) y entrando como OPERADOR: crear un artículo en ml y otro a la venta, entrada con costo, pérdida mayor que el stock rechazada, pérdida, aviso de reponer e historial. Como SUPERVISOR: insumos de un servicio y baja frenada por ese uso. En Elaborados, con el catálogo de demostración: artículo nuevo, conteo y una venta que descuenta envase y sabor. El paquete de la nube de Elaborados se armó y arranca. **Sin probar:** las apps empaquetadas; en pantalla, el conteo de Servicios y el rol PROFESIONAL.
+
+**Implementación (PR7, 2026-12-28): cobrar.**
+- **Una sola pantalla, `/cobrar`:** un turno (`?turno=`), productos sueltos, servicios sin turno o todo junto. Se llega desde el menú, desde el turno en la agenda o desde la lista de atendidos sin cobrar. Pide caja abierta, como en las otras apps.
+- **Cobrar y finalizar son independientes,** en cualquier orden. Cancelado o ausente no se cobra.
+- **Un turno se cobra entero y una sola vez.** Si le cambiaron los servicios mientras la pantalla estaba abierta, el main lo rechaza (`TURNO_CAMBIO`).
+- **El precio lo pone el main:** el del turno es el de la reserva; el de un servicio o producto suelto, el vigente. Desde la pantalla solo se acepta el de un servicio «a confirmar». La pantalla manda el total que mostró y, si no coincide, no se cobra (`TOTAL_CAMBIO`).
+- **Descuentos** por línea y general, sin permiso especial, como en las otras apps.
+- **Stock:** los productos salen al vender y sin stock no se venden. Los insumos salen al finalizar el turno; los de un servicio vendido sin turno, en la venta. Si no alcanzan, la atención no se frena: queda en negativo y se avisa cuáles.
+- **Anular** devuelve los productos y los insumos que sacó la venta, y deja el turno por cobrar. Los insumos de un turno finalizado no vuelven: ya se gastaron. El historial del turno guarda `cobro` y `cobro_anulado`.
+- **Últimas ventas:** la pantalla lista las de las cajas abiertas. Hacía falta porque desde Caja cada usuario ve solo su turno, y el Supervisor no llegaba a una venta de recepción para anularla. Sin `venta.anular`, cada uno ve solo las propias.
+- **`venta_linea` guarda quién hizo cada servicio.** Es la base de las comisiones (PR9).
+- **Cada servicio es una línea aparte,** aunque se repita, porque lo pueden hacer personas distintas.
+
+**Verificación (PR7).** Sobre la base del PR6 (se actualizó sola, con su copia previa). Como OPERADOR: abrir caja, finalizar un turno desde la agenda y cobrarlo con un servicio «a confirmar» y un producto; más unidades que el stock, rechazado sin perder lo cargado. Como SUPERVISOR: anular esa venta desde «Últimas ventas» (volvió el producto y el turno quedó por cobrar), cobrarla otra vez con descuento, vender un servicio sin turno con el insumo en falta (avisó y quedó en negativo) y abrir una venta desde Caja. PROFESIONAL: no ve Cobrar y el canal lo rechaza. **Sin probar:** la app empaquetada, la impresión en papel, y en pantalla la venta a cuenta corriente y la autorización por exceso de límite (tienen tests).
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
 

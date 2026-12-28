@@ -1,9 +1,9 @@
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import {
-  confirmarVenta, anularVenta, requirePermission,
-  str, optStr, optId, num, centavos, oneOf, arr, id as vId,
-  type VentaPagoPayload, type AplicarLineasCtx,
+  confirmarVenta, anularVenta, leerPagos, leerSupervisor, requirePermission,
+  optId, num, arr, id as vId,
+  type AplicarLineasCtx,
   requireSession,
 } from '@core/main';
 import type { IpcMain } from 'electron';
@@ -45,33 +45,6 @@ export function parseCarrito(p: Record<string, unknown>): Carrito {
     descuento_global_pct: p['descuento_global_pct'] == null
       ? 0 : num(p['descuento_global_pct'], 'descuento_global_pct', { min: 0, max: 100 }),
   };
-}
-
-const MEDIOS = ['efectivo', 'tarjeta', 'cuenta_corriente', 'transferencia', 'cheque'] as const;
-
-function parsePagos(raw: unknown): VentaPagoPayload[] {
-  return arr(raw, 'pagos', (pg, i) => {
-    const pj = (pg ?? {}) as Record<string, unknown>;
-    const f = `pagos.${i}`;
-    return {
-      medio_pago: oneOf(pj['medio_pago'], `${f}.medio_pago`, MEDIOS),
-      monto_centavos: centavos(pj['monto_centavos'], `${f}.monto_centavos`),
-      ...(pj['recargo_pct'] != null && { recargo_pct: num(pj['recargo_pct'], `${f}.recargo_pct`, { min: 0 }) }),
-      ...(pj['recargo_centavos'] != null && { recargo_centavos: centavos(pj['recargo_centavos'], `${f}.recargo_centavos`) }),
-      ...(optStr(pj['numero_cheque'], `${f}.numero_cheque`, 60) !== undefined && { numero_cheque: optStr(pj['numero_cheque'], `${f}.numero_cheque`, 60)! }),
-      ...(optStr(pj['banco'], `${f}.banco`, 120) !== undefined && { banco: optStr(pj['banco'], `${f}.banco`, 120)! }),
-      ...(optStr(pj['fecha_cheque'], `${f}.fecha_cheque`, 40) !== undefined && { fecha_cheque: optStr(pj['fecha_cheque'], `${f}.fecha_cheque`, 40)! }),
-      ...(optStr(pj['titular_cheque'], `${f}.titular_cheque`, 120) !== undefined && { titular_cheque: optStr(pj['titular_cheque'], `${f}.titular_cheque`, 120)! }),
-    };
-  });
-}
-
-function parseSupervisor(raw: unknown): { nombre_usuario: string; password: string } | undefined {
-  if (raw == null) return undefined;
-  const o = raw as Record<string, unknown>;
-  if (typeof o['password'] !== 'string') throw new Error('supervisor_credenciales.password:TIPO');
-  // La contraseña NO se recorta (str() haría trim): se pasa tal cual al core.
-  return { nombre_usuario: str(o['nombre_usuario'], 'supervisor_credenciales.nombre_usuario'), password: o['password'] };
 }
 
 // ── Catálogo y stock ─────────────────────────────────────────────────────────
@@ -237,8 +210,8 @@ export function ventaConfirmarHandler(db: Db, rawPayload: unknown) {
   const carrito = parseCarrito(p);
   const caja_id = vId(p['caja_id'], 'caja_id');
   const cliente_id = vId(p['cliente_id'], 'cliente_id');
-  const pagos = parsePagos(p['pagos']);
-  const supervisor = parseSupervisor(p['supervisor_credenciales']);
+  const pagos = leerPagos(p['pagos']);
+  const supervisor = leerSupervisor(p['supervisor_credenciales']);
   const venta_en_espera_id = optId(p['venta_en_espera_id'], 'venta_en_espera_id');
 
   const { productos, opciones } = cargarCatalogo(db, carrito.lineas.map((l) => l.producto_venta_id), cliente_id);
@@ -272,7 +245,7 @@ export function ventaConfirmarHandler(db: Db, rawPayload: unknown) {
 
 export function ventaAnularHandler(db: Db, rawPayload: unknown) {
   const p = (rawPayload ?? {}) as Record<string, unknown>;
-  const supervisor = parseSupervisor(p['supervisor_credenciales']);
+  const supervisor = leerSupervisor(p['supervisor_credenciales']);
   if (!supervisor) throw new Error('supervisor_credenciales:REQUERIDO');
   const rawMotivo = p['motivo'];
   if (rawMotivo != null && typeof rawMotivo !== 'string') throw new Error('motivo:TIPO');

@@ -12,13 +12,15 @@ type Props = {
   /** Para mostrar su factura, si la caja factura (ADR-162). */
   ventaId?: string;
   onNuevaVenta: () => void;
+  /** Texto del botón que cierra, si no sigue otra venta. */
+  textoCerrar?: string;
   /** Si se omite, no se muestra el botón Imprimir. Recibe el HTML del ticket. */
   onImprimir?: (html: string) => Promise<void>;
   /** Slot de anulación: la app dibuja su propio modal. Si se omite, no hay botón Anular. */
   anulacion?: (ctl: { onSuccess: () => void; onCancel: () => void }) => ReactNode;
 };
 
-export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, anulacion }: Readonly<Props>) {
+export function TicketModal({ comprobante, ventaId, onNuevaVenta, textoCerrar = 'Nueva venta', onImprimir, anulacion }: Readonly<Props>) {
   const [showAnulacion, setShowAnulacion] = useState(false);
   const [anulada, setAnulada] = useState(!!comprobante.anulado);
   const [printing, setPrinting] = useState(false);
@@ -90,7 +92,7 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, onImprimir, an
         <div className="modal-footer" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
           {error && <div className="alert-danger" role="alert">{error}</div>}
           <button type="button" onClick={onNuevaVenta} className="btn-primary" style={{ justifyContent: 'center', fontSize: 15 }}>
-            Nueva venta
+            {textoCerrar}
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             {onImprimir && (

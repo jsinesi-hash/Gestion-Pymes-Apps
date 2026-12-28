@@ -3,7 +3,7 @@ import { formatPesos, Modal } from '@core/ui';
 import { useCarga } from '../../hooks/useCarga';
 import { cantidadTexto, listarMovimientos, type Articulo } from './api';
 
-const NOMBRE_MOTIVO: Record<string, string> = { inicial: 'Alta', compra: 'Entrada', conteo: 'Conteo', merma: 'Pérdida' };
+const NOMBRE_MOTIVO: Record<string, string> = { inicial: 'Alta', compra: 'Entrada', conteo: 'Conteo', merma: 'Pérdida', servicio: 'Usado en un servicio', venta: 'Venta', anulacion_venta: 'Venta anulada' };
 
 export function HistorialModal({ articulo, onClose }: Readonly<{ articulo: Articulo; onClose: () => void }>) {
   const { datos, error } = useCarga(useCallback(() => listarMovimientos(articulo.id), [articulo.id]));

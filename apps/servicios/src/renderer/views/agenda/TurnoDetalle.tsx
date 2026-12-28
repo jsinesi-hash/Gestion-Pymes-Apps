@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { bridge, Modal, traducirError, useToast } from '@core/ui';
+import { useNavigate } from 'react-router-dom';
+import { bridge, Modal, traducirError, useAuth, useToast } from '@core/ui';
 import { DIAS, diaSemana, fechaCorta, minutosAHora } from '../../../common/horarios';
 import { NOMBRE_ESTADO, SIGUIENTES, liberaAgenda, type EstadoTurno } from '../../../common/turnos';
+import { avisoSinStock } from '../cobrar/api';
 import { precioTexto, sePuedeEditar, type Turno } from './api';
 
 const ACCION: Readonly<Record<EstadoTurno, string>> = {
@@ -15,6 +17,8 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
   onCambio: () => Promise<void>;
 }>) {
   const toast = useToast();
+  const navigate = useNavigate();
+  const { can } = useAuth();
   /** Cancelado y «No vino» no tienen vuelta: se preguntan, con motivo. */
   const [porLiberar, setPorLiberar] = useState<EstadoTurno | null>(null);
   const [motivo, setMotivo] = useState('');
@@ -24,8 +28,9 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
   async function pasarA(estado: EstadoTurno) {
     setOcupado(true); setError(null);
     try {
-      await bridge().turno.estado({ id: turno.id, estado, ...(motivo.trim() ? { motivo } : {}) });
+      const { sin_stock } = await bridge().turno.estado({ id: turno.id, estado, ...(motivo.trim() ? { motivo } : {}) });
       toast.success(`${turno.cliente_nombre}: ${NOMBRE_ESTADO[estado].toLowerCase()}`);
+      if (sin_stock.length > 0) toast.info(avisoSinStock(sin_stock));
       await onCambio();
       onClose();
     } catch (e) {
@@ -81,6 +86,7 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
             {siguientes.filter(liberaAgenda).map((e) => <button key={e} type="button" className="btn-secondary" disabled={ocupado} onClick={() => setPorLiberar(e)}>{ACCION[e]}</button>)}
             <div className="ml-auto" />
             {sePuedeEditar(turno) && <button type="button" className="btn-secondary" disabled={ocupado} onClick={onEditar}>Editar</button>}
+            {can('venta.crear') && !turno.cobrado && !liberaAgenda(turno.estado) && turno.servicios_ajenos === 0 && <button type="button" className={turno.estado === 'finalizado' ? 'btn-primary' : 'btn-secondary'} disabled={ocupado} onClick={() => navigate(`/cobrar?turno=${turno.id}`)}>Cobrar</button>}
             {siguientes.filter((e) => !liberaAgenda(e)).map((e) => <button key={e} type="button" className="btn-primary" disabled={ocupado} onClick={() => pasarA(e)}>{ACCION[e]}</button>)}
           </>
         )}

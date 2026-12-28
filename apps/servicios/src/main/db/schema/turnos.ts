@@ -57,7 +57,7 @@ export const turno_ocupacion = sqliteTable('turno_ocupacion', {
 export const turno_evento = sqliteTable('turno_evento', {
   id: text('id').primaryKey(),
   turno_id: text('turno_id').notNull().references(() => turno.id),
-  tipo: text('tipo', { enum: ['creado', 'modificado', 'estado', 'superposicion'] }).notNull(),
+  tipo: text('tipo', { enum: ['creado', 'modificado', 'estado', 'superposicion', 'cobro', 'cobro_anulado'] }).notNull(),
   antes: text('antes', { mode: 'json' }),
   despues: text('despues', { mode: 'json' }),
   usuario_id: text('usuario_id').notNull().references(() => usuario.id),

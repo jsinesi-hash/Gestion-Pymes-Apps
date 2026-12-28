@@ -54,6 +54,7 @@ beforeEach(() => {
   turno.clientes.mockResolvedValue([{ id: 'c1', nombre: 'Luz Paz', telefono: '3415551234' }, { id: 'c2', nombre: 'María Gómez', telefono: null }]);
   turno.huecos.mockResolvedValue([540, 660]);
   turno.guardar.mockResolvedValue({ id: 't9' });
+  turno.estado.mockResolvedValue({ sin_stock: [] });
 });
 
 describe('agenda', () => {

@@ -2,6 +2,7 @@ import type { Seccion } from '@core/ui';
 
 export const CRUMBS_SERVICIOS: Seccion[] = [
   { grupo: 'Agenda', base: '/agenda', baseLabel: 'Agenda' },
+  { grupo: 'Cobrar', base: '/cobrar', baseLabel: 'Cobrar' },
   { grupo: 'Caja', base: '/caja', baseLabel: 'Caja' },
   { grupo: 'Clientes', base: '/clientes', baseLabel: 'Clientes' },
   { grupo: 'Clientes', base: '/credito', baseLabel: 'Cuentas corrientes' },

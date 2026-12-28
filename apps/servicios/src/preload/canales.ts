@@ -48,6 +48,14 @@ export function canalesServicios(invoke: Invoke) {
       movimientos: (p: { articulo_id: string }) => invoke('articulo:movimientos', p),
       mover: (p: unknown) => invoke('articulo:mover', p),
     },
+    // Se suma al `venta` del núcleo.
+    venta: {
+      opciones: () => invoke('venta:opciones'),
+      turno: (p: { turno_id: string }) => invoke('venta:turno', p),
+      confirmar: (p: unknown) => invoke('venta:confirmar', p),
+      get: (p: { id: string }) => invoke('venta:get', p),
+      anular: (p: unknown) => invoke('venta:anular', p),
+    },
     turno: {
       list: (p: { desde: string; hasta: string; empleado_id?: string }) => invoke('turno:list', p),
       opciones: () => invoke('turno:opciones'),

@@ -9,6 +9,7 @@ import { ESTADOS_TURNO, SIGUIENTES, esEditable, liberaAgenda, type EstadoTurno }
 import * as schema from '../db/schema';
 import { serviciosConTramos } from './catalogo';
 import { agrupar, alta, cambio, creado, datos, existe, fecha, modificado, type Db } from './comun';
+import { consumirInsumos } from './consumo';
 
 const t = schema.turno;
 const ts = schema.turno_servicio;
@@ -18,14 +19,14 @@ type Linea = typeof ts.$inferSelect;
 // ── Agenda propia ────────────────────────────────────────────────────────────
 
 /** `null` = ve la agenda de todos. Si no, el empleado de su usuario; sin empleado, un id que no es de nadie. */
-function soloDe(db: Db): string | null {
+export function soloDe(db: Db): string | null {
   const sesion = requireSession();
   if (sesion.permisos.has('turno.ver_todos')) return null;
   const e = schema.empleado;
   return db.select({ id: e.id }).from(e).where(and(eq(e.usuario_id, sesion.userId), eq(e.activo, true))).get()?.id ?? '';
 }
 
-function exigirPropios(propio: string | null, empleados: readonly string[]): void {
+export function exigirPropios(propio: string | null, empleados: readonly string[]): void {
   if (propio !== null && empleados.some((id) => id !== propio)) throw new Error('FORBIDDEN:turno.ver_todos');
 }
 
@@ -47,6 +48,18 @@ const leerLineas = (v: unknown): LineaPedida[] => {
   return lineas;
 };
 
+/** Un servicio hecho por un empleado, a las condiciones de hoy. Exige que esté activo y que el empleado lo haga. */
+export function servicioDe(db: Db, servicio_id: string, empleado_id: string): { descripcion: string; precio_centavos: number | null; tramos: Tramo[] } {
+  const servicio = existe(serviciosConTramos(db).find((s) => s.id === servicio_id));
+  if (!servicio.activo) throw new Error(`SERVICIO_DE_BAJA:${servicio.nombre}`);
+  const empleado = existe(db.select().from(schema.empleado).where(and(eq(schema.empleado.id, empleado_id), eq(schema.empleado.activo, true))).get());
+  const es = schema.empleado_servicio;
+  const excepcion = db.select().from(es).where(and(eq(es.empleado_id, empleado_id), eq(es.servicio_id, servicio_id), eq(es.activo, true))).get();
+  if (!excepcion) throw new Error(`EMPLEADO_NO_HACE_SERVICIO:${servicio.nombre}`);
+  const { precio_centavos, tramos } = condicionesServicio(servicio, empleado, excepcion);
+  return { descripcion: servicio.nombre, precio_centavos, tramos: [...tramos] };
+}
+
 type LineaArmada = Pedido & { previa: Linea | null; servicio_id: string; descripcion: string; precio_centavos: number | null };
 
 /**
@@ -62,18 +75,7 @@ function armarLineas(db: Db, pedidas: readonly LineaPedida[], previas: readonly 
     const previa = p.id ? existe(sinUsar.get(p.id)) : null;
     if (previa) sinUsar.delete(previa.id);
     const servicio = existe(servicios.get(p.servicio_id));
-    let copia: { descripcion: string; precio_centavos: number | null; tramos: Tramo[] };
-    if (previa?.servicio_id === p.servicio_id && previa.empleado_id === p.empleado_id) {
-      copia = previa;
-    } else {
-      if (!servicio.activo) throw new Error(`SERVICIO_DE_BAJA:${servicio.nombre}`);
-      const empleado = existe(db.select().from(schema.empleado).where(and(eq(schema.empleado.id, p.empleado_id), eq(schema.empleado.activo, true))).get());
-      const es = schema.empleado_servicio;
-      const excepcion = db.select().from(es).where(and(eq(es.empleado_id, p.empleado_id), eq(es.servicio_id, p.servicio_id), eq(es.activo, true))).get();
-      if (!excepcion) throw new Error(`EMPLEADO_NO_HACE_SERVICIO:${servicio.nombre}`);
-      const c = condicionesServicio(servicio, empleado, excepcion);
-      copia = { descripcion: servicio.nombre, precio_centavos: c.precio_centavos, tramos: c.tramos };
-    }
+    const copia = previa?.servicio_id === p.servicio_id && previa.empleado_id === p.empleado_id ? previa : servicioDe(db, p.servicio_id, p.empleado_id);
     const sirven = recursos.filter((r) => r.tipo === servicio.tipo_recurso).map((r) => r.id);
     if (p.recurso_id && !sirven.includes(p.recurso_id)) throw new Error('RECURSO_NO_SIRVE');
     // Al mover, primero prueba con el recurso que ya tenía.
@@ -105,7 +107,7 @@ function jornadaDe(db: Db, dia: string, sinTurno: string | null): Jornada {
 
 // ── Guardar ──────────────────────────────────────────────────────────────────
 
-const lineasDe = (db: Db, turno_id: string) =>
+export const lineasDe = (db: Db, turno_id: string) =>
   db.select().from(ts).where(and(eq(ts.turno_id, turno_id), eq(ts.activo, true))).orderBy(asc(ts.orden)).all();
 
 type Resumen = { fecha: string; inicio_min: number; servicios: { descripcion: string; empleado_id: string; recurso_id: string | null }[] };
@@ -114,7 +116,7 @@ const resumir = (turno: { fecha: string; inicio_min: number }, lineas: readonly 
   servicios: lineas.map(({ descripcion, empleado_id, recurso_id }) => ({ descripcion, empleado_id, recurso_id })),
 });
 
-function anotar(db: Db, turno_id: string, tipo: (typeof schema.turno_evento.$inferInsert)['tipo'], antes: unknown, despues: unknown, usuario_id: string, now: Date): void {
+export function anotar(db: Db, turno_id: string, tipo: (typeof schema.turno_evento.$inferInsert)['tipo'], antes: unknown, despues: unknown, usuario_id: string, now: Date): void {
   db.insert(schema.turno_evento).values({ id: generateId(), turno_id, tipo, antes, despues, usuario_id, fecha: now, ...alta(now) }).run();
 }
 
@@ -197,14 +199,15 @@ export function turnoGuardarHandler(db: Db, payload: unknown): { id: string } {
   return { id };
 }
 
-export function turnoEstadoHandler(db: Db, payload: unknown): void {
+/** Al finalizar descuenta los insumos; `sin_stock` nombra los que no alcanzaban. */
+export function turnoEstadoHandler(db: Db, payload: unknown): { sin_stock: string[] } {
   const { userId } = requireSession();
   const p = datos(payload);
   const id = vId(p['id'], 'id');
   const estado = oneOf(p['estado'], 'estado', ESTADOS_TURNO);
   const motivo = optStr(p['motivo'], 'motivo', 200) ?? null;
   const now = new Date();
-  db.transaction((tx) => {
+  return db.transaction((tx) => {
     const previo = existe(tx.select().from(t).where(eq(t.id, id)).get());
     const propio = soloDe(tx);
     // Alcanza con que participe en el turno: quien atiende tiene que poder marcarlo.
@@ -216,6 +219,7 @@ export function turnoEstadoHandler(db: Db, payload: unknown): void {
       .where(eq(t.id, id)).run();
     if (libera) tx.delete(oc).where(eq(oc.turno_id, id)).run();
     anotar(tx, id, 'estado', { estado: previo.estado }, { estado }, userId, now);
+    return { sin_stock: estado === 'finalizado' ? consumirInsumos(tx, lineasDe(tx, id).map((l) => l.servicio_id), { tipo: 'turno', id }, { userId, now }) : [] };
   });
 }
 
@@ -258,6 +262,11 @@ export function turnoListHandler(db: Db, payload: unknown) {
   );
   const e = schema.empleado;
   const empleados = new Map(db.select().from(e).all().map((x) => [x.id, x]));
+  // Lo que se reservó «a confirmar» tiene precio recién al cobrarlo.
+  const vl = schema.venta_linea;
+  const cobrados = new Map(
+    db.select({ id: vl.turno_servicio_id, precio: vl.precio_unitario_centavos }).from(vl).innerJoin(t, eq(t.venta_id, vl.venta_id)).where(enRango).all().map((x) => [x.id, x.precio]),
+  );
   const recursos = new Map(db.select().from(schema.recurso).all().map((x) => [x.id, x.nombre]));
   const c = schema.cliente;
   return db.select({ turno: t, nombre: c.nombre, apellido: c.apellido, telefono: c.telefono }).from(t).innerJoin(c, eq(c.id, t.cliente_id))
@@ -275,7 +284,7 @@ export function turnoListHandler(db: Db, payload: unknown) {
           empleado_color: empleados.get(l.empleado_id)!.color,
           recurso_nombre: l.recurso_id ? recursos.get(l.recurso_id) ?? null : null,
           id: l.id, servicio_id: l.servicio_id, descripcion: l.descripcion, empleado_id: l.empleado_id, recurso_id: l.recurso_id,
-          inicio_min: l.inicio_min, duracion_min: duracionTotal(l.tramos), precio_centavos: l.precio_centavos, tramos: l.tramos,
+          inicio_min: l.inicio_min, duracion_min: duracionTotal(l.tramos), precio_centavos: l.precio_centavos ?? cobrados.get(l.id) ?? null, tramos: l.tramos,
         })),
         /** Si hay, quien mira no puede editar el turno: vería y guardaría solo una parte. */
         servicios_ajenos: todas.length - visibles.length,

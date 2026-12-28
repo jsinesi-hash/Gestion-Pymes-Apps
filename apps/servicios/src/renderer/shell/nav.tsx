@@ -16,6 +16,7 @@ const SVG_SISTEMA = S(<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.7
 const SVG_BACKUP = S([<ellipse key="a" cx="12" cy="5" rx="9" ry="3" />, <path key="b" d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />, <path key="c" d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />]);
 
 const SVG_STOCK = I('M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10');
+const SVG_COBRAR = I('M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6');
 const SVG_AGENDA = I('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M12 13v3l2 1');
 
 export const NAV_SERVICIOS: NavGroup[] = [
@@ -26,6 +27,14 @@ export const NAV_SERVICIOS: NavGroup[] = [
     standalone: true,
     permiso: 'turno.gestionar',
     items: [{ label: 'Agenda', to: '/agenda', icon: SVG_AGENDA, permiso: 'turno.gestionar' }],
+  },
+  {
+    key: 'cobrar',
+    label: 'Cobrar',
+    icon: SVG_COBRAR,
+    standalone: true,
+    permiso: 'venta.crear',
+    items: [{ label: 'Cobrar', to: '/cobrar', icon: SVG_COBRAR, permiso: 'venta.crear' }],
   },
   {
     key: 'caja',
