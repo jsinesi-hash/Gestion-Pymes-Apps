@@ -12,6 +12,7 @@ export const COMANDOS_NAV: Comando[] = [
   { label: 'Cuentas corrientes', to: '/credito', permiso: 'ctacte.cobrar' },
   { label: 'Servicios', to: '/servicios/catalogo', permiso: 'servicio.gestionar' },
   { label: 'Categorías de servicios', to: '/servicios/categorias', permiso: 'servicio.gestionar' },
+  { label: 'Stock', to: '/stock', permiso: 'articulo.gestionar' },
   { label: 'Empleados', to: '/equipo/empleados', permiso: 'empleado.gestionar' },
   { label: 'Recursos', to: '/equipo/recursos', permiso: 'empleado.gestionar' },
   { label: 'Feriados', to: '/equipo/feriados', permiso: 'empleado.gestionar' },

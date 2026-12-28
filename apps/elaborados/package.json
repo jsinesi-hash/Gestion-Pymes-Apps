@@ -23,6 +23,7 @@
     "@core/hub": "workspace:*",
     "@core/main": "workspace:*",
     "@core/preload": "workspace:*",
+    "@core/stock": "workspace:*",
     "@core/ui": "workspace:*",
     "@ferreteria/shared": "workspace:*",
     "better-sqlite3": "^12.0.0",

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { setupDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
 import * as schema from '../../db/schema';
-import { articuloCreateHandler } from '../articulo';
+import { articuloCreateHandler } from '@core/stock';
 import {
   grupoModificadorCreateHandler, grupoModificadorListHandler,
   grupoModificadorOpcionSetHandler, grupoModificadorGetHandler,

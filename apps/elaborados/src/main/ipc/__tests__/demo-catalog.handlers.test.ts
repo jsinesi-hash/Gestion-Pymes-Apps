@@ -2,8 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession, permitirBorradoFisico } from '../../__tests__/helpers';
 import { runCatalogSeedElaborados } from '../../catalog/seed';
-import { articuloCreateHandler } from '../articulo';
-import { movimientoArticuloCreateHandler } from '../movimiento-articulo';
+import { articuloCreateHandler, movimientoArticuloCreateHandler } from '@core/stock';
 import { setModoTerminal } from '@core/main';
 import {
   demoHeladeriaSeedHandler, demoEstadoHandler, demoVaciarHandler, registerDemoCatalogHandlers,

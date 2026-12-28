@@ -5,8 +5,7 @@ import { PERMISOS_ELABORADOS, OPERADOR_PERMISOS_ELABORADOS } from '../../auth/se
 import * as schema from '../../db/schema';
 import { createTestDb, loginAsAdmin, clearSession, permitirBorradoFisico } from '../../__tests__/helpers';
 import { CONSUMIDOR_FINAL_ID, asegurarConsumidorFinal, runCatalogSeedElaborados, runBaseRubroHeladeria } from '../seed';
-import { articuloCreateHandler } from '../../ipc/articulo';
-import { movimientoArticuloCreateHandler } from '../../ipc/movimiento-articulo';
+import { articuloCreateHandler, movimientoArticuloCreateHandler } from '@core/stock';
 import { recetaProduccionSetHandler } from '../../ipc/receta-produccion';
 import * as produccion from '../../ipc/produccion';
 import { compraCrearHandler } from '../../ipc/compra';

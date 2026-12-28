@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
-import { articuloCreateHandler } from '../articulo';
+import { articuloCreateHandler } from '@core/stock';
 import { recetaProduccionGetHandler, recetaProduccionSetHandler } from '../receta-produccion';
 
 type Db = ReturnType<typeof setupDb>;

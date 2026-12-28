@@ -1,8 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from '../db/schema';
-import { articuloCreateHandler } from '../ipc/articulo';
-import { movimientoArticuloCreateHandler } from '../ipc/movimiento-articulo';
+import { articuloCreateHandler, movimientoArticuloCreateHandler } from '@core/stock';
 import { recetaProduccionSetHandler } from '../ipc/receta-produccion';
 import { produccionCrearHandler } from '../ipc/produccion';
 import { categoriaVentaCreateHandler } from '../ipc/categoria-venta';

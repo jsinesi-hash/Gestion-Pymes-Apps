@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type { CambioAplicado, OpcionesSyncTerminal } from '@core/main';
 import * as schema from '../db/schema';
-import { diferenciasDeCostoPromedio, diferenciasDeStock, recalcularCostoPromedio, recalcularStock } from '../catalog/stock-proyeccion';
+import { diferenciasDeCostoPromedio, diferenciasDeStock, recalcularCostoPromedio, recalcularStock } from '@core/stock';
 import { registroSyncElaborados } from '../db/registro-sync';
 
 type Db = BetterSQLite3Database<typeof schema>;

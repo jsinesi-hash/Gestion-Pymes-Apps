@@ -3,7 +3,7 @@ import type { IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { generateId } from '@ferreteria/shared';
 import { getOriginId, requirePermission, str, num, bool, oneOf, id as vId, requireSession } from '@core/main';
-import * as schema from '../db/schema';
+import * as schema from './tablas';
 
 type Db = BetterSQLite3Database<typeof schema>;
 export type ArticuloRow = typeof schema.articulo.$inferSelect;
@@ -36,7 +36,7 @@ export function articuloCreateHandler(db: Db, payload: unknown): ArticuloRow {
   const p = (payload ?? {}) as Record<string, unknown>;
   const v_nombre = str(p['nombre'], 'nombre', { max: 120 });
   const v_tipo = oneOf(p['tipo'], 'tipo', ['insumo', 'elaborado', 'reventa'] as const);
-  const v_unidad = oneOf(p['unidad'], 'unidad', ['kg', 'l', 'u'] as const);
+  const v_unidad = oneOf(p['unidad'], 'unidad', schema.articulo.unidad.enumValues);
   const v_bloquea = bool(p['bloquea_sin_stock'], 'bloquea_sin_stock');
   const v_stock_minimo = p['stock_minimo'] == null ? null : num(p['stock_minimo'], 'stock_minimo', { min: 0 });
 

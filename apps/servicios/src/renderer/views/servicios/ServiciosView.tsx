@@ -1,12 +1,11 @@
 import { useState } from 'react';
+import { normalizar } from '@ferreteria/shared';
 import { bridge, formatPesos, traducirError, useToast } from '@core/ui';
 import { duracionTexto } from '../../../common/servicios';
 import { useCarga } from '../../hooks/useCarga';
 import { listarServicios, type Servicio } from './api';
+import { InsumosModal } from './InsumosModal';
 import { ServicioModal } from './ServicioModal';
-
-/** Sin acentos ni mayúsculas: «deposito» encuentra «Depósito». */
-const normalizar = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function ServiciosView() {
   const toast = useToast();
@@ -14,9 +13,10 @@ export function ServiciosView() {
   const [buscar, setBuscar] = useState('');
   const [verBajas, setVerBajas] = useState(false);
   const [modal, setModal] = useState<{ servicio: Servicio | null } | null>(null);
+  const [insumosDe, setInsumosDe] = useState<Servicio | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const buscado = normalizar(buscar.trim());
+  const buscado = normalizar(buscar);
   const visibles = (datos ?? []).filter((s) => (verBajas || s.activo) && normalizar(`${s.nombre} ${s.categoria_nombre ?? ''}`).includes(buscado));
 
   async function cambiarActivo(s: Servicio) {
@@ -59,8 +59,11 @@ export function ServiciosView() {
                 <td>{s.precio_a_confirmar ? 'A confirmar' : `$ ${formatPesos(s.precio_centavos)}`}</td>
                 <td>{s.empleados.join(', ') || 'Nadie todavía'}</td>
                 <td>
-                  <button className="btn-secondary btn-sm" onClick={() => setModal({ servicio: s })}>Editar</button>{' '}
-                  <button className="btn-secondary btn-sm" onClick={() => cambiarActivo(s)}>{s.activo ? 'Dar de baja' : 'Reactivar'}</button>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                    <button className="btn-secondary btn-sm" onClick={() => setModal({ servicio: s })}>Editar</button>
+                    <button className="btn-secondary btn-sm" onClick={() => setInsumosDe(s)}>Insumos</button>
+                    <button className="btn-secondary btn-sm" onClick={() => cambiarActivo(s)}>{s.activo ? 'Dar de baja' : 'Reactivar'}</button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -69,6 +72,7 @@ export function ServiciosView() {
       </div>
       <p style={{ padding: '0 1rem', opacity: 0.7 }}>Quién hace cada servicio se marca en Equipo → Empleados, con el botón «Servicios».</p>
       {modal && <ServicioModal servicio={modal.servicio} onClose={() => setModal(null)} onGuardado={recargar} />}
+      {insumosDe && <InsumosModal servicio={insumosDe} onClose={() => setInsumosDe(null)} />}
     </div>
   );
 }

@@ -49,6 +49,7 @@ function detalleValidacion(detalle: string, args: string[]): string {
     case 'NO_ENTERO': return 'Ingresá un número entero.';
     case 'CUIT': return 'Ese CUIT no es válido. Revisá los números.';
     case 'ALFANUMERICO': return 'Usá solo letras y números, sin espacios ni acentos.';
+    case 'POSITIVO': return 'Ingresá un valor mayor que cero.';
     case 'NEGATIVO': return 'El valor no puede ser negativo.';
     default: return 'El valor ingresado no es válido.';
   }
@@ -281,6 +282,10 @@ const CODIGOS: Record<string, Formateador> = {
   FERIADO_REPETIDO: msg('Ya hay un feriado cargado en esa fecha.'),
   RECURSO_REPETIDO: msg('Ya hay un recurso activo con ese nombre.'),
   CATEGORIA_REPETIDA: msg('Ya hay una categoría activa con ese nombre.'),
+  ARTICULO_REPETIDO: msg('Ya hay un artículo activo con ese nombre.'),
+  ARTICULO_INACTIVO: msg('Ese artículo está dado de baja. Reactivalo para usarlo.'),
+  ARTICULO_EN_USO: a => ({ mensaje: `No se puede dar de baja: lo ${(a[0] ?? '').includes(', ') ? 'usan' : 'usa'} ${a[0] ?? 'un servicio'}. Sacalo de sus insumos primero.` }),
+  INSUMO_REPETIDO: msg('Hay un insumo repetido en la lista.'),
   CATEGORIA_CON_SERVICIOS: a => ({ mensaje: `Esa categoría tiene ${a[0] === '1' ? '1 servicio activo' : `${a[0] ?? 'varios'} servicios activos`}. Cambialos de categoría o dalos de baja primero.` }),
   CATEGORIA_INACTIVA: msg('Esa categoría está dada de baja. Elegí otra.'),
   SERVICIO_REPETIDO: msg('Ya hay un servicio activo con ese nombre.'),

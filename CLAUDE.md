@@ -71,6 +71,7 @@ packages/
   core-main/       # @core/main   — plomería del main: auth/RBAC, runSeed, registerCoreHandlers,
                     #   caja/cta-cte/cliente/backup/restore/export/geo (main-only); `arca/` = cliente de ARCA y sus secretos (ADR-162; simulador: `scripts/simulador-arca.ts`)
   core-preload/    # @core/preload — createBridge (único contextBridge.exposeInMainWorld universal)
+  core-stock/      # @core/stock  — stock simple (artículo, existencia, libro) de Elaborados y Servicios; `@core/stock/schema` para el esquema y el hub (ADR-163)
   core-hub/        # @core/hub    — hub de sync de la fase online (ADR-158): almacén genérico que recibe
                     #   el esquema, las migraciones y el registro de sync de la app (solo Node)
 apps/

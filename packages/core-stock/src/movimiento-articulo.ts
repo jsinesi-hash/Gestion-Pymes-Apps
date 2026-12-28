@@ -1,9 +1,9 @@
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, sql } from 'drizzle-orm';
 import type { IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import { generateId } from '@ferreteria/shared';
 import { getOriginId, requirePermission, str, num, optStr, oneOf, requireSession } from '@core/main';
-import * as schema from '../db/schema';
+import * as schema from './tablas';
 import { costoPromedioEntrada } from '@ferreteria/shared';
 
 type Db = BetterSQLite3Database<typeof schema>;
@@ -12,7 +12,8 @@ export function movimientoArticuloListHandler(db: Db, payload: { articulo_id: st
   requireSession();
   return db.select().from(schema.movimiento_articulo)
     .where(eq(schema.movimiento_articulo.articulo_id, payload.articulo_id))
-    .orderBy(desc(schema.movimiento_articulo.fecha))
+    // La fecha se guarda en segundos: a igual segundo, el último que entró.
+    .orderBy(desc(schema.movimiento_articulo.fecha), desc(sql`rowid`))
     .all();
 }
 

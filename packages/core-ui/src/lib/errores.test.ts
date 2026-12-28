@@ -2,6 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { traducirError } from './errores';
 
 describe('traducirError — códigos de dominio de Elaborados (ADR-102)', () => {
+  it('ARTICULO_EN_USO nombra los servicios que lo usan', () => {
+    expect(traducirError(new Error('ARTICULO_EN_USO:Láser')).mensaje).toContain('lo usa Láser.');
+    expect(traducirError(new Error('ARTICULO_EN_USO:Láser, Peeling')).mensaje).toContain('lo usan Láser, Peeling.');
+    expect(traducirError(new Error('VALIDATION:cantidad:POSITIVO')).mensaje).toContain('mayor que cero');
+  });
   it('STOCK_INSUFICIENTE con nombre lo muestra', () => {
     expect(traducirError(new Error('STOCK_INSUFICIENTE:Palito')).mensaje).toContain('Palito');
   });

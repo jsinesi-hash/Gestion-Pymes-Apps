@@ -4,14 +4,12 @@ import { generateId } from '@ferreteria/shared';
 import { diferenciasDeCuentaCorriente } from '@core/main';
 import * as schema from '../../db/schema';
 import { setupDb, createTestDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
-import { articuloCreateHandler } from '../../ipc/articulo';
-import { movimientoArticuloCreateHandler } from '../../ipc/movimiento-articulo';
+import {
+  articuloCreateHandler, movimientoArticuloCreateHandler, diferenciasDeCostoPromedio, diferenciasDeStock, proyectarCostoPromedio, proyectarStock, recalcularCostoPromedio, recalcularStock,
+} from '@core/stock';
 import { recetaProduccionSetHandler } from '../../ipc/receta-produccion';
 import { produccionCrearHandler, produccionAnularHandler } from '../../ipc/produccion';
 import { ejecutarSeedDev } from '../../dev-seed';
-import {
-  diferenciasDeCostoPromedio, diferenciasDeStock, proyectarCostoPromedio, proyectarStock, recalcularCostoPromedio, recalcularStock,
-} from '../stock-proyeccion';
 
 // ADR-151: el stock de un artículo es una proyección de su libro desde el último conteo.
 describe('proyección del stock (Elaborados)', () => {

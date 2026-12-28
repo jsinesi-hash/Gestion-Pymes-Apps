@@ -37,6 +37,16 @@ export function canalesServicios(invoke: Invoke) {
       impuestos: () => invoke('servicio:impuestos'),
       guardar: (p: unknown) => invoke('servicio:guardar', p),
       activar: (p: { id: string; activo: boolean }) => invoke('servicio:activar', p),
+      insumos: (p: { servicio_id: string }) => invoke('servicio:insumos', p),
+      guardarInsumos: (p: unknown) => invoke('servicio:guardarInsumos', p),
+    },
+    articulo: {
+      list: () => invoke('articulo:list'),
+      impuestos: () => invoke('articulo:impuestos'),
+      guardar: (p: unknown) => invoke('articulo:guardar', p),
+      activar: (p: { id: string; activo: boolean }) => invoke('articulo:activar', p),
+      movimientos: (p: { articulo_id: string }) => invoke('articulo:movimientos', p),
+      mover: (p: unknown) => invoke('articulo:mover', p),
     },
     turno: {
       list: (p: { desde: string; hasta: string; empleado_id?: string }) => invoke('turno:list', p),

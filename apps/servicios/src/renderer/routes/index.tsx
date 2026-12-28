@@ -24,6 +24,7 @@ import { FeriadosView } from '../views/equipo/FeriadosView';
 import { RecursosView } from '../views/equipo/RecursosView';
 import { CategoriasView } from '../views/servicios/CategoriasView';
 import { ServiciosView } from '../views/servicios/ServiciosView';
+import { StockView } from '../views/stock/StockView';
 import { ServiciosShell } from '../shell/ServiciosShell';
 
 // Árbol central de rutas: nunca se declaran dentro de un componente. Sincronización y Facturación ARCA no tienen
@@ -53,6 +54,7 @@ export const routes: RouteObject[] = [
       { path: 'credito/:clienteId', element: <CtaCteDetalle /> },
       { path: 'servicios/catalogo', element: <ServiciosView /> },
       { path: 'servicios/categorias', element: <CategoriasView /> },
+      { path: 'stock', element: <StockView /> },
       { path: 'equipo/empleados', element: <EmpleadosView /> },
       { path: 'equipo/recursos', element: <RecursosView /> },
       { path: 'equipo/feriados', element: <FeriadosView /> },

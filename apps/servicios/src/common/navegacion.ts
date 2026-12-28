@@ -6,6 +6,7 @@ export const navegacionServicios = crearNavegacion({
     { path: '/caja', label: 'Caja', permiso: 'caja.operar' },
     { path: '/clientes', label: 'Clientes', permiso: 'ctacte.cobrar' },
     { path: '/credito', label: 'Cuentas corrientes', permiso: 'ctacte.cobrar' },
+    { path: '/stock', label: 'Stock', permiso: 'articulo.gestionar' },
     { path: '/config/mi-cuenta', label: 'Mi cuenta' },
   ],
   inicioPorRol: { SUPERVISOR: '/agenda', OPERADOR: '/agenda', PROFESIONAL: '/agenda' },

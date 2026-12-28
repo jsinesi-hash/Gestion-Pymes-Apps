@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
 import { runCatalogSeedElaborados } from '../../catalog/seed';
-import { articuloCreateHandler } from '../articulo';
+import { articuloCreateHandler } from '@core/stock';
 import { categoriaVentaCreateHandler } from '../categoria-venta';
 import { grupoModificadorCreateHandler, grupoModificadorOpcionSetHandler } from '../grupo-modificador';
 import { productoVentaCreateHandler, productoVentaGetHandler, productoVentaListHandler } from '../producto-venta';
