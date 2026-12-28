@@ -3,16 +3,19 @@ import { bridge, Modal, traducirError, useToast } from '@core/ui';
 import { DIAS, fechaCorta } from '../../../common/horarios';
 import { useCarga } from '../../hooks/useCarga';
 import { listarFeriados, type Feriado } from './api';
+import { AvisoTurnos, type TurnoAfuera } from './AvisoTurnos';
 
 const diaDe = (fecha: string) => DIAS[new Date(`${fecha}T00:00:00`).getDay()]!;
 
 export function FeriadosView() {
   const toast = useToast();
   const { datos, error: errorCarga, recargar } = useCarga(listarFeriados);
+  const [afuera, setAfuera] = useState<TurnoAfuera[]>([]);
   const [modal, setModal] = useState<{ feriado: Feriado | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function quitar(f: Feriado) {
+    setAfuera([]);
     if (!globalThis.confirm(`¿Quitar el feriado del ${fechaCorta(f.fecha)}?`)) return;
     setError(null);
     try {
@@ -31,6 +34,7 @@ export function FeriadosView() {
         <div className="ml-auto" />
         <button className="btn-primary" onClick={() => setModal({ feriado: null })}>+ Nuevo feriado</button>
       </div>
+      <AvisoTurnos turnos={afuera} />
       {(error ?? errorCarga) && <div className="alert-danger" role="alert">{error ?? errorCarga}</div>}
       <div className="table-wrap">
         <table>
@@ -49,12 +53,12 @@ export function FeriadosView() {
           </tbody>
         </table>
       </div>
-      {modal && <FeriadoModal feriado={modal.feriado} onClose={() => setModal(null)} onGuardado={recargar} />}
+      {modal && <FeriadoModal feriado={modal.feriado} onClose={() => setModal(null)} onGuardado={async (turnos) => { setAfuera(turnos); await recargar(); }} />}
     </div>
   );
 }
 
-function FeriadoModal({ feriado, onClose, onGuardado }: Readonly<{ feriado: Feriado | null; onClose: () => void; onGuardado: () => Promise<void> }>) {
+function FeriadoModal({ feriado, onClose, onGuardado }: Readonly<{ feriado: Feriado | null; onClose: () => void; onGuardado: (afuera: TurnoAfuera[]) => Promise<void> }>) {
   const toast = useToast();
   const [fecha, setFecha] = useState(feriado?.fecha ?? '');
   const [descripcion, setDescripcion] = useState(feriado?.descripcion ?? '');
@@ -68,9 +72,9 @@ function FeriadoModal({ feriado, onClose, onGuardado }: Readonly<{ feriado: Feri
     if (incompleto) return;
     setGuardando(true); setError(null);
     try {
-      await bridge().feriado.guardar({ ...(feriado ? { id: feriado.id } : {}), fecha, descripcion, atiende });
+      const { turnos_afuera } = await bridge().feriado.guardar({ ...(feriado ? { id: feriado.id } : {}), fecha, descripcion, atiende });
       toast.success('Feriado guardado');
-      await onGuardado();
+      await onGuardado(turnos_afuera);
       onClose();
     } catch (err) {
       setError(traducirError(err).mensaje);

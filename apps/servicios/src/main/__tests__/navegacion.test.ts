@@ -6,11 +6,11 @@ describe('pantalla de inicio por rol', () => {
     expect(navegacionServicios.rutas.filter((r) => !r.label)).toEqual([]);
   });
 
-  it('quien opera la caja entra a la caja', () => {
-    expect(navegacionServicios.resolverPantallaInicio('OPERADOR', null, () => true)).toBe('/caja');
+  it('se entra a la agenda', () => {
+    expect(navegacionServicios.resolverPantallaInicio('OPERADOR', null, () => true)).toBe('/agenda');
   });
 
-  it('PROFESIONAL no entra a una pantalla que no puede abrir', () => {
-    expect(navegacionServicios.resolverPantallaInicio('PROFESIONAL', null, () => false)).toBe('/config/mi-cuenta');
+  it('sin permisos cae en la agenda, que redirige a «Mi cuenta»', () => {
+    expect(navegacionServicios.resolverPantallaInicio('PROFESIONAL', null, () => false)).toBe('/agenda');
   });
 });

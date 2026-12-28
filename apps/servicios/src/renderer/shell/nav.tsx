@@ -15,7 +15,17 @@ const SVG_MI_CUENTA = S([<path key="a" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v
 const SVG_SISTEMA = S(<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />);
 const SVG_BACKUP = S([<ellipse key="a" cx="12" cy="5" rx="9" ry="3" />, <path key="b" d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />, <path key="c" d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />]);
 
+const SVG_AGENDA = I('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M12 13v3l2 1');
+
 export const NAV_SERVICIOS: NavGroup[] = [
+  {
+    key: 'agenda',
+    label: 'Agenda',
+    icon: SVG_AGENDA,
+    standalone: true,
+    permiso: 'turno.gestionar',
+    items: [{ label: 'Agenda', to: '/agenda', icon: SVG_AGENDA, permiso: 'turno.gestionar' }],
+  },
   {
     key: 'caja',
     label: 'Caja',
