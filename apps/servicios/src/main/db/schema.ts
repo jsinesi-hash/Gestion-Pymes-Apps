@@ -4,3 +4,4 @@ export * from './schema/equipo';
 export * from './schema/catalogo';
 export * from './schema/turnos';
 export * from './schema/stock';
+export * from './schema/ventas';

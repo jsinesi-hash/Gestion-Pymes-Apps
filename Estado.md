@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-28 (**Servicios · PR6 — Stock compartido** (ADR-163) — rama `feat/servicios-pr6-stock`: el stock de Elaborados pasa al paquete `@core/stock`, sin migración ni cambios para esa app. Servicios suma la pantalla Stock (entradas con costo, conteos, pérdidas, mínimos, precio de venta e historial) y los insumos de cada servicio. Todavía no se descuenta nada solo. → siguiente: PR7, cobrar.)
+**Última actualización:** 2026-12-28 (**Servicios · PR7 — Cobrar** (ADR-163) — rama `feat/servicios-pr7-cobro`: pantalla Cobrar para un turno, productos sueltos o las dos cosas; ticket, anulación y últimas ventas. Finalizar un turno descuenta sus insumos y avisa si no alcanzaban; un producto sin stock no se vende. Anular deja el turno otra vez por cobrar. → siguiente: PR8, señas y propinas.)
+
+**Anterior:** 2026-12-28 (**Servicios · PR6 — Stock compartido** (ADR-163) — rama `feat/servicios-pr6-stock`: el stock de Elaborados pasa al paquete `@core/stock`, sin migración ni cambios para esa app. Servicios suma la pantalla Stock (entradas con costo, conteos, pérdidas, mínimos, precio de venta e historial) y los insumos de cada servicio. Todavía no se descuenta nada solo. → siguiente: PR7, cobrar.)
 
 **Anterior:** 2026-12-28 (**Servicios · PR5 — Agenda** (ADR-163) — rama `feat/servicios-pr5-agenda`: es la pantalla de inicio. Día con una columna por empleado y semana de un empleado; reservar desde un hueco, mover arrastrando o con el formulario, alta rápida de cliente, llegada sin turno y cambios de estado. Cargar una ausencia, un feriado o un horario avisa qué turnos quedaron afuera. → siguiente: PR6, stock compartido.)
 
@@ -313,7 +315,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 - ~~Elaborados E4 — gestión~~: **hecho** (ADR-102…106, 112). La «deuda previa» del traspaso se auditó en ADR-144: las cinco entradas ya estaban resueltas.
 - **Corte multi-rubro, Fases 3 y 4** (ADR-091): capa de perfiles de rubro data-driven; guía "cómo nace una app de familia" + reframe de docs + numeración de ADR. La tercera familia, Servicios, ya tiene diseño (ADR-163).
 - **Fase online (R4)**: análisis en `docs/Revisiones/2026-11-16-analisis-fase-online.md` e índice en `docs/Roadmap-fase-online-referencias.md`. F0 completa: ADR-149 a 156 aceptados. Próximo: plan de F1 (preparación local, en 1.x). F1 (preparación local) en 1.x; multi-terminal en 2.0.0.
-- **Servicios 1.0.0** (ADR-163): tercera app, para un centro de estética; después veterinaria, gimnasio y taller mecánico. Plan de 12 PRs aprobado (2026-12-22); PR1 a PR6 hechos. Segunda entrega: paquetes de sesiones y turnos fijos.
+- **Servicios 1.0.0** (ADR-163): tercera app, para un centro de estética; después veterinaria, gimnasio y taller mecánico. Plan de 12 PRs aprobado (2026-12-22); PR1 a PR7 hechos. Segunda entrega: paquetes de sesiones y turnos fijos.
 - **R2 fiscal** (Retail 2.2.0 y Elaborados 2.1.0): facturación ARCA en cada caja (ADR-013, ADR-162), CAE, facturas y notas A/B/C. Plan de 8 PRs aprobado (2026-12-22); PR1 a PR8 hechos; falta la primera factura real, con CUIT inscripto y certificado de producción, y publicar las versiones. La interfaz B1 (`ComprobantePayload`, ADR-097) ya existe con el ticket interno como consumidor.
 - **Elaborados, próxima versión:** incluye el arreglo del backup (ADR-164). En las notas hay que pedir que se vuelva a guardar Sistema → Backup/Restore.
 - **R3** restante: CCteProv diferida (ADR-019), comprobantes de compra (tabla existe, sin UI)
@@ -435,7 +437,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 160 | Época del hub: las cajas detectan una restauración, reenvían todo lo que tienen (cada fila con su caja de origen) y siguen trabajando; la restauración trae del hub previo cajas, bloques y turno | Aceptado — implementado (PR1 hub, PR2 caja) |
 | 161 | Fase online F4: hub en la nube con Postgres, un esquema por negocio, servidor Linux sin proveedor fijo, un hub o el otro, alta por comando; certificado con huella fijada (corrige ADR-150 §1) | Aceptado — implementado (PR1 a PR5; servidor real sin verificar) |
 | 162 | R2: facturación electrónica directa con ARCA (WSAA + WSFEv1), replicando el flujo de Afip SDK sin depender de él | Aceptado — implementado (PR1 a PR8); producción sin estrenar |
-| 163 | Familia Servicios (`apps/servicios`): turnos, empleados y comisiones; una sola PC en la 1.0; un rubro es un conjunto de módulos encendidos | Aceptado; en implementación (PR1 a PR6 hechos) |
+| 163 | Familia Servicios (`apps/servicios`): turnos, empleados y comisiones; una sola PC en la 1.0; un rubro es un conjunto de módulos encendidos | Aceptado; en implementación (PR1 a PR7 hechos) |
 | 164 | Elaborados siembra las claves del backup; un test compara las claves que escribe la pantalla con las sembradas. La pantalla y el cierre de caja avisan si la carpeta no está guardada | Aceptado — implementado (sin publicar) |
 | 165 | El runner de tests del main exige constancia de que vitest terminó; runner único en `scripts/` | Aceptado — implementado |
 
@@ -498,6 +500,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-28` — **Servicios · PR7: cobrar (ADR-163)** (rama `feat/servicios-pr7-cobro`). Tabla `venta_linea` (migración `0006_adr163_venta`), `ipc/venta.ts` e `ipc/consumo.ts`, cuentas en `common/venta.ts` (las usan la pantalla y el main) y pantalla `/cobrar` (`views/cobrar/`). Canales `venta:opciones`, `venta:turno`, `venta:confirmar`, `venta:get` y `venta:anular`. `turno:estado` devuelve los insumos que no alcanzaron. Núcleo: `leerPagos` y `leerSupervisor` pasan de Elaborados a `@core/main`; `TicketModal` acepta el texto del botón que cierra.
 - `2026-12-28` — **Servicios · PR6: stock compartido (ADR-163)** (rama `feat/servicios-pr6-stock`). `packages/core-stock` recibe de Elaborados las tres tablas de artículos, sus handlers, la proyección y su registro de sync. Servicios: migración `0005_adr163_stock` (esas tablas, `articulo_venta` y `servicio_insumo`), canales `articulo:*` y `servicio:insumos|guardarInsumos`, permisos `articulo.gestionar` y `stock.ajustar` para los dos roles, pantalla `/stock`.
 - `2026-12-28` — **Servicios · PR5: agenda (ADR-163)** (rama `feat/servicios-pr5-agenda`). Pantalla `/agenda` (`views/agenda/`), grilla propia en CSS y cuentas puras en `common/agenda.ts`. Canales nuevos `turno:jornada`, `turno:clientes` y `turno:clienteNuevo`, con `turno.gestionar`. `horario`, `ausencia` y `feriado` devuelven `turnos_afuera`. Sin migración.
 - `2026-12-23` — **Servicios · PR4: turnos, sin pantalla (ADR-163)** (rama `feat/servicios-pr4-turnos`). `common/disponibilidad.ts` (puro: ocupación, conflictos, huecos) y `common/turnos.ts` (estados). Tablas `turno`, `turno_servicio`, `turno_evento` y `turno_ocupacion` (local), migración `0004_adr163_turnos`; canales `turno:*` en `ipc/turnos.ts`. Permisos `turno.gestionar` (los tres roles) y `turno.ver_todos` (Operador y Supervisor).

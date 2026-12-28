@@ -38,6 +38,8 @@ export const movimiento_articulo = sqliteTable('movimiento_articulo', {
   motivo:           text('motivo', { enum: [
     'venta', 'anulacion_venta', 'produccion_consumo', 'produccion_alta',
     'produccion_anulacion', 'compra', 'compra_anulacion', 'conteo', 'merma', 'inicial',
+    // Insumos de una atención (Servicios).
+    'servicio',
   ] }).notNull(),
   cantidad:         real('cantidad').notNull(),
   stock_resultante: real('stock_resultante').notNull(),

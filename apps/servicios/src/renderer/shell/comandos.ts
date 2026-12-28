@@ -1,6 +1,7 @@
 import type { Comando } from '@core/ui';
 
 export const COMANDOS_ACCION: Comando[] = [
+  { label: 'Vender o cobrar', to: '/cobrar', permiso: 'venta.crear' },
   { label: 'Abrir caja', to: '/caja', permiso: 'caja.operar' },
   { label: 'Nuevo cliente', to: '/clientes/nuevo', permiso: 'ctacte.cobrar' },
 ];

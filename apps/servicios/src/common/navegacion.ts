@@ -3,6 +3,7 @@ import { crearNavegacion } from '@ferreteria/shared';
 export const navegacionServicios = crearNavegacion({
   rutas: [
     { path: '/agenda', label: 'Agenda', permiso: 'turno.gestionar' },
+    { path: '/cobrar', label: 'Cobrar', permiso: 'venta.crear' },
     { path: '/caja', label: 'Caja', permiso: 'caja.operar' },
     { path: '/clientes', label: 'Clientes', permiso: 'ctacte.cobrar' },
     { path: '/credito', label: 'Cuentas corrientes', permiso: 'ctacte.cobrar' },

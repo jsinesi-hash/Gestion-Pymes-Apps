@@ -8,6 +8,7 @@ import { registerEquipoHandlers } from './equipo';
 import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
 import { registerStockHandlers } from './stock';
 import { registerTurnoHandlers } from './turnos';
+import { registerVentaHandlers } from './venta';
 
 type Db = BetterSQLite3Database<typeof schema>;
 
@@ -32,4 +33,5 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
   registerCatalogoHandlers(ipc, db);
   registerTurnoHandlers(ipc, db);
   registerStockHandlers(ipc, db);
+  registerVentaHandlers(ipc, db);
 }

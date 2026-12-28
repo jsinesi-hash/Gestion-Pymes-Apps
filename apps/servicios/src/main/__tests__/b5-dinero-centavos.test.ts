@@ -19,6 +19,9 @@ const REALES_SIN_DINERO: readonly string[] = [
   'proveedor.flete_pct_default',
   'servicio_insumo.cantidad',
   'venta.descuento_global',
+  'venta_linea.alicuota_iva',
+  'venta_linea.cantidad',
+  'venta_linea.descuento_linea_pct',
   'venta_pago.recargo_pct',
 ];
 
