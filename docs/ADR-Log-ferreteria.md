@@ -5834,3 +5834,20 @@ En Windows, cuando otro programa mata el proceso, Node informa un código y no u
 **Sin cambios.** El dashboard del día, el aviso de cierre y el control de movimientos tardíos leen `movimiento_caja` y quedan netos solos. Las exportaciones no incluyen montos por medio de pago.
 
 **Verificación.** Primero en rojo: cuatro de los seis tests de `core-main/src/venta/vuelto.db.test.ts` y el del dashboard. Después, en verde con `--serial`: `@core/main` 335 (más 371 en Node), Retail 1635, Elaborados 296, Servicios 174. En la app Retail con datos aislados: tres ventas con vuelto, una de ellas con el ingreso en bruto como la grababa la versión publicada (editado en la base de prueba); se anularon la nueva y la vieja y salió de cada una lo que había entrado; el cierre esperó el fondo más la venta que quedó, sin diferencia, y el dashboard informó el efectivo neto. No se probó con dos cajas en versiones distintas.
+
+---
+
+## ADR-167 — «Total neto» de Caja no resta las ventas anuladas
+
+**Estado:** Aceptado — implementado · **Fecha:** 2026-12-28
+
+**Motivo.** La pantalla Caja calculaba «Total neto» como ventas confirmadas menos todos los egresos. Las anuladas ya no están entre las confirmadas, pero su egreso de caja sí contaba: se restaban dos veces. Con una venta vigente de $ 2.541 y dos anuladas mostraba $ −39.645. No afecta el arqueo ni el cierre.
+
+**Decisión** (del usuario).
+1. «Total neto» es ventas confirmadas menos los egresos que no son anulaciones (`referencia_tipo` distinto de `anulacion_venta`). Incluye ventas a cuenta corriente; no suma aportes ni cobros de cuenta corriente. Se descartó «ingresos menos egresos», que cambiaba el significado del número.
+2. La lista «Movimientos manuales» deja de mostrar las anulaciones, que ya se ven arriba como ventas anuladas, y pasa a llamarse «Otros movimientos», porque también incluye cobros de cuenta corriente.
+3. «Total ingresos» y «Total egresos» siguen mostrando todo lo que pasó por la caja, anulaciones incluidas.
+
+**Pendiente para Servicios.** Con las señas y propinas (ADR-163, PR8), devolver una sale como egreso y se resta de «Total neto», que nunca la sumó. Hay que decidirlo cuando esté ese PR.
+
+**Verificación.** Dos tests primero en rojo. Renderer en verde: `@core/ui` 276, Retail 1093, Elaborados 233, Servicios 79. En la app Retail con datos aislados: venta de $ 2.541, otra de $ 16.093 anulada y un gasto de $ 500; «Total neto» muestra $ 2.041 y «Otros movimientos», solo el gasto.

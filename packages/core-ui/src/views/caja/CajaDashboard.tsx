@@ -25,7 +25,7 @@ type VentaResumen = {
   id: string; numero_interno: string; fecha: any; total_centavos: number; estado: string;
   forma_pago: string; cliente_nombre: string | null;
 };
-type MovCaja = { id: string; tipo: string; motivo: string; monto_centavos: number; forma_pago: string | null; fecha: any; observaciones: string | null };
+type MovCaja = { id: string; tipo: string; motivo: string; monto_centavos: number; forma_pago: string | null; referencia_tipo: string; fecha: any; observaciones: string | null };
 
 const MOTIVO_LABEL: Record<string, string> = { retiro: 'Retiro', gasto: 'Gasto', aporte: 'Aporte', cobro_cta_cte: 'Cobro Cta.Cte', pago_proveedor: 'Pago proveedor', ajuste: 'Ajuste' };
 const FORMA_PAGO_LABEL: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', cuenta_corriente: 'Cuenta corriente' };
@@ -74,8 +74,9 @@ export function CajaDashboard({ caja, onRefetch, renderVentaDetalle }: Readonly<
   const totalVentas = confirmadas.reduce((s, v) => s + v.total_centavos, 0) / 100;
   const totalIngresos = movimientos.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + m.monto_centavos, 0) / 100;
   const totalEgresos = movimientos.filter(m => m.tipo === 'egreso').reduce((s, m) => s + m.monto_centavos, 0) / 100;
-  const totalNeto = totalVentas - totalEgresos;
-  const movManuales = movimientos.filter(m => m.motivo !== 'venta');
+  // ADR-167: `totalVentas` ya no cuenta las anuladas; su egreso no se vuelve a restar ni a listar.
+  const otrosMovimientos = movimientos.filter(m => m.motivo !== 'venta' && m.referencia_tipo !== 'anulacion_venta');
+  const totalNeto = totalVentas - otrosMovimientos.filter(m => m.tipo === 'egreso').reduce((s, m) => s + m.monto_centavos, 0) / 100;
 
   const ventasFiltradas = useMemo(() => ventas
     .filter(v => filterNumero === '' || v.numero_interno.toLowerCase().includes(filterNumero.toLowerCase()))
@@ -262,16 +263,16 @@ export function CajaDashboard({ caja, onRefetch, renderVentaDetalle }: Readonly<
         )}
       </div>
 
-      {movManuales.length > 0 && (
+      {otrosMovimientos.length > 0 && (
         <div className="panel">
-          <div className="card-title">Movimientos manuales ({movManuales.length})</div>
+          <div className="card-title">Otros movimientos ({otrosMovimientos.length})</div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr><th>Hora</th><th>Tipo</th><th>Motivo</th><th>Forma pago</th><th className="r">Monto</th></tr>
               </thead>
               <tbody>
-                {movManuales.map(m => (
+                {otrosMovimientos.map(m => (
                   <tr key={m.id} {...propsFilaActivable(() => setDetalleMov(m))}>
                     <td className="text-muted text-sm">{fmtHora(m.fecha)}</td>
                     <td>
