@@ -36,6 +36,13 @@
       "when": 1798067273961,
       "tag": "0004_adr163_turnos",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798463459082,
+      "tag": "0005_adr163_stock",
+      "breakpoints": true
     }
   ]
 }

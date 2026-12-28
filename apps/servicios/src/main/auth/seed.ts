@@ -9,9 +9,11 @@ export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [
   { codigo: 'turno.gestionar', modulo: 'turnos' },
   // Sin este, el main limita a la agenda propia.
   { codigo: 'turno.ver_todos', modulo: 'turnos' },
+  { codigo: 'articulo.gestionar', modulo: 'stock' },
+  { codigo: 'stock.ajustar', modulo: 'stock' },
 ];
 
-export const OPERADOR_PERMISOS_SERVICIOS: readonly string[] = ['turno.gestionar', 'turno.ver_todos'];
+export const OPERADOR_PERMISOS_SERVICIOS: readonly string[] = ['turno.gestionar', 'turno.ver_todos', 'articulo.gestionar', 'stock.ajustar'];
 
 /** PROFESIONAL atiende y ve solo lo suyo: no opera la caja ni ve las cuentas de los clientes. */
 export const SEED_AUTH_SERVICIOS: SeedAuthOpts = {

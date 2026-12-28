@@ -1,4 +1,5 @@
 import { combinarRegistros, registroSyncCore, type RegistroSync } from '@core/db';
+import { REGISTRO_SYNC_STOCK } from '@core/stock/schema';
 
 /**
  * Tipo de sync de cada tabla propia de Elaborados (ADR-150 §3). Las del núcleo vienen de
@@ -6,10 +7,7 @@ import { combinarRegistros, registroSyncCore, type RegistroSync } from '@core/db
  * esquema compuesto esté acá o en el núcleo.
  */
 export const REGISTRO_SYNC_ELABORADOS: RegistroSync = {
-  // stock — el stock y el costo promedio ponderado se recalculan desde movimiento_articulo (ADR-151)
-  articulo: { tipo: 'maestro', proyectadas: ['costo_promedio_centavos'] },
-  existencia_articulo: { tipo: 'maestro', proyectadas: ['stock', 'ultima_fecha_movimiento'] },
-  movimiento_articulo: { tipo: 'libro' },
+  ...REGISTRO_SYNC_STOCK,
   // compras y producción (la producción cambia de estado al anularse: es maestro)
   compra: { tipo: 'maestro' },
   compra_item: { tipo: 'maestro' },

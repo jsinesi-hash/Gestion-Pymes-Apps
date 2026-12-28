@@ -26,6 +26,9 @@ importers:
       '@core/preload':
         specifier: workspace:*
         version: link:../../packages/core-preload
+      '@core/stock':
+        specifier: workspace:*
+        version: link:../../packages/core-stock
       '@core/ui':
         specifier: workspace:*
         version: link:../../packages/core-ui
@@ -274,6 +277,9 @@ importers:
       '@core/preload':
         specifier: workspace:*
         version: link:../../packages/core-preload
+      '@core/stock':
+        specifier: workspace:*
+        version: link:../../packages/core-stock
       '@core/ui':
         specifier: workspace:*
         version: link:../../packages/core-ui
@@ -474,6 +480,28 @@ importers:
       vitest:
         specifier: ^2.1.0
         version: 2.1.9(@types/node@25.9.1)(jsdom@29.1.1)(terser@5.48.0)
+
+  packages/core-stock:
+    dependencies:
+      '@core/db':
+        specifier: workspace:*
+        version: link:../core-db
+      '@core/main':
+        specifier: workspace:*
+        version: link:../core-main
+      '@ferreteria/shared':
+        specifier: workspace:*
+        version: link:../shared
+      drizzle-orm:
+        specifier: ^0.38.0
+        version: 0.38.4(@electric-sql/pglite@0.5.13)(@types/better-sqlite3@7.6.13)(@types/react@18.3.30)(better-sqlite3@12.10.0)(react@18.3.1)
+    devDependencies:
+      electron:
+        specifier: ^32.2.0
+        version: 32.3.3
+      typescript:
+        specifier: ^5.6.0
+        version: 5.9.3
 
   packages/core-ui:
     dependencies:

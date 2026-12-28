@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR5 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR6 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5730,6 +5730,17 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Cambios de horario, ausencia o feriado:** se guardan igual y devuelven `turnos_afuera`, los turnos por venir que recién entonces dejan de entrar. No se tocan: los mueve o cancela una persona.
 
 **Verificación (PR5).** En la app, navegando: reservar desde un hueco con un cliente nuevo, mover a otro empleado, superponer con confirmación, editar, confirmar, cancelar con motivo, vista de semana y aviso al cargar una ausencia sobre un turno. Una PROFESIONAL entra directo a su agenda. El arrastre se probó con eventos simulados sobre la pantalla real, no con el mouse. **Sin probar:** la app empaquetada.
+
+**Implementación (PR6, 2026-12-28): stock compartido.**
+- **`@core/stock` (`packages/core-stock`):** `articulo`, `existencia_articulo`, `movimiento_articulo`, sus handlers, la proyección y `REGISTRO_SYNC_STOCK`, movidos desde Elaborados con los mismos nombres de tabla. Elaborados no necesita migración. Recetas, producción y compras se quedan ahí.
+- **Dos entradas:** `@core/stock/schema` (tablas y registro) es la que usan el esquema de cada app y el hub; así el paquete de la nube no arrastra `@core/main`. Los tests de los handlers siguen en Elaborados, que es donde ya estaban.
+- **Dos cambios en lo compartido:** el artículo admite g y ml (Elaborados sigue ofreciendo kg, l y u), y el historial ordena por llegada los movimientos del mismo segundo.
+- **Un artículo no es «insumo» o «producto»:** la misma crema se usa en cabina y se vende. Está a la venta si tiene una fila activa en `articulo_venta`. Servicios no usa `tipo` ni `bloquea_sin_stock`: si falta stock lo decide cada operación (vender se frena, atender avisa).
+- **La persona escribe lo que ve** (lo que entró, lo que contó, lo que se perdió) y el total que pagó. El signo, la diferencia y el costo por unidad los calcula el main contra el stock del momento.
+- **Bajas:** un artículo que usa un servicio activo no se da de baja, y el mensaje dice cuáles. De los servicios que ya están de baja, se saca solo.
+- **Los insumos se cargan, pero todavía no se descuentan:** el consumo al finalizar va en el PR7, con el cobro.
+
+**Verificación (PR6).** En Servicios, sobre la base del PR5 (se actualizó sola, con su copia previa) y entrando como OPERADOR: crear un artículo en ml y otro a la venta, entrada con costo, pérdida mayor que el stock rechazada, pérdida, aviso de reponer e historial. Como SUPERVISOR: insumos de un servicio y baja frenada por ese uso. En Elaborados, con el catálogo de demostración: artículo nuevo, conteo y una venta que descuenta envase y sabor. El paquete de la nube de Elaborados se armó y arranca. **Sin probar:** las apps empaquetadas; en pantalla, el conteo de Servicios y el rol PROFESIONAL.
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
 

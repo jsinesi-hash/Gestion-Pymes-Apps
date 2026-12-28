@@ -2,11 +2,10 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../../db/schema';
 import type { setupDb } from '../../__tests__/helpers';
 import { runCatalogSeedElaborados } from '../../catalog/seed';
-import { articuloCreateHandler } from '../articulo';
+import { articuloCreateHandler, movimientoArticuloCreateHandler } from '@core/stock';
 import { categoriaVentaCreateHandler } from '../categoria-venta';
 import { grupoModificadorCreateHandler, grupoModificadorOpcionSetHandler } from '../grupo-modificador';
 import { productoVentaCreateHandler } from '../producto-venta';
-import { movimientoArticuloCreateHandler } from '../movimiento-articulo';
 
 type Db = ReturnType<typeof setupDb>;
 

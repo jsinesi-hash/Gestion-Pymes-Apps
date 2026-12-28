@@ -21,9 +21,8 @@ import { registroSyncElaborados } from '../../db/registro-sync';
 import { setupDb, loginAsAdmin, clearSession, MIGRATIONS_DIR } from '../../__tests__/helpers';
 import { CONSUMIDOR_FINAL_ID, runCatalogSeedElaborados } from '../../catalog/seed';
 import { catalogo } from '../../ipc/__tests__/ventaFixtures';
-import { movimientoArticuloCreateHandler } from '../../ipc/movimiento-articulo';
+import { movimientoArticuloCreateHandler, proyectarCostoPromedio, proyectarStock } from '@core/stock';
 import { ventaConfirmarHandler } from '../../ipc/venta';
-import { proyectarCostoPromedio, proyectarStock } from '../../catalog/stock-proyeccion';
 import { opcionesSyncElaborados } from '../proyecciones';
 
 // Convergencia (F2 PR3 y PR4) con el esquema de Elaborados: la primera terminal se empareja y sube su base;

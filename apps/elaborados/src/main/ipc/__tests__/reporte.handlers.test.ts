@@ -5,8 +5,7 @@ import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
 import { CONSUMIDOR_FINAL_ID } from '../../catalog/seed';
 import { catalogo } from './ventaFixtures';
-import { articuloCreateHandler } from '../articulo';
-import { movimientoArticuloCreateHandler } from '../movimiento-articulo';
+import { articuloCreateHandler, movimientoArticuloCreateHandler } from '@core/stock';
 import { ventaConfirmarHandler, ventaAnularHandler } from '../venta';
 import { ventaEsperaPausarHandler } from '../venta-espera';
 import {

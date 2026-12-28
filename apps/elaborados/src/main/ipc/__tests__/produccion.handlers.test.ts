@@ -2,8 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
-import { articuloCreateHandler } from '../articulo';
-import { movimientoArticuloCreateHandler } from '../movimiento-articulo';
+import { articuloCreateHandler, movimientoArticuloCreateHandler } from '@core/stock';
 import { recetaProduccionSetHandler } from '../receta-produccion';
 import { produccionCrearHandler, produccionAnularHandler, produccionListHandler } from '../produccion';
 
