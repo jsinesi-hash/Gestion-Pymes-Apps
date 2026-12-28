@@ -54,9 +54,9 @@ export function anularVenta(
       .where(eq(schema.venta_pago.venta_id, input.venta_id)).all();
 
     if (pagoRows.length > 0) {
-      // Egreso por cada pago no-CCC
+      // Egreso por cada pago que entró a la caja con la venta. El anticipo lo repone la app en `revertirLineas`.
       for (const pago of pagoRows) {
-        if (pago.medio_pago === 'cuenta_corriente') continue;
+        if (pago.medio_pago === 'cuenta_corriente' || pago.medio_pago === 'anticipo') continue;
         const montoCaja = pago.monto_centavos + pago.recargo_centavos; // ADR-157: centavos
         tx.insert(schema.movimiento_caja).values({
           id: generateId(),

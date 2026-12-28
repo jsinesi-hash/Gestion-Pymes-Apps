@@ -5,12 +5,14 @@ import type { Opciones } from '../agenda/api';
 export type ArticuloEnVenta = { id: string; nombre: string; unidad: Unidad; stock: number; precio_centavos: number };
 export type TurnoPorCobrar = { id: string; cliente_nombre: string; fecha: string; inicio_min: number };
 export type OpcionesVenta = Pick<Opciones, 'empleados' | 'servicios'> & {
-  articulos: ArticuloEnVenta[]; con_cuenta_corriente: string[]; por_cobrar: TurnoPorCobrar[];
+  articulos: ArticuloEnVenta[]; con_cuenta_corriente: string[]; a_favor: { cliente_id: string; monto_centavos: number }[]; por_cobrar: TurnoPorCobrar[];
   ultimas: { id: string; numero_interno: string; fecha: Date; cliente_nombre: string; total_centavos: number; anulada: boolean }[];
 };
 export type TurnoACobrar = TurnoPorCobrar & {
   cliente_id: string;
-  servicios: { turno_servicio_id: string; descripcion: string; empleado_nombre: string; precio_centavos: number | null }[];
+  /** Lo que dejó de seña para este turno. */
+  sena_centavos: number;
+  servicios: { turno_servicio_id: string; descripcion: string; empleado_id: string; empleado_nombre: string; precio_centavos: number | null }[];
 };
 export type Venta = {
   id: string; numero_interno: string; fecha: Date; estado: 'confirmada' | 'anulada'; cliente_nombre: string;

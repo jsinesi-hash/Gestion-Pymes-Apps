@@ -6,6 +6,7 @@ import { navegacionServicios } from '../../common/navegacion';
 import { registerCatalogoHandlers } from './catalogo';
 import { registerEquipoHandlers } from './equipo';
 import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
+import { registerSenaHandlers } from './sena';
 import { registerStockHandlers } from './stock';
 import { registerTurnoHandlers } from './turnos';
 import { registerVentaHandlers } from './venta';
@@ -34,4 +35,5 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
   registerTurnoHandlers(ipc, db);
   registerStockHandlers(ipc, db);
   registerVentaHandlers(ipc, db);
+  registerSenaHandlers(ipc, db);
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { fechaDe, sumarDias } from '../../../common/horarios';
 import { AgendaView } from './AgendaView';
@@ -12,7 +12,9 @@ vi.mock('@core/ui', async (original) => ({
 
 const HOY = fechaDe(new Date());
 const turno = { list: vi.fn(), opciones: vi.fn(), jornada: vi.fn(), clientes: vi.fn(), clienteNuevo: vi.fn(), huecos: vi.fn(), guardar: vi.fn(), estado: vi.fn() };
-vi.stubGlobal('servicios', { turno });
+const sena = { cobrar: vi.fn(), devolver: vi.fn() };
+const caja = { getActiva: vi.fn() };
+vi.stubGlobal('servicios', { sena, caja, turno });
 const confirmar = vi.fn();
 vi.stubGlobal('confirm', confirmar);
 
@@ -22,7 +24,7 @@ const LINEA = {
 };
 const TURNO = {
   id: 't1', cliente_id: 'c1', cliente_nombre: 'Luz Paz', cliente_telefono: '341', fecha: HOY, inicio_min: 600, fin_min: 660, estado: 'reservado', origen: 'agenda',
-  cobrado: false, observaciones: null, motivo_cancelacion: null, servicios: [LINEA], servicios_ajenos: 0,
+  cobrado: false, observaciones: null, motivo_cancelacion: null, senas: [], servicios: [LINEA], servicios_ajenos: 0,
 };
 const HACEN = [{ empleado_id: 'e1', precio_centavos: 2_500_000, duracion_min: 60 }, { empleado_id: 'e2', precio_centavos: null, duracion_min: 30 }];
 
@@ -55,6 +57,7 @@ beforeEach(() => {
   turno.huecos.mockResolvedValue([540, 660]);
   turno.guardar.mockResolvedValue({ id: 't9' });
   turno.estado.mockResolvedValue({ sin_stock: [] });
+  caja.getActiva.mockResolvedValue({ id: 'caja1' });
 });
 
 describe('agenda', () => {
@@ -203,5 +206,57 @@ describe('estados', () => {
     expect(screen.queryByRole('button', { name: 'Cancelar turno' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Empezar la atención' })).toBeInTheDocument();
+  });
+});
+
+describe('seña del turno', () => {
+  const VIGENTE = { id: 'sn1', monto_centavos: 1_000_000, medio: 'transferencia', estado: 'vigente' };
+  const verTurno = async (mas: Record<string, unknown> = {}) => {
+    turno.list.mockResolvedValue([{ ...TURNO, ...mas }]);
+    await abrir();
+    fireEvent.click(screen.getByRole('button', { name: /Luz Paz/ }));
+  };
+
+  it('se toma con importe y medio', async () => {
+    permisos.add('venta.crear');
+    await verTurno();
+    clic('Tomar seña');
+    clic('Guardar seña');
+    expect(screen.getByRole('alert')).toHaveTextContent('importe');
+    poner(screen.getByLabelText('Importe de la seña'), '10.000');
+    poner(screen.getByLabelText('Medio de pago'), 'tarjeta');
+    clic('Guardar seña');
+    await waitFor(() => expect(sena.cobrar).toHaveBeenCalledWith({ turno_id: 't1', caja_id: 'caja1', monto_centavos: 1_000_000, medio: 'tarjeta' }));
+  });
+
+  it('al cancelar obliga a decidir y, si se devuelve, propone el mismo medio', async () => {
+    permisos.add('venta.crear');
+    await verTurno({ senas: [VIGENTE] });
+    clic('Cancelar turno');
+    expect(screen.getByRole('button', { name: 'Sí, cancelar el turno' })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('Se la devolvemos ahora'));
+    expect(screen.getByLabelText('Se devuelve en')).toHaveValue('transferencia');
+    clic('Sí, cancelar el turno');
+    await waitFor(() => expect(turno.estado).toHaveBeenCalledWith({ id: 't1', estado: 'cancelado', sena_destino: 'devuelta', caja_id: 'caja1', medio: 'transferencia' }));
+  });
+
+  it('devolver sin tocar el turno', async () => {
+    permisos.add('venta.crear');
+    await verTurno({ senas: [VIGENTE] });
+    clic('Devolver');
+    clic('Devolver la plata');
+    await waitFor(() => expect(sena.devolver).toHaveBeenCalledWith({ id: 'sn1', caja_id: 'caja1', medio: 'transferencia' }));
+  });
+
+  it('sin caja abierta manda a abrirla; quien no cobra no ve las señas', async () => {
+    permisos.add('venta.crear');
+    caja.getActiva.mockResolvedValue(null);
+    await verTurno({ senas: [VIGENTE] });
+    clic('Devolver');
+    expect(await screen.findByRole('link', { name: 'Abrir caja' })).toBeInTheDocument();
+    cleanup();
+    permisos.delete('venta.crear');
+    await verTurno({ senas: [VIGENTE] });
+    expect(screen.queryByText(/Seña de/)).not.toBeInTheDocument();
   });
 });

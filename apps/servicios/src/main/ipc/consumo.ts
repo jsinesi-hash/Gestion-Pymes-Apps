@@ -9,7 +9,7 @@ const m = schema.movimiento_articulo;
 const ex = schema.existencia_articulo;
 
 export type Origen = { tipo: 'venta' | 'turno' | 'anulacion_venta'; id: string };
-type Quien = { userId: string; now: Date };
+export type Quien = { userId: string; now: Date };
 type Movimiento = Pick<typeof m.$inferInsert, 'articulo_id' | 'tipo' | 'motivo' | 'cantidad'> & { observaciones?: string };
 
 /** Las cantidades son REAL: 0,3 − 0,1 − 0,2 no da 0. `+ 0` saca el −0. */
