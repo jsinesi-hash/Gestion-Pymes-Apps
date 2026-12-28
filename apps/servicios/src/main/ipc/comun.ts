@@ -1,5 +1,6 @@
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
-import { getOriginId } from '@core/main';
+import { ValidationError, getOriginId, str } from '@core/main';
+import { esFecha } from '../../common/horarios';
 import type * as schema from '../db/schema';
 
 export type Db = BetterSQLite3Database<typeof schema>;
@@ -17,6 +18,22 @@ export const existe = <T>(fila: T | undefined): T => {
   if (!fila) throw new Error('NOT_FOUND');
   return fila;
 };
+
+export function fecha(v: unknown, campo: string): string {
+  const s = str(v, campo);
+  if (!esFecha(s)) throw new ValidationError(campo, 'FECHA');
+  return s;
+}
+
+export function agrupar<T, V>(filas: readonly T[], clave: (fila: T) => string, valor: (fila: T) => V): Map<string, V[]> {
+  const grupos = new Map<string, V[]>();
+  for (const f of filas) {
+    const grupo = grupos.get(clave(f));
+    if (grupo) grupo.push(valor(f));
+    else grupos.set(clave(f), [valor(f)]);
+  }
+  return grupos;
+}
 
 /** Compara en JS y no con `lower()`: el de SQLite no pasa a minúscula las letras con acento. */
 export function exigirNombreLibre(otras: readonly { nombre: string }[], nombre: string, error: string): void {

@@ -38,5 +38,12 @@ export function canalesServicios(invoke: Invoke) {
       guardar: (p: unknown) => invoke('servicio:guardar', p),
       activar: (p: { id: string; activo: boolean }) => invoke('servicio:activar', p),
     },
+    turno: {
+      list: (p: { desde: string; hasta: string; empleado_id?: string }) => invoke('turno:list', p),
+      opciones: () => invoke('turno:opciones'),
+      huecos: (p: unknown) => invoke('turno:huecos', p),
+      guardar: (p: unknown) => invoke('turno:guardar', p),
+      estado: (p: { id: string; estado: string; motivo?: string }) => invoke('turno:estado', p),
+    },
   };
 }

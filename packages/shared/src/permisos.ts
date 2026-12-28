@@ -55,6 +55,8 @@ export const ETIQUETA_PERMISO: Record<string, string> = {
   // Servicios (ADR-163).
   'empleado.gestionar': 'Gestionar empleados, horarios, feriados y recursos',
   'servicio.gestionar': 'Gestionar servicios, precios y categorías',
+  'turno.gestionar': 'Reservar, mover y atender turnos',
+  'turno.ver_todos': 'Ver la agenda de todos los empleados',
 };
 
 /** Etiqueta legible de un código de permiso; si no está mapeado, cae al código tal cual. */

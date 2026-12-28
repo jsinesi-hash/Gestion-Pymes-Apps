@@ -44,6 +44,16 @@ export function esFecha(v: string): boolean {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
+/** Día de la semana de una fecha de calendario (0 = domingo). */
+export function diaSemana(fecha: string): number {
+  return new Date(`${fecha}T00:00:00Z`).getUTCDay();
+}
+
+/** La fecha de calendario de un instante, en la hora de la PC. */
+export function fechaDe(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /** `2026-12-25` → `25/12/2026`. */
 export function fechaCorta(v: string): string {
   return v.split('-').reverse().join('/');

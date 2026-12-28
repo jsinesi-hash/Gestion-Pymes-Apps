@@ -54,6 +54,14 @@ function detalleValidacion(detalle: string, args: string[]): string {
   }
 }
 
+const turnosPorVenir = (n?: string) => (n === '1' ? '1 turno por venir' : `${n ?? 'varios'} turnos por venir`);
+const MOTIVOS_TURNO: Record<string, string> = {
+  feriado: 'es feriado',
+  fuera_de_horario: 'queda fuera del horario del empleado',
+  ausente: 'el empleado está ausente',
+  empleado_ocupado: 'el empleado ya tiene otro turno a esa hora',
+  recurso_ocupado: 'el lugar o equipo ya está ocupado',
+};
 const DIAS_HORARIO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 // Catálogo de códigos de dominio (inventario §4 del spec). Clave = primer segmento antes de ':'.
@@ -279,6 +287,19 @@ const CODIGOS: Record<string, Formateador> = {
   SERVICIO_SIN_DURACION: msg('Cada parte del servicio tiene que durar al menos un minuto.'),
   SERVICIO_MUY_LARGO: msg('Un servicio no puede durar más de un día.'),
   SERVICIO_SIN_ATENCION: msg('Marcá en qué parte del servicio atiende el empleado.'),
+  EMPLEADO_CON_TURNOS: a => ({ mensaje: `Tiene ${turnosPorVenir(a[0])}. Pasalos a otro empleado o cancelalos antes de darlo de baja.` }),
+  RECURSO_CON_TURNOS: a => ({ mensaje: `Tiene ${turnosPorVenir(a[0])}. Cambialos de lugar o cancelalos antes de darlo de baja.` }),
+  EMPLEADO_NO_HACE_SERVICIO: a => ({ mensaje: `Ese empleado no hace ${a[0] ?? 'el servicio'}. Marcalo en Equipo → Empleados → Servicios.` }),
+  SERVICIO_DE_BAJA: a => ({ mensaje: `${a[0] ?? 'El servicio'} está dado de baja.` }),
+  RECURSO_NO_SIRVE: msg('Ese recurso no es del tipo que necesita el servicio o está dado de baja.'),
+  TURNO_SIN_SERVICIOS: msg('Elegí al menos un servicio.'),
+  TURNO_FUERA_DEL_DIA: msg('El turno tiene que terminar el mismo día.'),
+  TURNO_COBRADO: msg('Ese turno ya se cobró. Primero hay que anular la venta.'),
+  TURNO_CERRADO: msg('Ese turno ya terminó o se canceló, y no se puede cambiar.'),
+  TURNO_ESTADO_INVALIDO: msg('El turno ya cambió de estado. Actualizá la agenda y probá de nuevo.'),
+  TURNO_SUPERPUESTO: a => ({
+    mensaje: `No entra en la agenda: ${(a[0] ?? '').split(',').map(m => MOTIVOS_TURNO[m]).filter(Boolean).join('; ') || 'se superpone con otro turno'}.`,
+  }),
   SERVICIO_RECURSO_SIN_USO: msg('Marcá en qué parte del servicio se usa la cabina, el equipo o el box, o elegí «Ninguno».'),
   OC_NO_EMITIDA: msg('La orden de compra no está emitida.'),
 };

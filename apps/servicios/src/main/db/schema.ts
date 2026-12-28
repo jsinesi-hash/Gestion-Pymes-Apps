@@ -2,3 +2,4 @@
 export * from '@core/db';
 export * from './schema/equipo';
 export * from './schema/catalogo';
+export * from './schema/turnos';

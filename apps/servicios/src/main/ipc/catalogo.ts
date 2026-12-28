@@ -5,7 +5,7 @@ import { arr, bool, centavos, id as vId, int, num, oneOf, optId, requirePermissi
 import { MINUTOS_DIA } from '../../common/horarios';
 import { duracionTotal, revisarTramos, type Excepcion, type Tramo } from '../../common/servicios';
 import * as schema from '../db/schema';
-import { alta, cambio, creado, datos, exigirNombreLibre, existe, modificado, type Db } from './comun';
+import { agrupar, alta, cambio, creado, datos, exigirNombreLibre, existe, modificado, type Db } from './comun';
 
 const c = schema.categoria_servicio;
 const s = schema.servicio;
@@ -68,18 +68,8 @@ const buscarServicio = (db: Db, id: string) => existe(db.select().from(s).where(
 const exigirServicioLibre = (db: Db, nombre: string, id: string) =>
   exigirNombreLibre(db.select().from(s).where(and(eq(s.activo, true), ne(s.id, id))).all(), nombre, 'SERVICIO_REPETIDO');
 
-function agrupar<T, V>(filas: readonly T[], clave: (fila: T) => string, valor: (fila: T) => V): Map<string, V[]> {
-  const grupos = new Map<string, V[]>();
-  for (const f of filas) {
-    const grupo = grupos.get(clave(f));
-    if (grupo) grupo.push(valor(f));
-    else grupos.set(clave(f), [valor(f)]);
-  }
-  return grupos;
-}
-
 /** Todos los servicios, con sus tramos, ordenados como se muestran: por categoría y nombre. */
-function serviciosConTramos(db: Db) {
+export function serviciosConTramos(db: Db) {
   const tramos = agrupar(
     db.select().from(t).where(eq(t.activo, true)).orderBy(asc(t.orden)).all(),
     (x) => x.servicio_id,

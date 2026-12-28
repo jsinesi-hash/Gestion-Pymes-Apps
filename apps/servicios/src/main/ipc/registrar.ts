@@ -6,6 +6,7 @@ import { navegacionServicios } from '../../common/navegacion';
 import { registerCatalogoHandlers } from './catalogo';
 import { registerEquipoHandlers } from './equipo';
 import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
+import { registerTurnoHandlers } from './turnos';
 
 type Db = BetterSQLite3Database<typeof schema>;
 
@@ -28,4 +29,5 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
   });
   registerEquipoHandlers(ipc, db);
   registerCatalogoHandlers(ipc, db);
+  registerTurnoHandlers(ipc, db);
 }
