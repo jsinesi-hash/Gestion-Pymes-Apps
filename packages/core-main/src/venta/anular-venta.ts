@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { generateId } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { getSession } from '../auth/session';
@@ -54,10 +54,18 @@ export function anularVenta(
       .where(eq(schema.venta_pago.venta_id, input.venta_id)).all();
 
     if (pagoRows.length > 0) {
+      // ADR-166: sale lo que entró con la venta. Se lee del libro porque las versiones anteriores
+      // grababan el efectivo sin restar el vuelto.
+      const mov = schema.movimiento_caja;
+      const ingresos = tx.select().from(mov)
+        .where(and(eq(mov.referencia_tipo, 'venta'), eq(mov.referencia_id, input.venta_id), eq(mov.tipo, 'ingreso'))).all();
       // Egreso por cada pago no-CCC
       for (const pago of pagoRows) {
         if (pago.medio_pago === 'cuenta_corriente') continue;
-        const montoCaja = pago.monto_centavos + pago.recargo_centavos; // ADR-157: centavos
+        // Sin ingreso: la venta es de otra caja y su movimiento todavía no llegó por la sincronización.
+        const vuelto = pago.medio_pago === 'efectivo' ? (ventaRow.vuelto_centavos ?? 0) : 0;
+        const montoCaja = ingresos.find((m) => m.forma_pago === pago.medio_pago)?.monto_centavos
+          ?? pago.monto_centavos + pago.recargo_centavos - vuelto;
         tx.insert(schema.movimiento_caja).values({
           id: generateId(),
           caja_id: ventaRow.caja_id,

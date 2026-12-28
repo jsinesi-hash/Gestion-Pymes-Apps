@@ -5812,3 +5812,25 @@ En Windows, cuando otro programa mata el proceso, Node informa un código y no u
 **Límite conocido.** Detecta una corrida que se cortó, no una que se cuelga: si el proceso sigue vivo, el runner espera.
 
 **Verificación.** `packages/core-main/src/testing/runner-electron.test.ts` corre el runner con Electron y vitest reales sobre proyectos mínimos: pasa, falla, queda sin trabajo, muere con 0, lo matan y filtro vacío. Además, se mató Electron a mitad de la suite real de Retail y el script salió con 1. Suites del main con `--serial` en verde: Retail 1634, Elaborados 279, `@core/main` 321, `@core/hub` 169. Con dos suites a la vez, `nube.test.ts` de Retail pasó su límite de 5 segundos (solo, tarda 4,4); la suite repetida sin otra carga pasa entera.
+
+---
+
+## ADR-166 — A la caja entra el efectivo neto de vuelto
+
+**Estado:** Aceptado — implementado · **Fecha:** 2026-12-28
+
+**Motivo.** Una venta de $ 63.000 pagada con $ 70.000 dejaba $ 7.000 de más en el efectivo esperado: `confirmarVenta` grababa el `movimiento_caja` por lo que entregó el cliente. El vuelto se guardaba en `venta.vuelto_centavos` y nadie lo restaba, así que el cierre mostraba un faltante que no existía, igual a la suma de los vueltos del turno. Afecta a Retail y Elaborados publicadas. Se encontró al probar Servicios.
+
+**Decisión.**
+1. **`movimiento_caja` guarda lo que queda en el cajón:** el ingreso en efectivo de una venta es lo entregado menos el vuelto. Los otros medios entran enteros, con su recargo.
+2. **`venta_pago` sigue guardando lo que entregó el cliente.** Quien informe cobros desde ahí tiene que restar `venta.vuelto_centavos` del efectivo. El reporte de Elaborados ya lo hacía. «Por medio de pago» del dashboard de caja de Retail no, y se corrigió: también cambia para períodos anteriores.
+3. **Anular saca lo que entró**, leído del libro y no de los pagos. Una venta anterior a la corrección, con su ingreso bruto, sale por el bruto. Si el ingreso todavía no llegó por la sincronización, sale el neto.
+4. **No se reescribe historia:** los movimientos ya grabados y los turnos cerrados quedan como están.
+
+**Cajas abiertas al actualizar** (decisión del usuario): no se ajustan. Ese turno cierra con la diferencia de las ventas con vuelto cargadas antes de actualizar, una última vez. Las novedades de la versión piden actualizar con la caja cerrada. Se descartó agregar un egreso de ajuste al arrancar: descontaría dos veces si alguien ya cargó un retiro para compensar.
+
+**Varias cajas en versiones distintas.** El esquema no cambia, así que sincronizan igual. En un turno compartido, una caja sin actualizar sigue grabando el bruto, y si anula una venta con vuelto hecha en una caja actualizada saca de más, por el valor del vuelto. Conviene actualizarlas todas juntas.
+
+**Sin cambios.** El dashboard del día, el aviso de cierre y el control de movimientos tardíos leen `movimiento_caja` y quedan netos solos. Las exportaciones no incluyen montos por medio de pago.
+
+**Verificación.** Primero en rojo: cuatro de los seis tests de `core-main/src/venta/vuelto.db.test.ts` y el del dashboard. Después, en verde con `--serial`: `@core/main` 335 (más 371 en Node), Retail 1635, Elaborados 296, Servicios 174. En la app Retail con datos aislados: tres ventas con vuelto, una de ellas con el ingreso en bruto como la grababa la versión publicada (editado en la base de prueba); se anularon la nueva y la vieja y salió de cada una lo que había entrado; el cierre esperó el fondo más la venta que quedó, sin diferencia, y el dashboard informó el efectivo neto. No se probó con dos cajas en versiones distintas.

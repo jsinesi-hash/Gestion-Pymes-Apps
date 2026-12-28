@@ -808,6 +808,9 @@ describe('venta handlers', () => {
         { medio_pago: 'efectivo', monto_centavos: 150000 },
       ]));
       expect(r.venta.vuelto_centavos).toBe(50000);
+      // ADR-166: a la caja entra el neto.
+      const mov = db.select().from(schema.movimiento_caja).where(eq(schema.movimiento_caja.referencia_id, r.venta.id)).all();
+      expect(mov.map(m => m.monto_centavos)).toEqual([100000]);
     });
 
     it('combinado efectivo + tarjeta con recargo → dos movimientos de caja', () => {

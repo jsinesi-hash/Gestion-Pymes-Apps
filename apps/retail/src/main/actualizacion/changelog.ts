@@ -17,6 +17,7 @@ export const CHANGELOG: Record<string, NotasVersion> = {
       'Impresión de facturas y notas con su código QR, en rollo de 80 mm o en hoja A4.',
       'Pantalla de Comprobantes: buscar, exportar, volver a pedir los rechazados y facturar ventas que quedaron sin factura.',
       'Viene apagada. Se configura en Sistema → Facturación ARCA, con un certificado y un punto de venta por caja, y tiene un ambiente de pruebas. Si hay varias cajas, conviene actualizarlas todas antes de encenderla.',
+      'Arqueo de caja: el efectivo esperado ya no suma de más cuando una venta tiene vuelto. Conviene actualizar con la caja cerrada: un turno que ya estaba abierto cierra con la diferencia de las ventas con vuelto cargadas antes de actualizar.',
     ],
   },
   '2.1.0': {

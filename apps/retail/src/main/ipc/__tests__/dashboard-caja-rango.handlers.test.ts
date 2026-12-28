@@ -91,6 +91,21 @@ describe('dashboardCajaRangoHandler', () => {
     expect(medios).toContain('tarjeta');
   });
 
+  it('el efectivo se informa neto de vuelto (ADR-166)', () => {
+    const { prod, caja } = crearProductoYCaja(db);
+    ventaConfirmarHandler(db, {
+      ...makeEfectivoPayload(caja.id, prod.id, 1000), pagos: [{ medio_pago: 'efectivo', monto_centavos: 150000 }],
+    });
+    ventaConfirmarHandler(db, {
+      ...makeEfectivoPayload(caja.id, prod.id, 1000),
+      pagos: [{ medio_pago: 'tarjeta', monto_centavos: 60000 }, { medio_pago: 'efectivo', monto_centavos: 50000 }],
+    });
+    const r = dashboardCajaRangoHandler(db, todayRange());
+    const montos = Object.fromEntries(r.por_medio_pago.map((m) => [m.medio_pago, m.monto_total_centavos]));
+    expect(montos).toEqual({ efectivo: 140000, tarjeta: 60000 });
+    expect(r.turnos[0].ingresos_centavos).toBe(200000);
+  });
+
   it('KPI recargo_tarjeta_total suma solo recargos de tarjeta', () => {
     const { prod, caja } = crearProductoYCaja(db);
     ventaConfirmarHandler(db, makeTarjetaPayload(caja.id, prod.id, 2000, 5)); // recargo 5% = $100

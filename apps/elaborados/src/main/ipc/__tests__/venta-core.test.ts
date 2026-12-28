@@ -87,6 +87,9 @@ describe('confirmarVenta (core)', () => {
       total_centavos: 80000, subtotal_centavos: 80000, pagos: [{ medio_pago: 'efectivo', monto_centavos: 100000 }],
     }), { aplicarLineas: vi.fn() });
     expect(venta.vuelto_centavos).toBe(20000);
+    // ADR-166: a la caja entra el neto.
+    const mov = db.select().from(schema.movimiento_caja).where(eq(schema.movimiento_caja.referencia_id, venta.id)).all();
+    expect(mov.map((m) => m.monto_centavos)).toEqual([80000]);
   });
 
   it('rollback total (incluido el correlativo) si aplicarLineas lanza', () => {
