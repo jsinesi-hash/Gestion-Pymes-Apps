@@ -7,7 +7,7 @@ import {
 import { MINUTOS_DIA, revisarFranjas } from '../../common/horarios';
 import * as schema from '../db/schema';
 import { alta, cambio, creado, datos, exigirNombreLibre, existe, fecha, modificado, type Db } from './comun';
-import { turnosPendientes } from './turnos';
+import { cambiarJornada, turnosPendientes, type TurnoAfuera } from './turnos';
 
 const minutos = (v: unknown, campo: string) => int(v, campo, { min: 0, max: MINUTOS_DIA });
 
@@ -95,8 +95,10 @@ export function horarioListHandler(db: Db, payload: unknown) {
     .orderBy(asc(h.dia_semana), asc(h.desde_min)).all();
 }
 
+// Guardar un horario, una ausencia o un feriado devuelve los turnos por venir que dejan de entrar: no se tocan, se avisan.
+
 /** Reemplaza el horario completo. Las franjas que no cambian conservan su fila. */
-export function horarioGuardarHandler(db: Db, payload: unknown): void {
+export function horarioGuardarHandler(db: Db, payload: unknown, now = new Date()): { turnos_afuera: TurnoAfuera[] } {
   requireSession();
   const p = datos(payload);
   const empleado_id = vId(p['empleado_id'], 'empleado_id');
@@ -113,8 +115,7 @@ export function horarioGuardarHandler(db: Db, payload: unknown): void {
 
   const h = schema.empleado_horario;
   const clave = (f: { dia_semana: number; desde_min: number; hasta_min: number }) => `${f.dia_semana}-${f.desde_min}-${f.hasta_min}`;
-  const now = new Date();
-  db.transaction((tx) => {
+  const turnos_afuera = db.transaction((tx) => cambiarJornada(tx, now, () => {
     buscarEmpleado(tx, empleado_id);
     const vigentes = tx.select().from(h).where(and(eq(h.empleado_id, empleado_id), eq(h.activo, true))).all();
     const pedidas = new Set(franjas.map(clave));
@@ -125,7 +126,8 @@ export function horarioGuardarHandler(db: Db, payload: unknown): void {
     for (const f of franjas.filter((x) => !actuales.has(clave(x)))) {
       tx.insert(h).values({ id: generateId(), empleado_id, ...f, activo: true, ...alta(now) }).run();
     }
-  });
+  }));
+  return { turnos_afuera };
 }
 
 // ── Ausencias ────────────────────────────────────────────────────────────────
@@ -141,7 +143,7 @@ export function ausenciaListHandler(db: Db, payload: unknown) {
     .orderBy(desc(a.fecha_desde), asc(a.desde_min)).all();
 }
 
-export function ausenciaGuardarHandler(db: Db, payload: unknown): { id: string } {
+export function ausenciaGuardarHandler(db: Db, payload: unknown, now = new Date()): { id: string; turnos_afuera: TurnoAfuera[] } {
   const s = requireSession();
   const p = datos(payload);
   const empleado_id = vId(p['empleado_id'], 'empleado_id');
@@ -164,8 +166,7 @@ export function ausenciaGuardarHandler(db: Db, payload: unknown): { id: string }
   const a = schema.empleado_ausencia;
   const editada = optId(p['id'], 'id');
   const id = editada ?? generateId();
-  const now = new Date();
-  db.transaction((tx) => {
+  const turnos_afuera = db.transaction((tx) => cambiarJornada(tx, now, () => {
     buscarEmpleado(tx, empleado_id);
     if (editada) {
       const previa = existe(tx.select().from(a).where(and(eq(a.id, id), eq(a.empleado_id, empleado_id), eq(a.activo, true))).get());
@@ -173,8 +174,8 @@ export function ausenciaGuardarHandler(db: Db, payload: unknown): { id: string }
     } else {
       tx.insert(a).values({ id, empleado_id, ...valores, activo: true, ...creado(s.userId, now), ...alta(now) }).run();
     }
-  });
-  return { id };
+  }));
+  return { id, turnos_afuera };
 }
 
 export function ausenciaEliminarHandler(db: Db, payload: unknown): void {
@@ -195,7 +196,7 @@ export function feriadoListHandler(db: Db) {
     .where(eq(f.activo, true)).orderBy(asc(f.fecha)).all();
 }
 
-export function feriadoGuardarHandler(db: Db, payload: unknown): { id: string } {
+export function feriadoGuardarHandler(db: Db, payload: unknown, now = new Date()): { id: string; turnos_afuera: TurnoAfuera[] } {
   const s = requireSession();
   const p = datos(payload);
   const valores = {
@@ -206,8 +207,7 @@ export function feriadoGuardarHandler(db: Db, payload: unknown): { id: string } 
   const f = schema.feriado;
   const editado = optId(p['id'], 'id');
   const id = editado ?? generateId();
-  const now = new Date();
-  db.transaction((tx) => {
+  const turnos_afuera = db.transaction((tx) => cambiarJornada(tx, now, () => {
     if (tx.select().from(f).where(and(eq(f.fecha, valores.fecha), eq(f.activo, true), ne(f.id, id))).get()) {
       throw new Error('FERIADO_REPETIDO');
     }
@@ -217,8 +217,8 @@ export function feriadoGuardarHandler(db: Db, payload: unknown): { id: string } 
     } else {
       tx.insert(f).values({ id, ...valores, activo: true, ...creado(s.userId, now), ...alta(now) }).run();
     }
-  });
-  return { id };
+  }));
+  return { id, turnos_afuera };
 }
 
 export function feriadoEliminarHandler(db: Db, payload: unknown): void {

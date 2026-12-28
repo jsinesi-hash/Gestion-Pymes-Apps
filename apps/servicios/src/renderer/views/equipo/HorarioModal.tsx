@@ -3,6 +3,7 @@ import { bridge, Modal, traducirError, useToast } from '@core/ui';
 import { DIAS, DIAS_SEMANA, horaAMinutos, minutosAHora, revisarFranjas } from '../../../common/horarios';
 import { useCarga } from '../../hooks/useCarga';
 import { listarHorario, type Empleado } from './api';
+import { AvisoTurnos, type TurnoAfuera } from './AvisoTurnos';
 
 /** Lo que se está tipeando: horas como texto, porque el campo pasa por valores incompletos. */
 type Fila = { clave: number; dia: number; desde: string; hasta: string };
@@ -15,6 +16,7 @@ export function HorarioModal({ empleado, onClose }: Readonly<{ empleado: Emplead
   const [filas, setFilas] = useState<Fila[]>([]);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [afuera, setAfuera] = useState<TurnoAfuera[]>([]);
 
   useEffect(() => {
     if (datos) setFilas(datos.map((f) => fila(f.dia_semana, minutosAHora(f.desde_min), minutosAHora(f.hasta_min))));
@@ -30,7 +32,7 @@ export function HorarioModal({ empleado, onClose }: Readonly<{ empleado: Emplead
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    setError(null); setAfuera([]);
     const franjas = filas.map((f) => ({ dia_semana: f.dia, desde_min: horaAMinutos(f.desde), hasta_min: horaAMinutos(f.hasta) }));
     const incompleta = franjas.find((f) => f.desde_min == null || f.hasta_min == null);
     if (incompleta) { setError(`Completá las horas del ${DIAS[incompleta.dia_semana]!.toLowerCase()}.`); return; }
@@ -39,9 +41,11 @@ export function HorarioModal({ empleado, onClose }: Readonly<{ empleado: Emplead
     if (problema) { setError(traducirError(new Error(`${problema.codigo}:${problema.dia_semana}`)).mensaje); return; }
     setGuardando(true);
     try {
-      await bridge().empleado.guardarHorario({ empleado_id: empleado.id, franjas: completas });
+      const { turnos_afuera } = await bridge().empleado.guardarHorario({ empleado_id: empleado.id, franjas: completas });
       toast.success('Horario guardado');
-      onClose();
+      if (turnos_afuera.length === 0) { onClose(); return; }
+      setAfuera(turnos_afuera);
+      setGuardando(false);
     } catch (err) {
       setError(traducirError(err).mensaje);
       setGuardando(false);
@@ -68,12 +72,13 @@ export function HorarioModal({ empleado, onClose }: Readonly<{ empleado: Emplead
             <button type="button" className="btn-secondary btn-sm" onClick={() => agregar(dia)}>+ Franja</button>
           </div>
         ))}
+        <AvisoTurnos turnos={afuera} />
         {(error ?? errorCarga) && <div className="alert-danger" role="alert">{error ?? errorCarga}</div>}
       </div>
       <div className="modal-footer">
         <button type="button" className="btn-secondary" onClick={copiarLunes} disabled={guardando || delDia(1).length === 0}>Copiar el lunes hasta el viernes</button>
         <div className="ml-auto" />
-        <button type="button" className="btn-secondary" onClick={onClose} disabled={guardando}>Cancelar</button>
+        <button type="button" className="btn-secondary" onClick={onClose} disabled={guardando}>{afuera.length > 0 ? 'Cerrar' : 'Cancelar'}</button>
         <button type="submit" className="btn-primary" disabled={!datos || guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
       </div>
     </Modal>

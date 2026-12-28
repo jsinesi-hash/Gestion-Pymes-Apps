@@ -6,6 +6,7 @@ export const COMANDOS_ACCION: Comando[] = [
 ];
 
 export const COMANDOS_NAV: Comando[] = [
+  { label: 'Agenda', to: '/agenda', permiso: 'turno.gestionar' },
   { label: 'Caja', to: '/caja', permiso: 'caja.operar' },
   { label: 'Clientes', to: '/clientes', permiso: 'ctacte.cobrar' },
   { label: 'Cuentas corrientes', to: '/credito', permiso: 'ctacte.cobrar' },

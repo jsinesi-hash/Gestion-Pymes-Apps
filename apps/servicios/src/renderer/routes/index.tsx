@@ -18,6 +18,7 @@ import {
   ConfigSmtp,
   ErrorDeRuta,
 } from '@core/ui';
+import { AgendaView } from '../views/agenda/AgendaView';
 import { EmpleadosView } from '../views/equipo/EmpleadosView';
 import { FeriadosView } from '../views/equipo/FeriadosView';
 import { RecursosView } from '../views/equipo/RecursosView';
@@ -41,6 +42,7 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <InicioRedirect /> },
+      { path: 'agenda', element: <AgendaView /> },
       { path: 'caja', element: <CajaView /> },
       { path: 'caja/cerrar', element: <CajaCierreView /> },
       { path: 'clientes', element: <ClientesListado /> },

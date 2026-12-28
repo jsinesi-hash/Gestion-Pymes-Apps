@@ -3,6 +3,7 @@ import { bridge, Modal, traducirError, useToast } from '@core/ui';
 import { fechaCorta, horaAMinutos, minutosAHora } from '../../../common/horarios';
 import { useCarga } from '../../hooks/useCarga';
 import { listarAusencias, TIPOS_AUSENCIA, type Ausencia, type Empleado } from './api';
+import { AvisoTurnos, type TurnoAfuera } from './AvisoTurnos';
 
 const VACIA = { id: null as string | null, desde: '', hasta: '', porHoras: false, horaDesde: '', horaHasta: '', tipo: 'franco' as Ausencia['tipo'], nota: '' };
 
@@ -17,13 +18,14 @@ export function AusenciasModal({ empleado, onClose }: Readonly<{ empleado: Emple
   const [f, setF] = useState(VACIA);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [afuera, setAfuera] = useState<TurnoAfuera[]>([]);
   const poner = (parte: Partial<typeof VACIA>) => setF((v) => ({ ...v, ...parte }));
   const incompleta = !f.desde || (f.porHoras ? !f.horaDesde || !f.horaHasta : !f.hasta);
 
-  async function ejecutar(accion: () => Promise<unknown>, aviso: string) {
-    setOcupado(true); setError(null);
+  async function ejecutar(accion: () => Promise<{ turnos_afuera: TurnoAfuera[] } | void>, aviso: string) {
+    setOcupado(true); setError(null); setAfuera([]);
     try {
-      await accion();
+      setAfuera((await accion())?.turnos_afuera ?? []);
       toast.success(aviso);
       setF(VACIA);
       await recargar();
@@ -100,6 +102,7 @@ export function AusenciasModal({ empleado, onClose }: Readonly<{ empleado: Emple
           <button type="submit" className="btn-primary" disabled={incompleta || ocupado}>{f.id ? 'Guardar cambios' : 'Agregar ausencia'}</button>
           {f.id && <button type="button" className="btn-secondary" onClick={() => setF(VACIA)}>No editar</button>}
         </div>
+        <AvisoTurnos turnos={afuera} />
         {(error ?? errorCarga) && <div className="alert-danger" role="alert">{error ?? errorCarga}</div>}
         <div className="table-wrap">
           <table>

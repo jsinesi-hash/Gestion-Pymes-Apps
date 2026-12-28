@@ -1,9 +1,9 @@
 import { and, asc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import type { IpcMain } from 'electron';
 import { generateId, nombreCompletoCliente } from '@ferreteria/shared';
-import { arr, id as vId, int, oneOf, optId, optStr, requirePermission, requireSession } from '@core/main';
+import { ValidationError, arr, clienteUpsertHandler, id as vId, int, oneOf, optId, optStr, requirePermission, requireSession, str } from '@core/main';
 import { buscarConflictos, finDe, huecosLibres, ocupacionDe, ubicar, type Intervalo, type Jornada, type Pedido } from '../../common/disponibilidad';
-import { MINUTOS_DIA, diaSemana, fechaDe } from '../../common/horarios';
+import { MINUTOS_DIA, diaSemana, fechaDe, sumarDias } from '../../common/horarios';
 import { condicionesServicio, duracionTotal, type Tramo } from '../../common/servicios';
 import { ESTADOS_TURNO, SIGUIENTES, esEditable, liberaAgenda, type EstadoTurno } from '../../common/turnos';
 import * as schema from '../db/schema';
@@ -234,13 +234,19 @@ export function turnoHuecosHandler(db: Db, payload: unknown, ahora = new Date())
   return huecosLibres(armarLineas(db, pedidas, turno_id ? lineasDe(db, turno_id) : []), jornadaDe(db, dia, turno_id), desde);
 }
 
-/** Los turnos de un rango de fechas. Sin `turno.ver_todos`, solo los propios y sin los servicios que hace otro. */
-export function turnoListHandler(db: Db, payload: unknown) {
-  requireSession();
+function rango(payload: unknown): { desde: string; hasta: string } {
   const p = datos(payload);
   const desde = fecha(p['desde'], 'desde');
   const hasta = fecha(p['hasta'], 'hasta');
   if (hasta < desde) throw new Error('RANGO_FECHAS_INVERTIDO');
+  return { desde, hasta };
+}
+
+/** Los turnos de un rango de fechas. Sin `turno.ver_todos`, solo los propios y sin los servicios que hace otro. */
+export function turnoListHandler(db: Db, payload: unknown) {
+  requireSession();
+  const { desde, hasta } = rango(payload);
+  const p = datos(payload);
   const propio = soloDe(db);
   const empleado_id = propio ?? optId(p['empleado_id'], 'empleado_id') ?? null;
 
@@ -250,6 +256,9 @@ export function turnoListHandler(db: Db, payload: unknown) {
     (x) => x.linea.turno_id,
     (x) => x.linea,
   );
+  const e = schema.empleado;
+  const empleados = new Map(db.select().from(e).all().map((x) => [x.id, x]));
+  const recursos = new Map(db.select().from(schema.recurso).all().map((x) => [x.id, x.nombre]));
   const c = schema.cliente;
   return db.select({ turno: t, nombre: c.nombre, apellido: c.apellido, telefono: c.telefono }).from(t).innerJoin(c, eq(c.id, t.cliente_id))
     .where(enRango).orderBy(asc(t.fecha), asc(t.inicio_min)).all()
@@ -262,6 +271,9 @@ export function turnoListHandler(db: Db, payload: unknown) {
         estado: turno.estado, origen: turno.origen, cobrado: turno.venta_id != null,
         observaciones: turno.observaciones, motivo_cancelacion: turno.motivo_cancelacion,
         servicios: visibles.map((l) => ({
+          empleado_nombre: `${empleados.get(l.empleado_id)!.nombre} ${empleados.get(l.empleado_id)!.apellido}`,
+          empleado_color: empleados.get(l.empleado_id)!.color,
+          recurso_nombre: l.recurso_id ? recursos.get(l.recurso_id) ?? null : null,
           id: l.id, servicio_id: l.servicio_id, descripcion: l.descripcion, empleado_id: l.empleado_id, recurso_id: l.recurso_id,
           inicio_min: l.inicio_min, duracion_min: duracionTotal(l.tramos), precio_centavos: l.precio_centavos, tramos: l.tramos,
         })),
@@ -298,6 +310,56 @@ export function turnoOpcionesHandler(db: Db) {
   };
 }
 
+const MAX_DIAS = 31;
+
+/** Horarios, ausencias y feriados de cada día, para pintar la agenda. No dice por qué falta alguien. */
+export function turnoJornadaHandler(db: Db, payload: unknown) {
+  requireSession();
+  const { desde, hasta } = rango(payload);
+  if (hasta > sumarDias(desde, MAX_DIAS - 1)) throw new ValidationError('hasta', `MAX:${MAX_DIAS} días`);
+  const propio = soloDe(db);
+  const e = schema.empleado;
+  const f = schema.feriado;
+  const ids = db.select({ id: e.id }).from(e).all().map((x) => x.id).filter((x) => propio === null || x === propio);
+  const feriados = new Map(db.select().from(f).where(and(gte(f.fecha, desde), lte(f.fecha, hasta), eq(f.activo, true))).all().map((x) => [x.fecha, x]));
+  const dias = [];
+  for (let dia = desde; dia <= hasta; dia = sumarDias(dia, 1)) {
+    const { franjas, ausencias } = jornadaDe(db, dia, null);
+    const feriado = feriados.get(dia);
+    dias.push({
+      fecha: dia,
+      feriado: feriado ? { descripcion: feriado.descripcion, atiende: feriado.atiende } : null,
+      empleados: Object.fromEntries(ids.map((id) => [id, { franjas: franjas.get(id) ?? [], ausencias: ausencias.get(id) ?? [] }])),
+    });
+  }
+  return dias;
+}
+
+// ── Clientes para dar un turno ───────────────────────────────────────────────
+// Canales propios: el profesional da turnos y no tiene acceso a la pantalla de clientes.
+
+/** Nombre y teléfono. Sin `turno.ver_todos`, del teléfono llega el final: alcanza para distinguir homónimos. */
+export function turnoClientesHandler(db: Db) {
+  const { permisos } = requireSession();
+  const entero = permisos.has('turno.ver_todos');
+  const c = schema.cliente;
+  return db.select({ id: c.id, nombre: c.nombre, apellido: c.apellido, telefono: c.telefono }).from(c)
+    .where(eq(c.activo, true)).orderBy(asc(c.nombre), asc(c.apellido)).all()
+    .map((x) => ({ id: x.id, nombre: nombreCompletoCliente(x), telefono: x.telefono && !entero ? `…${x.telefono.replace(/\D/g, '').slice(-4)}` : x.telefono }));
+}
+
+export function turnoClienteNuevoHandler(db: Db, payload: unknown): { id: string } {
+  requireSession();
+  const p = datos(payload);
+  return clienteUpsertHandler(db as never, {
+    nombre: str(p['nombre'], 'nombre', { max: 120 }), apellido: str(p['apellido'], 'apellido', { max: 120 }),
+    telefono: optStr(p['telefono'], 'telefono', 40) ?? '',
+    tipo_documento: 'DNI', numero_documento: '', condicion_fiscal: 'Consumidor Final',
+  });
+}
+
+// ── Turnos por venir ─────────────────────────────────────────────────────────
+
 const PENDIENTES: EstadoTurno[] = ['reservado', 'confirmado'];
 
 /** Cuántos turnos sin atender, de hoy en adelante, tiene un empleado o un recurso. */
@@ -309,11 +371,42 @@ export function turnosPendientes(db: Db, de: { empleado_id: string } | { recurso
   return new Set(filas.map((x) => x.id)).size;
 }
 
+export type TurnoAfuera = { fecha: string; inicio_min: number };
+
+/** Los turnos por venir que caen en un feriado, fuera de horario o en una ausencia. No mira choques entre turnos. */
+function turnosAfuera(db: Db, ahora: Date): Map<string, TurnoAfuera> {
+  const pendientes = agrupar(
+    db.select({ linea: ts, turno: t }).from(ts).innerJoin(t, eq(t.id, ts.turno_id))
+      .where(and(eq(ts.activo, true), inArray(t.estado, PENDIENTES), gte(t.fecha, fechaDe(ahora)))).orderBy(asc(t.fecha), asc(t.inicio_min)).all(),
+    (x) => x.turno.id, (x) => x,
+  );
+  const jornadas = new Map<string, Jornada>();
+  const afuera = new Map<string, TurnoAfuera>();
+  for (const [id, filas] of pendientes) {
+    const { fecha: dia, inicio_min } = filas[0]!.turno;
+    let jornada = jornadas.get(dia);
+    if (!jornada) jornadas.set(dia, (jornada = { ...jornadaDe(db, dia, null), ocupaciones: [] }));
+    const motivos = buscarConflictos(filas.map((x) => x.linea), jornada).map((c) => c.motivo);
+    if (motivos.some((m) => m === 'feriado' || m === 'fuera_de_horario' || m === 'ausente')) afuera.set(id, { fecha: dia, inicio_min });
+  }
+  return afuera;
+}
+
+/** Hace un cambio de horarios, ausencias o feriados y devuelve los turnos que por eso dejan de entrar. */
+export function cambiarJornada(db: Db, ahora: Date, hacer: () => void): TurnoAfuera[] {
+  const antes = turnosAfuera(db, ahora);
+  hacer();
+  return [...turnosAfuera(db, ahora)].filter(([id]) => !antes.has(id)).map(([, x]) => x);
+}
+
 export function registerTurnoHandlers(ipcMain: IpcMain, db: Db): void {
   const guard = requirePermission('turno.gestionar');
   const canales: Record<string, (db: Db, payload: unknown) => unknown> = {
     'turno:list': turnoListHandler,
     'turno:opciones': turnoOpcionesHandler,
+    'turno:jornada': turnoJornadaHandler,
+    'turno:clientes': turnoClientesHandler,
+    'turno:clienteNuevo': turnoClienteNuevoHandler,
     'turno:huecos': (d, p) => turnoHuecosHandler(d, p),
     'turno:guardar': turnoGuardarHandler,
     'turno:estado': turnoEstadoHandler,

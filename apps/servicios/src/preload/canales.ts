@@ -41,6 +41,9 @@ export function canalesServicios(invoke: Invoke) {
     turno: {
       list: (p: { desde: string; hasta: string; empleado_id?: string }) => invoke('turno:list', p),
       opciones: () => invoke('turno:opciones'),
+      jornada: (p: { desde: string; hasta: string }) => invoke('turno:jornada', p),
+      clientes: () => invoke('turno:clientes'),
+      clienteNuevo: (p: { nombre: string; apellido: string; telefono: string }) => invoke('turno:clienteNuevo', p),
       huecos: (p: unknown) => invoke('turno:huecos', p),
       guardar: (p: unknown) => invoke('turno:guardar', p),
       estado: (p: { id: string; estado: string; motivo?: string }) => invoke('turno:estado', p),

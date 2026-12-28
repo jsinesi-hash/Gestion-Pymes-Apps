@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR4 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR5 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5719,6 +5719,17 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Pendiente para el PR5:** cargar una ausencia, un feriado o un horario nuevo no avisa si ya había turnos en esos días.
 
 **Verificación (PR4).** En la app, sobre la base del PR3: se actualizó sola, con su copia previa. No hay pantalla, así que los canales se llamaron desde la consola de la app: huecos que respetan el horario cortado y las vacaciones, reserva, superposición rechazada y después confirmada, estados y cancelación. Por pantalla: la baja de un empleado con un turno por venir se rechaza con su motivo. Una PROFESIONAL recibe solo su agenda. **Sin probar:** la app empaquetada.
+
+**Implementación (PR5, 2026-12-28): agenda.**
+- **Es la pantalla de inicio de todos.** El núcleo manda ahí mientras no se active el inicio personalizable; a quien no tiene `turno.gestionar`, la agenda lo deriva a «Mi cuenta».
+- **Grilla propia en CSS, sin dependencia.** Cada bloque es un servicio, no un turno: un turno con dos empleados aparece en las dos columnas. Los que se pisan comparten el ancho y las esperas van rayadas.
+- **Arrastrar un servicio corre todo el turno** (van encadenados) y solo cambia de empleado el que se arrastró. El arrastre y el click en un hueco son atajos de mouse: todo se puede hacer con el formulario.
+- **Un cobrado, un terminado o uno con servicios de otro que no se ven** no se arrastra ni se edita.
+- **Clientes por canal propio:** el PROFESIONAL no tiene `ctacte.cobrar`, así que no podía elegir ni crear un cliente. `turno:clientes` da nombre y teléfono (sin `turno.ver_todos`, solo las últimas cuatro cifras) y `turno:clienteNuevo` crea con nombre, apellido y teléfono.
+- **`turno:jornada` no dice por qué falta alguien:** una licencia es un dato que la recepción no necesita.
+- **Cambios de horario, ausencia o feriado:** se guardan igual y devuelven `turnos_afuera`, los turnos por venir que recién entonces dejan de entrar. No se tocan: los mueve o cancela una persona.
+
+**Verificación (PR5).** En la app, navegando: reservar desde un hueco con un cliente nuevo, mover a otro empleado, superponer con confirmación, editar, confirmar, cancelar con motivo, vista de semana y aviso al cargar una ausencia sobre un turno. Una PROFESIONAL entra directo a su agenda. El arrastre se probó con eventos simulados sobre la pantalla real, no con el mouse. **Sin probar:** la app empaquetada.
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
 

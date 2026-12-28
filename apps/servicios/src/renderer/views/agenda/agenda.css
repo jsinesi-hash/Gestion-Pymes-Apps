@@ -1,0 +1,33 @@
+.agenda .toolbar { flex-wrap: wrap; }
+.agenda { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.agenda-marco { overflow: auto; flex: 1; min-height: 320px; border-top: 1px solid var(--line); }
+.agenda-grilla { display: grid; min-width: max-content; }
+.agenda-cabeza { position: sticky; top: 0; z-index: 4; background: var(--surface); border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 8px; text-align: center; font-weight: 600; }
+.agenda-cabeza small { display: block; font-weight: 400; color: var(--ink-2); }
+.agenda-cabeza .punto { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.agenda-esquina { left: 0; z-index: 5; border-left: 0; }
+.agenda-horas { position: sticky; left: 0; z-index: 3; background: var(--surface); }
+.agenda-horas span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.agenda-horas span:first-child { transform: none; }
+/* Lo rayado es lo cerrado; las franjas de atención van arriba, lisas. */
+.agenda-columna { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--line) 6px 7px); cursor: pointer; }
+.agenda-abierto { position: absolute; left: 0; right: 0; background: var(--surface); pointer-events: none; }
+.agenda-ausente { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--line) 6px 7px); color: var(--ink-2); font-size: 12px; padding: 4px 8px; pointer-events: none; }
+.agenda-rayas { position: absolute; inset: 0; pointer-events: none; opacity: .7; }
+.agenda-ahora { position: absolute; left: 0; right: 0; border-top: 2px solid var(--danger); z-index: 2; pointer-events: none; }
+.agenda-destino { position: absolute; left: 2px; right: 2px; border: 2px dashed var(--accent); border-radius: 6px; z-index: 3; pointer-events: none; font-size: 12px; padding: 2px 6px; color: var(--ink); }
+.agenda-turno { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; position: absolute; z-index: 1; overflow: hidden; text-align: left; font: inherit; font-size: 12px; line-height: 1.3; color: var(--ink); padding: 3px 6px 3px 8px; border: 1px solid var(--color-turno); border-left-width: 5px; border-radius: 6px; background: color-mix(in srgb, var(--color-turno) 18%, var(--surface)); cursor: pointer; }
+.agenda-turno[draggable="true"] { cursor: grab; }
+.agenda-turno:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.agenda-turno strong, .agenda-turno span { flex-shrink: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agenda-turno.es-reservado { border-style: dashed; border-left-style: solid; }
+.agenda-turno.es-en_atencion { background: color-mix(in srgb, var(--color-turno) 38%, var(--surface)); }
+.agenda-turno.es-finalizado { background: var(--surface-2); color: var(--ink-2); }
+.agenda-turno.es-cancelado, .agenda-turno.es-ausente { background: var(--surface); color: var(--ink-2); text-decoration: line-through; }
+.agenda-turno .espera { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(135deg, transparent 0 4px, var(--color-turno) 4px 5px); opacity: .3; }
+.turno-huecos { display: flex; flex-wrap: wrap; gap: 6px; max-height: 134px; overflow: auto; flex-shrink: 0; }
+.turno-huecos button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: #1C1A17; }
+.turno-linea { display: grid; grid-template-columns: 2fr 1.4fr 1.2fr auto; gap: 8px; align-items: center; padding: 4px 0; }
+.turno-clientes { border: 1px solid var(--line); border-radius: 8px; margin-top: 4px; max-height: 190px; overflow: auto; }
+.turno-clientes button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.turno-clientes button:hover, .turno-clientes button:focus-visible { background: var(--surface-2); }

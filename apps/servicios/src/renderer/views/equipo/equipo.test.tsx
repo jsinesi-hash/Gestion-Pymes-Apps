@@ -25,6 +25,8 @@ beforeEach(() => {
   ]);
   empleado.horario.mockResolvedValue([{ dia_semana: 1, desde_min: 540, hasta_min: 780 }]);
   empleado.ausencias.mockResolvedValue([]);
+  empleado.guardarHorario.mockResolvedValue({ turnos_afuera: [] });
+  empleado.guardarAusencia.mockResolvedValue({ id: 'a1', turnos_afuera: [] });
   feriado.list.mockResolvedValue([]);
   recurso.list.mockResolvedValue([]);
 });
@@ -135,5 +137,29 @@ describe('feriados y recursos', () => {
     recurso.list.mockRejectedValue(new Error('FORBIDDEN:empleado.gestionar'));
     render(<RecursosView />);
     expect(await screen.findByRole('alert')).toHaveTextContent('No tenés permiso');
+  });
+});
+
+describe('turnos que quedan afuera', () => {
+  it('un horario nuevo avisa cuáles y deja el modal abierto', async () => {
+    empleado.guardarHorario.mockResolvedValue({ turnos_afuera: [{ fecha: '2027-01-05', inicio_min: 600 }] });
+    render(<EmpleadosView />);
+    clic('Horario', within((await screen.findByText(/Ana Ruiz/)).closest('tr')!));
+    await screen.findByRole('group', { name: 'Lunes' });
+    clic('Guardar');
+    expect(await screen.findByRole('alert')).toHaveTextContent('un turno ya dado quedó afuera: 05/01/2027 10:00');
+    clic(/^Cerrar$/, within(screen.getByRole('dialog').querySelector('.modal-footer') as HTMLElement));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('un feriado nuevo también', async () => {
+    feriado.guardar.mockResolvedValue({ id: 'f1', turnos_afuera: [{ fecha: '2027-01-05', inicio_min: 600 }, { fecha: '2027-01-05', inicio_min: 660 }] });
+    render(<FeriadosView />);
+    await screen.findByText('Sin feriados cargados');
+    clic('+ Nuevo feriado');
+    poner(screen.getByLabelText('Fecha *'), '2027-01-05');
+    poner(screen.getByLabelText('Motivo *'), 'Local cerrado');
+    clic('Guardar');
+    expect(await screen.findByRole('alert')).toHaveTextContent('2 turnos ya dados quedaron afuera');
   });
 });

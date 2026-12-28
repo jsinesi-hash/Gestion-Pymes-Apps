@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { CONSUMIDOR_FINAL_ID, sembrarImpuestosBase, setSession, usuarioCreateHandler } from '@core/main';
+import { clienteUpsertHandler, CONSUMIDOR_FINAL_ID, sembrarImpuestosBase, setSession, usuarioCreateHandler } from '@core/main';
 import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
 import { empleadoGuardarServiciosHandler, impuestosServicioHandler, servicioActivarHandler, servicioGuardarHandler } from '../catalogo';
 import { ausenciaGuardarHandler, empleadoActivarHandler, empleadoGuardarHandler, feriadoGuardarHandler, horarioGuardarHandler, recursoActivarHandler, recursoGuardarHandler } from '../equipo';
-import { turnoEstadoHandler, turnoGuardarHandler, turnoHuecosHandler, turnoListHandler, turnoOpcionesHandler } from '../turnos';
+import { turnoClienteNuevoHandler, turnoClientesHandler, turnoEstadoHandler, turnoGuardarHandler, turnoHuecosHandler, turnoJornadaHandler, turnoListHandler, turnoOpcionesHandler } from '../turnos';
 
 type Db = ReturnType<typeof setupDb>;
 let db: Db;
@@ -313,4 +313,78 @@ describe('bajas con turnos por venir', () => {
     alta(h(10));
     empleadoActivarHandler(db, { id: ana, activo: false }, PASADO);
   });
+});
+
+describe('jornada para pintar la agenda', () => {
+  it('trae por día feriado, franjas y ausencias, sin decir el motivo de la ausencia', () => {
+    feriadoGuardarHandler(db, { fecha: '2027-03-09', descripcion: 'Aniversario', atiende: false });
+    ausenciaGuardarHandler(db, { empleado_id: ana, fecha_desde: LUNES, fecha_hasta: LUNES, desde_min: h(9), hasta_min: h(11), tipo: 'licencia', nota: 'Médico' });
+    const [lunes, martes] = turnoJornadaHandler(db, { desde: LUNES, hasta: '2027-03-09' });
+    expect(lunes).toEqual({
+      fecha: LUNES, feriado: null,
+      empleados: {
+        [ana]: { franjas: [{ desde_min: h(9), hasta_min: h(18) }], ausencias: [{ desde_min: h(9), hasta_min: h(11) }] },
+        [eva]: { franjas: [{ desde_min: h(9), hasta_min: h(18) }], ausencias: [] },
+      },
+    });
+    expect(martes!.feriado).toEqual({ descripcion: 'Aniversario', atiende: false });
+  });
+
+  it('sin «ver todos» trae solo la propia; un rango al revés o enorme se rechaza', () => {
+    expect(() => turnoJornadaHandler(db, { desde: '2027-03-09', hasta: LUNES })).toThrow('RANGO_FECHAS_INVERTIDO');
+    expect(() => turnoJornadaHandler(db, { desde: LUNES, hasta: '2030-03-09' })).toThrow('VALIDATION:hasta');
+    entrarComo(ana, 'turno.gestionar');
+    expect(Object.keys(turnoJornadaHandler(db, { desde: LUNES, hasta: LUNES })[0]!.empleados)).toEqual([ana]);
+  });
+});
+
+describe('clientes para dar un turno', () => {
+  it('alta rápida con nombre, apellido y teléfono', () => {
+    const { id } = turnoClienteNuevoHandler(db, { nombre: 'Luz', apellido: 'Paz', telefono: '3415551234' });
+    expect(turnoClientesHandler(db).find((c) => c.id === id)).toEqual({ id, nombre: 'Luz Paz', telefono: '3415551234' });
+    expect(() => turnoClienteNuevoHandler(db, { nombre: '', apellido: 'Paz' })).toThrow('VALIDATION:nombre');
+    alta(h(10), { cliente_id: id });
+  });
+
+  it('sin «ver todos» el teléfono llega recortado; un cliente de baja no aparece', () => {
+    const { id } = turnoClienteNuevoHandler(db, { nombre: 'Luz', apellido: 'Paz', telefono: '341 555 1 234' });
+    const baja = clienteUpsertHandler(db as never, { nombre: 'Zoe', apellido: 'Gil', tipo_documento: 'DNI', numero_documento: '', condicion_fiscal: 'Consumidor Final' }).id;
+    db.update(schema.cliente).set({ activo: false }).where(eq(schema.cliente.id, baja)).run();
+    entrarComo(ana, 'turno.gestionar');
+    const lista = turnoClientesHandler(db);
+    expect(lista.find((c) => c.id === id)!.telefono).toBe('…1234');
+    expect(lista.some((c) => c.id === baja)).toBe(false);
+  });
+});
+
+describe('turnos que quedan afuera al cambiar la jornada', () => {
+  const ANTES = new Date(2027, 2, 1, 8);
+  const ausencia = (cambio = {}) => ({ empleado_id: ana, fecha_desde: LUNES, fecha_hasta: LUNES, desde_min: null, hasta_min: null, tipo: 'franco', nota: '', ...cambio });
+
+  it('ausencia, feriado y horario informan solo los que recién dejan de entrar', () => {
+    alta(h(10));
+    alta(h(20), { confirmar_superposicion: true }); // Ya estaba fuera de horario: no es novedad.
+    const cancelado = alta(h(14));
+    turnoEstadoHandler(db, { id: cancelado, estado: 'cancelado' });
+    alta(h(10), { servicios: [{ servicio_id: limpieza, empleado_id: eva }] });
+
+    const a = ausenciaGuardarHandler(db, ausencia(), ANTES);
+    expect(a.turnos_afuera).toEqual([{ fecha: LUNES, inicio_min: h(10) }]);
+    expect(ausenciaGuardarHandler(db, ausencia({ id: a.id, nota: 'x' }), ANTES).turnos_afuera).toEqual([]);
+    expect(feriadoGuardarHandler(db, { fecha: LUNES, descripcion: 'F', atiende: true }, ANTES).turnos_afuera).toEqual([]);
+    expect(horarioGuardarHandler(db, { empleado_id: eva, franjas: [] }, ANTES).turnos_afuera).toEqual([{ fecha: LUNES, inicio_min: h(10) }]);
+  });
+
+  it('un feriado cerrado alcanza a todos; los días que pasaron no cuentan', () => {
+    alta(h(10));
+    alta(h(12), { servicios: [{ servicio_id: limpieza, empleado_id: eva }] });
+    const f = feriadoGuardarHandler(db, { fecha: LUNES, descripcion: 'F', atiende: false }, ANTES);
+    expect(f.turnos_afuera).toHaveLength(2);
+    expect(ausenciaGuardarHandler(db, ausencia(), new Date(2027, 2, 9)).turnos_afuera).toEqual([]);
+  });
+});
+
+it('el listado trae los nombres del empleado y del recurso', () => {
+  const id = alta(h(10), { servicios: [{ servicio_id: tintura, empleado_id: ana }] });
+  expect(ver(id).servicios[0]).toMatchObject({ empleado_nombre: 'Ana Ruiz', empleado_color: '#3366cc', recurso_nombre: 'Cabina 1' });
 });

@@ -17,3 +17,7 @@ export const SIGUIENTES: Readonly<Record<EstadoTurno, readonly EstadoTurno[]>> =
 export const liberaAgenda = (estado: EstadoTurno) => estado === 'cancelado' || estado === 'ausente';
 /** Un turno terminado ya no se mueve ni se edita. */
 export const esEditable = (estado: EstadoTurno) => SIGUIENTES[estado].length > 0;
+
+export const NOMBRE_ESTADO: Readonly<Record<EstadoTurno, string>> = {
+  reservado: 'Reservado', confirmado: 'Confirmado', en_atencion: 'En atención', finalizado: 'Finalizado', cancelado: 'Cancelado', ausente: 'No vino',
+};
