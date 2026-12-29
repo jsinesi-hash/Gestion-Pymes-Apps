@@ -31,8 +31,8 @@ beforeEach(() => {
 });
 afterEach(() => { delete (globalThis as any).appDePrueba; });
 
-async function abrir(carpeta: string) {
-  render(<ConfigBackupRestore />);
+async function abrir(carpeta: string, aviso?: string) {
+  render(<ConfigBackupRestore {...(aviso ? { aviso } : {})} />);
   await waitFor(() => expect(screen.getByLabelText('Carpeta destino')).toHaveValue(carpeta));
 }
 const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }));
@@ -42,6 +42,11 @@ describe('ConfigBackupRestore: aviso de carpeta sin guardar', () => {
   it('avisa cuando la carpeta que se ve es solo la propuesta', async () => {
     await abrir(PROPUESTA);
     expect(screen.getByText(AVISO)).toBeInTheDocument();
+  });
+
+  it('muestra lo que la app quiere dejar dicho', async () => {
+    await abrir(PROPUESTA, 'Llevan datos de salud.');
+    expect(screen.getByText('Llevan datos de salud.')).toBeInTheDocument();
   });
 
   it('no avisa cuando la carpeta ya está guardada', async () => {

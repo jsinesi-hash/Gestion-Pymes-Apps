@@ -21,7 +21,8 @@ function formatFecha(iso: string): string {
   } catch { return iso; }
 }
 
-export function ConfigBackupRestore() {
+/** `aviso`: algo que la app quiere dejar dicho sobre sus copias. */
+export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}) {
   const [backups, setBackups]           = useState<BackupListItem[]>([]);
   const [directorio, setDirectorio]     = useState('');
   // Lo que está en la base, no lo que muestra el campo: vacío = al cerrar la caja no hay copia.
@@ -167,6 +168,7 @@ export function ConfigBackupRestore() {
   return (
     <div style={{ maxWidth: 860 }}>
       <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>Backups</h2>
+      {aviso && <div className="alert-warn" role="note" style={{ marginBottom: 20 }}>{aviso}</div>}
 
       {/* F3 PR6 (análisis §3.8): con hub, la copia completa de los datos del negocio es la del hub. */}
       {distribuido && (

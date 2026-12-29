@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR10 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR11 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5793,6 +5793,16 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **A validar con un contador:** facturar todo al cobrar, aunque haya seña o el turno sea posterior, y el vencimiento el mismo día.
 
 **Verificación (PR10).** En la app, contra el simulador: factura B de un servicio y un producto, nota de débito, anulación con sus dos notas de crédito y listado de comprobantes. **Sin probar:** nada de esto se mandó a ARCA, ni siquiera a homologación, así que las reglas de las fechas son nuestra lectura del WSDL. Falta emitir ahí un concepto 2 y uno 3, incluido uno con turno futuro, antes de encenderla. Tampoco se probó en papel.
+
+**Implementación (PR11, 2026-12-29): ficha y recordatorios.**
+- **Ficha.** `ficha_cliente` guarda lo que hay que saber antes de atender (se sobrescribe, sin historial). Las evoluciones son un libro: corregir una agrega otra que la reemplaza y la anterior se sigue viendo. Cada apertura queda en `ficha_acceso`; quién la abrió lo ve solo quien administra usuarios.
+- **Quién entra.** `ficha.ver` y `ficha.editar`, para Supervisor y Profesional; el Operador no. El Profesional ve la ficha de clientes con algún turno suyo no cancelado ni ausente. Puede darse un turno a sí mismo y así entrar: queda registrado.
+- **Cambia el diseño:** no hay módulo `ficha_clinica_habilitada`; alcanza con los permisos, como en comisiones.
+- **Cambia el diseño:** se contaba con «la contraseña del backup, que ya existe» para proteger la ficha. No es así: la pantalla de backup nunca pide ni manda una contraseña, y la opción de certificados promete un cifrado que no hace. Hasta que se cifren, Servicios muestra un aviso fijo en esa pantalla.
+- **Recordatorios.** Por WhatsApp los manda una persona: el botón abre el chat con el texto armado y se registra «abierto», no «enviado». Por email salen solos las horas antes que diga el negocio, con hasta cinco intentos. Un corte justo al enviar puede repetir uno. La tabla `recordatorio` es de cada terminal y no sincroniza. Mover el turno habilita un recordatorio nuevo.
+- Apagado de fábrica. El texto y las horas se cambian en Sistema → Recordatorios.
+
+**Verificación (PR11).** En la app con datos aislados: cargar la ficha, corregir una evolución y ver la anterior, quién la abrió, la pantalla de recordatorios y el aviso de backup. Con la profesional: entra desde un turno suyo y se le niega la de otros; la recepción no ve la ficha. **Sin probar:** abrir WhatsApp de verdad (se comprobó el enlace por tests) y mandar un email real, porque no hay correo configurado. La ficha todavía no la vio la clienta.
 
 ---
 

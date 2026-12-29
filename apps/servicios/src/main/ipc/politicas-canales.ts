@@ -61,4 +61,16 @@ export const POLITICAS_CANALES_SERVICIOS: PoliticasCanales = {
   'turno:huecos': 'permiso:turno.gestionar',
   'turno:guardar': 'permiso:turno.gestionar',
   'turno:estado': 'permiso:turno.gestionar',
+  'turno:historial': 'permiso:turno.gestionar',
+
+  // Datos de salud: ningún otro canal los devuelve.
+  'ficha:get': 'permiso:ficha.ver',
+  'ficha:guardar': 'permiso:ficha.editar',
+  'ficha:evolucion': 'permiso:ficha.editar',
+  'ficha:empleados': 'permiso:ficha.editar',
+  'ficha:accesos': 'permiso:usuario.administrar',
+
+  'recordatorio:whatsapp': 'permiso:turno.gestionar',
+  'recordatorio:turno': 'permiso:turno.gestionar',
+  'recordatorio:ultimos': 'permiso:config.fiscal',
 };

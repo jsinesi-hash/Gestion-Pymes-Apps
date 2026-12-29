@@ -59,6 +59,8 @@ export const ETIQUETA_PERMISO: Record<string, string> = {
   'turno.ver_todos': 'Ver la agenda de todos los empleados',
   'comision.ver': 'Ver comisiones y propinas de los empleados',
   'comision.pagar': 'Pagar comisiones y entregar propinas',
+  'ficha.ver': 'Ver la ficha de los clientes',
+  'ficha.editar': 'Completar la ficha de los clientes',
 };
 
 /** Etiqueta legible de un código de permiso; si no está mapeado, cae al código tal cual. */

@@ -1,5 +1,5 @@
 import { bridge } from '../../bridge';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useEscapeAction } from '../../hooks/useEscapeAction';
 import { nombreCompletoCliente } from '@ferreteria/shared';
@@ -31,10 +31,12 @@ type Cliente = {
 };
 
 type Props = {
+  /** Lo que la app agrega al final de la pantalla. */
+  renderAbajo?: (clienteId: string) => ReactNode;
   cargarListasPrecio?: () => Promise<{ id: string; nombre: string }[]>;
 };
 
-export function ClienteDetalle({ cargarListasPrecio }: Readonly<Props>) {
+export function ClienteDetalle({ cargarListasPrecio, renderAbajo }: Readonly<Props>) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   // Escape hace lo mismo que el botón «Volver» de más abajo.
@@ -164,6 +166,7 @@ export function ClienteDetalle({ cargarListasPrecio }: Readonly<Props>) {
       </div>
 
       {cliente.habilita_cuenta_corriente && <CtaCteResumenCard clienteId={cliente.id} />}
+      {renderAbajo?.(cliente.id)}
     </div>
   );
 }

@@ -77,6 +77,19 @@ export function canalesServicios(invoke: Invoke) {
       huecos: (p: unknown) => invoke('turno:huecos', p),
       guardar: (p: unknown) => invoke('turno:guardar', p),
       estado: (p: { id: string; estado: string; motivo?: string; sena_destino?: string; caja_id?: string; medio?: string }) => invoke('turno:estado', p),
+      historial: (p: { cliente_id: string }) => invoke('turno:historial', p),
+    },
+    ficha: {
+      get: (p: { cliente_id: string }) => invoke('ficha:get', p),
+      guardar: (p: unknown) => invoke('ficha:guardar', p),
+      evolucion: (p: unknown) => invoke('ficha:evolucion', p),
+      empleados: () => invoke('ficha:empleados'),
+      accesos: (p: { cliente_id: string }) => invoke('ficha:accesos', p),
+    },
+    recordatorio: {
+      whatsapp: (p: { turno_id: string }) => invoke('recordatorio:whatsapp', p),
+      turno: (p: { turno_id: string }) => invoke('recordatorio:turno', p),
+      ultimos: () => invoke('recordatorio:ultimos'),
     },
   };
 }

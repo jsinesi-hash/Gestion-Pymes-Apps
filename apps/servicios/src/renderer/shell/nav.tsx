@@ -93,6 +93,7 @@ const NAV_SERVICIOS: NavGroup[] = [
       { label: 'Roles y permisos', to: '/config/roles-permisos', icon: SVG_CLIENTES, permiso: 'usuario.administrar' },
       { label: 'Backup/Restore', to: '/config/backup-restore', icon: SVG_BACKUP, permiso: 'backup.crear' },
       { label: 'Email / SMTP', to: '/config/smtp', icon: SVG_SISTEMA, permiso: 'config.fiscal' },
+      { label: 'Recordatorios', to: '/config/recordatorios', icon: SVG_AGENDA, permiso: 'config.fiscal' },
       { label: 'Facturación ARCA', to: '/config/facturacion', icon: SVG_SISTEMA, permiso: 'config.fiscal' },
     ],
   },
