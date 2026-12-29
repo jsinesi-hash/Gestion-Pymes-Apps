@@ -122,3 +122,40 @@ describe('CajaDashboard — columnas Cliente y Forma de pago', () => {
     expect(screen.getByText('Cuenta corriente')).toBeInTheDocument();
   });
 });
+
+describe('CajaDashboard — anulaciones (ADR-167)', () => {
+  const mov = (id: string, mas: object) => ({
+    id, tipo: 'egreso', motivo: 'ajuste', monto_centavos: 0, forma_pago: 'efectivo', referencia_tipo: 'manual', fecha: new Date('2026-07-14T10:00:00'), observaciones: null, ...mas,
+  });
+
+  async function conAnulada() {
+    vi.stubGlobal('ferreteria', {
+      venta: { listByCaja: vi.fn().mockResolvedValue([ventaMock, { ...ventaMock, id: 'v-2', numero_interno: 'V-C1-000002', total_centavos: 900000, estado: 'anulada' }]), get: mockVentaGet },
+      caja: {
+        listMovimientos: vi.fn().mockResolvedValue([
+          mov('m-1', { tipo: 'ingreso', motivo: 'venta', monto_centavos: 485000, referencia_tipo: 'venta' }),
+          mov('m-2', { tipo: 'ingreso', motivo: 'venta', monto_centavos: 900000, referencia_tipo: 'venta' }),
+          mov('m-3', { monto_centavos: 900000, referencia_tipo: 'anulacion_venta' }),
+          mov('m-4', { motivo: 'gasto', monto_centavos: 35000 }),
+          mov('m-5', { tipo: 'ingreso', motivo: 'cobro_cta_cte', monto_centavos: 20000, referencia_tipo: 'movimiento_cc' }),
+        ]),
+      },
+      catalogo: { print: { html: vi.fn() } },
+    });
+    renderDashboard();
+    await screen.findByRole('button', { name: 'V-C1-000001' });
+  }
+
+  it('«Total neto» resta el gasto y no la venta anulada', async () => {
+    await conAnulada();
+    expect(screen.getByText('Total Neto').parentElement).toHaveTextContent('$ 4.500,00');
+  });
+
+  it('«Otros movimientos» no lista la anulación', async () => {
+    await conAnulada();
+    const panel = screen.getByText('Otros movimientos (2)').closest<HTMLElement>('.panel')!;
+    expect(panel).toHaveTextContent('Gasto');
+    expect(panel).toHaveTextContent('Cobro Cta.Cte');
+    expect(panel).not.toHaveTextContent('Ajuste');
+  });
+});
