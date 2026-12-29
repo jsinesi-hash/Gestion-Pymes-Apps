@@ -68,7 +68,7 @@ export function ubicar(inicio_min: number, pedidos: readonly Pedido[], jornada: 
 }
 
 /** Une las franjas pegadas: 9 a 13 y 13 a 18 es atender de corrido. */
-function unirFranjas(franjas: readonly Intervalo[]): Intervalo[] {
+export function unirFranjas(franjas: readonly Intervalo[]): Intervalo[] {
   const unidas: Intervalo[] = [];
   for (const f of [...franjas].sort((a, b) => a.desde_min - b.desde_min)) {
     const ultima = unidas.at(-1);

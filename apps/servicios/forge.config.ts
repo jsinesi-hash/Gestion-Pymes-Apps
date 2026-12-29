@@ -1,9 +1,39 @@
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import type { ForgeConfig } from '@electron-forge/shared-types';
+import fs from 'node:fs';
+import path from 'node:path';
 
-// Alcanza para `pnpm dev`. El empaquetado e instalador se agregan con la versión 1.0.0 (ADR-163).
+const MODULOS = path.join(__dirname, '..', '..', 'node_modules');
+
+// Mismo armado que Elaborados (ADR-111), sin la entrada del hub: Servicios 1.0 es de una sola PC.
 const config: ForgeConfig = {
-  packagerConfig: { name: 'Gestión de Servicios', executableName: 'servicios' },
+  hooks: {
+    // electron-packager no sigue las junctions de pnpm: el módulo nativo y lo que usa se copian desde la raíz.
+    packageAfterCopy: async (_forgeConfig, buildPath, electronVersion, _platform, arch) => {
+      for (const pkg of ['better-sqlite3', 'bindings', 'file-uri-to-path']) {
+        const destino = path.join(buildPath, 'node_modules', pkg);
+        if (!fs.existsSync(destino)) fs.cpSync(path.join(MODULOS, pkg), destino, { recursive: true, dereference: true });
+      }
+      // Ya está compilado para Electron (`pnpm rebuild:electron`); la marca evita que forge intente compilarlo acá.
+      // Si fuera de otra versión, `pnpm smoke` falla.
+      const marca = path.join(buildPath, 'node_modules', 'better-sqlite3', 'build', 'Release', '.forge-meta');
+      if (fs.existsSync(path.dirname(marca)) && !fs.existsSync(marca)) {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const { getAbi } = require(require.resolve('node-abi', { paths: [path.join(MODULOS, '@electron', 'rebuild')] }));
+        fs.writeFileSync(marca, `${arch}--${getAbi(electronVersion, 'electron')}`);
+      }
+    },
+  },
+  packagerConfig: {
+    name: 'Gestión de Servicios',
+    executableName: 'servicios',
+    icon: path.join(__dirname, 'assets/icon'),
+    // startup.ts lo lee de resources/geo-cache. electron-builder no copia extraResources con --prepackaged.
+    extraResource: [path.join(__dirname, '..', '..', 'packages', 'core-main', 'geo-cache')],
+    // Ni el módulo nativo ni las migraciones se pueden leer comprimidos.
+    asar: { unpack: '**/*.node', unpackDir: '**/migrations' },
+  },
+  rebuildConfig: { extraModules: ['better-sqlite3'] },
   plugins: [
     new VitePlugin({
       build: [

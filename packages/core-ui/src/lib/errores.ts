@@ -315,6 +315,7 @@ const CODIGOS: Record<string, Formateador> = {
   EVOLUCION_YA_CORREGIDA: msg('Alguien ya la corrigió. Volvé a abrir la ficha.'),
   TURNO_SIN_RECORDATORIO: msg('Ese turno ya empezó o se canceló: no hace falta recordarlo.'),
   TELEFONO_SIN_CARACTERISTICA: msg('El teléfono del cliente no sirve para WhatsApp. Cargalo con la característica, por ejemplo 11 5555-0123.'),
+  PERIODO_LARGO: msg('Elegí un período de hasta un año.'),
   PAGO_SUPERA_SALDO: msg('Es más de lo que se le debe. Revisá el importe.'),
   TURNO_COBRADO: msg('Ese turno ya se cobró. Primero hay que anular la venta.'),
   TURNO_CERRADO: msg('Ese turno ya terminó o se canceló, y no se puede cambiar.'),

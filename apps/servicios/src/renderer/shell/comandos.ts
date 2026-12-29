@@ -18,4 +18,5 @@ export const COMANDOS_NAV: Comando[] = [
   { label: 'Recursos', to: '/equipo/recursos', permiso: 'empleado.gestionar' },
   { label: 'Feriados', to: '/equipo/feriados', permiso: 'empleado.gestionar' },
   { label: 'Comisiones y propinas', to: '/equipo/comisiones', permiso: 'comision.ver' },
+  { label: 'Reportes', to: '/reportes', permiso: 'dashboard.ver' },
 ];

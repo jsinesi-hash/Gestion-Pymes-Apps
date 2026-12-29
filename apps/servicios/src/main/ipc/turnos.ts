@@ -92,7 +92,7 @@ function armarLineas(db: Db, pedidas: readonly LineaPedida[], previas: readonly 
 
 // ── Cómo viene el día ────────────────────────────────────────────────────────
 
-function jornadaDe(db: Db, dia: string, sinTurno: string | null): Jornada {
+export function jornadaDe(db: Db, dia: string, sinTurno: string | null): Jornada {
   const eh = schema.empleado_horario;
   const ea = schema.empleado_ausencia;
   const f = schema.feriado;

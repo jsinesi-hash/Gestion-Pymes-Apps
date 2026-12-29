@@ -73,4 +73,7 @@ export const POLITICAS_CANALES_SERVICIOS: PoliticasCanales = {
   'recordatorio:whatsapp': 'permiso:turno.gestionar',
   'recordatorio:turno': 'permiso:turno.gestionar',
   'recordatorio:ultimos': 'permiso:config.fiscal',
+
+  'reporte:ingresos': 'permiso:dashboard.ver',
+  'reporte:agenda': 'permiso:dashboard.ver',
 };

@@ -44,6 +44,8 @@ cd apps/retail && node scripts/seed-geo.cjs   # provincias/localidades
 
 # Servicios en modo desarrollo (BD: %APPDATA%/servicios-client/servicios.db)
 pnpm dev:servicios
+pnpm seed:dev:servicios    # demo de estética, con la app CERRADA (DB_PATH para otra base)
+pnpm dist:servicios        # instalador; después `pnpm smoke` en apps/servicios (docs/RUNBOOK-servicios-release.md)
 
 # Seeds de Elaborados (ADR-099) — desde la raíz: pnpm seed:base:elaborados / pnpm seed:dev:elaborados — con la app CERRADA; BD: %APPDATA%/elaborados-client/elaborados.db (o DB_PATH)
 cd apps/elaborados && pnpm seed:base   # datos base del rubro: impuestos, Consumidor Final, categorías de venta, grupo Sabores
