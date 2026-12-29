@@ -1,16 +1,17 @@
-import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { IpcMain } from 'electron';
 import { generateId, nombreCompletoCliente, type LineaFiscal } from '@ferreteria/shared';
 import {
   ValidationError, anularVenta, arr, centavos, confirmarVenta, id as vId, leerPagos, leerSupervisor, num, oneOf, optId, optStr, requirePermission,
   requireSession, type VentaTx,
 } from '@core/main';
-import { liberaAgenda } from '../../common/turnos';
 import { calcularCuenta } from '../../common/venta';
 import * as schema from '../db/schema';
 import { agrupar, alta, cambio, datos, existe, modificado, type Db } from './comun';
 import { consumirInsumos, devolverVenta, juntar, sacarVendidos } from './consumo';
-import { anotar, exigirPropios, lineasDe, servicioDe, soloDe, turnoOpcionesHandler } from './turnos';
+import { aplicarSenas, cobrarPropinas, devolverPropinas, reponerSenas, repartirSenas, senasVigentes, sumar } from './dinero';
+import { importe, leerMedio } from './sena';
+import { anotar, exigirPropios, servicioDe, soloDe, turnoCobrable, turnoOpcionesHandler, type lineasDe } from './turnos';
 
 const t = schema.turno;
 const vl = schema.venta_linea;
@@ -18,16 +19,6 @@ const a = schema.articulo;
 const av = schema.articulo_venta;
 
 // ── Turno por cobrar ─────────────────────────────────────────────────────────
-
-/** El turno y sus servicios, si se puede cobrar. En cualquier estado, salvo cancelado o ausente. */
-function turnoCobrable(db: Db, id: string) {
-  const turno = existe(db.select().from(t).where(eq(t.id, id)).get());
-  const lineas = lineasDe(db, id);
-  exigirPropios(soloDe(db), lineas.map((l) => l.empleado_id));
-  if (turno.venta_id) throw new Error('TURNO_COBRADO');
-  if (liberaAgenda(turno.estado)) throw new Error('TURNO_NO_COBRABLE');
-  return { turno, lineas };
-}
 
 const nombreCliente = (db: Db, id: string) => nombreCompletoCliente(existe(db.select().from(schema.cliente).where(eq(schema.cliente.id, id)).get()));
 
@@ -37,8 +28,9 @@ export function ventaTurnoHandler(db: Db, payload: unknown) {
   const empleados = new Map(db.select().from(schema.empleado).all().map((e) => [e.id, `${e.nombre} ${e.apellido}`]));
   return {
     id: turno.id, cliente_id: turno.cliente_id, cliente_nombre: nombreCliente(db, turno.cliente_id), fecha: turno.fecha, inicio_min: turno.inicio_min,
+    sena_centavos: sumar(senasVigentes(db, turno.id)),
     servicios: lineas.map((l) => ({
-      turno_servicio_id: l.id, descripcion: l.descripcion, empleado_nombre: empleados.get(l.empleado_id)!, precio_centavos: l.precio_centavos,
+      turno_servicio_id: l.id, descripcion: l.descripcion, empleado_id: l.empleado_id, empleado_nombre: empleados.get(l.empleado_id)!, precio_centavos: l.precio_centavos,
     })),
   };
 }
@@ -72,6 +64,7 @@ export function ventaOpcionesHandler(db: Db) {
   const ts = schema.turno_servicio;
   const c = schema.cliente;
   const cc = schema.cuenta_corriente_cliente;
+  const s = schema.sena;
   // Los atendidos que siguen sin cobrar, de cualquier día.
   const atendidos = db.select({ turno: t, nombre: c.nombre, apellido: c.apellido }).from(t).innerJoin(c, eq(c.id, t.cliente_id))
     .where(and(isNull(t.venta_id), inArray(t.estado, ['en_atencion', 'finalizado']))).orderBy(desc(t.fecha), desc(t.inicio_min)).all();
@@ -83,6 +76,7 @@ export function ventaOpcionesHandler(db: Db) {
     empleados, servicios, ultimas: ultimasVentas(db),
     articulos: enVenta(db).map(({ impuesto_id: _, ...x }) => x).sort((x, y) => x.nombre.localeCompare(y.nombre, 'es')),
     con_cuenta_corriente: db.select({ id: cc.cliente_id }).from(cc).where(eq(cc.activo, true)).all().map((x) => x.id),
+    a_favor: db.select({ cliente_id: s.cliente_id, monto_centavos: sql<number>`sum(${s.monto_centavos})` }).from(s).where(eq(s.estado, 'a_favor')).groupBy(s.cliente_id).all(),
     por_cobrar: atendidos.filter(({ turno }) => (hacen.get(turno.id) ?? []).every((e) => e === propio))
       .map(({ turno, ...cliente }) => ({ id: turno.id, cliente_nombre: nombreCompletoCliente(cliente), fecha: turno.fecha, inicio_min: turno.inicio_min })),
   };
@@ -160,6 +154,16 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
   const cuenta = calcularCuenta(lineas, descuento_global);
   // La pantalla cobró sobre otro total: cambió un precio desde que se abrió.
   if (centavos(p['total_centavos'], 'total_centavos') !== cuenta.total_centavos) throw new Error('TOTAL_CAMBIO');
+  const senas = repartirSenas(db, turno_id ?? null, p['usar_a_favor'] === true ? cliente_id : null, cuenta.total_centavos);
+  const sena_centavos = senas.reduce((suma, x) => suma + x.usa, 0);
+  if (centavos(p['sena_centavos'] ?? 0, 'sena_centavos') !== sena_centavos) throw new Error('SENA_CAMBIO');
+  const propinas = arr(p['propinas'] ?? [], 'propinas', (v) => {
+    const x = datos(v);
+    const empleado_id = vId(x['empleado_id'], 'empleado_id');
+    existe(db.select().from(schema.empleado).where(eq(schema.empleado.id, empleado_id)).get());
+    return { empleado_id, monto_centavos: importe(x['monto_centavos'], 'monto_centavos'), medio: leerMedio(x['medio'], 'medio') };
+  });
+  const caja_id = vId(p['caja_id'], 'caja_id');
   const impuestos = new Map(db.select().from(schema.impuesto).all().map((i) => [i.id, i]));
   const iva = lineas.reduce((suma, l, i) => {
     const { alicuota } = impuestos.get(l.impuesto_id)!;
@@ -170,9 +174,9 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
 
   let sin_stock: string[] = [];
   const { venta } = confirmarVenta(db, {
-    caja_id: vId(p['caja_id'], 'caja_id'), cliente_id, descuento_global, importe_iva_centavos: Math.round(iva),
+    caja_id, cliente_id, descuento_global, importe_iva_centavos: Math.round(iva),
     subtotal_centavos: cuenta.subtotal_centavos, total_centavos: cuenta.total_centavos, ajuste_redondeo_centavos: cuenta.ajuste_redondeo_centavos,
-    pagos: leerPagos(p['pagos']), ...(supervisor && { supervisor_credenciales: supervisor }),
+    pagos: [...leerPagos(p['pagos']), ...(sena_centavos > 0 ? [{ medio_pago: 'anticipo' as const, monto_centavos: sena_centavos }] : [])], ...(supervisor && { supervisor_credenciales: supervisor }),
   }, {
     validarPrevio: () => exigirStock(db, vendidos),
     aplicarLineas: (rawTx: VentaTx, { ventaId, now, userId }) => {
@@ -189,6 +193,8 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
       sacarVendidos(tx, vendidos, origen, { userId, now });
       // Los del turno se descuentan al finalizarlo. Lo vendido sin turno no pasa por ahí.
       sin_stock = consumirInsumos(tx, lineas.flatMap((l) => (l.servicio_id && !l.turno_servicio_id ? [l.servicio_id] : [])), origen, { userId, now });
+      aplicarSenas(tx, senas, ventaId, { userId, now });
+      cobrarPropinas(tx, ventaId, caja_id, propinas, { userId, now });
       if (cobrado) {
         tx.update(t).set({ venta_id: ventaId, ...modificado(userId, now), ...cambio(cobrado.turno.version, now) }).where(eq(t.id, cobrado.turno.id)).run();
         anotar(tx, cobrado.turno.id, 'cobro', null, { venta_id: ventaId, total_centavos: cuenta.total_centavos }, userId, now);
@@ -208,7 +214,10 @@ export function ventaAnularHandler(db: Db, payload: unknown): void {
     revertirLineas: (rawTx, { venta, motivo, userId, now }) => {
       const tx = rawTx as unknown as Db;
       devolverVenta(tx, venta.id, motivo, { userId, now });
-      for (const turno of tx.select().from(t).where(eq(t.venta_id, venta.id)).all()) {
+      devolverPropinas(tx, venta, motivo, { userId, now });
+      const turnos = tx.select().from(t).where(eq(t.venta_id, venta.id)).all();
+      reponerSenas(tx, venta.id, turnos[0]?.id ?? null, { userId, now });
+      for (const turno of turnos) {
         tx.update(t).set({ venta_id: null, ...modificado(userId, now), ...cambio(turno.version, now) }).where(eq(t.id, turno.id)).run();
         anotar(tx, turno.id, 'cobro_anulado', { venta_id: venta.id }, { motivo }, userId, now);
       }

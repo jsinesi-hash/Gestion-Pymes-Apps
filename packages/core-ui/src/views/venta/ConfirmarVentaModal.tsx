@@ -19,6 +19,8 @@ type Totales = {
 
 type Props = {
   totales: Totales;
+  /** Si lo que se cobra no es el total de la venta. */
+  etiquetaTotal?: string;
   formaPagoDefault: MedioPago;
   habilitaCcc: boolean;
   loading: boolean;
@@ -39,7 +41,7 @@ function fmt(centavos: number) {
 }
 
 export function ConfirmarVentaModal({
-  totales, formaPagoDefault, habilitaCcc, loading, onConfirmar, onVolver,
+  totales, etiquetaTotal = 'Total productos', formaPagoDefault, habilitaCcc, loading, onConfirmar, onVolver,
 }: Readonly<Props>) {
   const keyRef = useRef(0);
   function nextKey() { return String(++keyRef.current); }
@@ -135,7 +137,7 @@ export function ConfirmarVentaModal({
         <h3 style={{ margin: '0 0 16px' }}>Confirmar venta</h3>
 
         <div className="srow total" style={{ marginBottom: 16 }}>
-          <span className="sl">Total productos</span>
+          <span className="sl">{etiquetaTotal}</span>
           <span className="sv num" style={{ color: 'var(--accent)', fontWeight: 700 }}>
             $ {fmt(totalCentavos)}
           </span>

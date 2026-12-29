@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { bridge, Modal, traducirError, useAuth, useToast } from '@core/ui';
+import { CONSUMIDOR_FINAL_ID } from '../../../common/clientes';
+import { bridge, Modal, traducirError, useAuth, useCajaActiva, useToast } from '@core/ui';
 import { DIAS, diaSemana, fechaCorta, minutosAHora } from '../../../common/horarios';
 import { NOMBRE_ESTADO, SIGUIENTES, liberaAgenda, type EstadoTurno } from '../../../common/turnos';
+import type { DestinoSena, MedioCaja } from '../../../common/senas';
 import { avisoSinStock } from '../cobrar/api';
+import { DestinoSenaCampos, SenasTurno } from './SenasTurno';
 import { precioTexto, sePuedeEditar, type Turno } from './api';
 
 const ACCION: Readonly<Record<EstadoTurno, string>> = {
@@ -19,16 +22,27 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
   const toast = useToast();
   const navigate = useNavigate();
   const { can } = useAuth();
+  const { caja } = useCajaActiva();
   /** Cancelado y «No vino» no tienen vuelta: se preguntan, con motivo. */
   const [porLiberar, setPorLiberar] = useState<EstadoTurno | null>(null);
   const [motivo, setMotivo] = useState('');
+  const [destino, setDestino] = useState<DestinoSena | null>(null);
+  const [medio, setMedio] = useState<MedioCaja>('efectivo');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const vigentes = turno.senas.filter((s) => s.estado === 'vigente');
+  /** Quien no cobra no decide sobre la seña: el main le avisa que lo pida en recepción. */
+  const decideSena = vigentes.length > 0 && can('venta.crear');
+  const faltaDecidir = decideSena && (!destino || (destino === 'devuelta' && !caja));
+  const cobrable = can('venta.crear') && !turno.cobrado && !liberaAgenda(turno.estado) && turno.servicios_ajenos === 0;
 
   async function pasarA(estado: EstadoTurno) {
     setOcupado(true); setError(null);
     try {
-      const { sin_stock } = await bridge().turno.estado({ id: turno.id, estado, ...(motivo.trim() ? { motivo } : {}) });
+      const { sin_stock } = await bridge().turno.estado({ id: turno.id, estado, ...(motivo.trim() ? { motivo } : {}),
+        ...(vigentes.length > 0 && liberaAgenda(estado) && destino ? { sena_destino: destino, ...(destino === 'devuelta' && caja ? { caja_id: caja.id, medio } : {}) } : {}),
+      });
       toast.success(`${turno.cliente_nombre}: ${NOMBRE_ESTADO[estado].toLowerCase()}`);
       if (sin_stock.length > 0) toast.info(avisoSinStock(sin_stock));
       await onCambio();
@@ -66,6 +80,8 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
         {turno.servicios_ajenos > 0 && <div className="alert-info">Este turno tiene además {turno.servicios_ajenos === 1 ? 'un servicio' : `${turno.servicios_ajenos} servicios`} con otro empleado. Para cambiarlo, pedilo en recepción.</div>}
         {turno.observaciones && <p style={{ margin: 0 }}>Nota: {turno.observaciones}</p>}
         {turno.motivo_cancelacion && <p style={{ margin: 0 }}>Motivo: {turno.motivo_cancelacion}</p>}
+        {!porLiberar && can('venta.crear') && turno.servicios_ajenos === 0 && <SenasTurno turno={turno} puedeTomar={cobrable && turno.cliente_id !== CONSUMIDOR_FINAL_ID} onCambio={onCambio} />}
+        {porLiberar && decideSena && <DestinoSenaCampos total_centavos={vigentes.reduce((n, s) => n + s.monto_centavos, 0)} destino={destino} onDestino={setDestino} medio={medio} onMedio={setMedio} hayCaja={caja != null} />}
         {porLiberar && (
           <div className="field">
             <label htmlFor="tur-motivo">Motivo (opcional)</label>
@@ -79,14 +95,14 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
         {porLiberar ? (
           <>
             <button type="button" className="btn-secondary" disabled={ocupado} onClick={() => setPorLiberar(null)}>Volver</button>
-            <button type="button" className="btn-primary" disabled={ocupado} onClick={() => pasarA(porLiberar)}>{porLiberar === 'cancelado' ? 'Sí, cancelar el turno' : 'Sí, no vino'}</button>
+            <button type="button" className="btn-primary" disabled={ocupado || faltaDecidir} style={faltaDecidir ? { opacity: 0.5 } : undefined} onClick={() => pasarA(porLiberar)}>{porLiberar === 'cancelado' ? 'Sí, cancelar el turno' : 'Sí, no vino'}</button>
           </>
         ) : (
           <>
-            {siguientes.filter(liberaAgenda).map((e) => <button key={e} type="button" className="btn-secondary" disabled={ocupado} onClick={() => setPorLiberar(e)}>{ACCION[e]}</button>)}
+            {siguientes.filter(liberaAgenda).map((e) => <button key={e} type="button" className="btn-secondary" disabled={ocupado} onClick={() => { setMedio(vigentes[0]?.medio ?? 'efectivo'); setPorLiberar(e); }}>{ACCION[e]}</button>)}
             <div className="ml-auto" />
             {sePuedeEditar(turno) && <button type="button" className="btn-secondary" disabled={ocupado} onClick={onEditar}>Editar</button>}
-            {can('venta.crear') && !turno.cobrado && !liberaAgenda(turno.estado) && turno.servicios_ajenos === 0 && <button type="button" className={turno.estado === 'finalizado' ? 'btn-primary' : 'btn-secondary'} disabled={ocupado} onClick={() => navigate(`/cobrar?turno=${turno.id}`)}>Cobrar</button>}
+            {cobrable && <button type="button" className={turno.estado === 'finalizado' ? 'btn-primary' : 'btn-secondary'} disabled={ocupado} onClick={() => navigate(`/cobrar?turno=${turno.id}`)}>Cobrar</button>}
             {siguientes.filter((e) => !liberaAgenda(e)).map((e) => <button key={e} type="button" className="btn-primary" disabled={ocupado} onClick={() => pasarA(e)}>{ACCION[e]}</button>)}
           </>
         )}

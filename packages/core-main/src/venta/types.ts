@@ -15,7 +15,8 @@ export type SyncFields = {
 };
 
 export type VentaPagoPayload = {
-  medio_pago: 'efectivo' | 'tarjeta' | 'cuenta_corriente' | 'transferencia' | 'cheque';
+  /** `anticipo` lo pone la app, nunca la pantalla: es plata que ya entró a la caja y no vuelve a sumar. */
+  medio_pago: 'efectivo' | 'tarjeta' | 'cuenta_corriente' | 'transferencia' | 'cheque' | 'anticipo';
   monto_centavos: number;
   recargo_pct?: number;
   recargo_centavos?: number;

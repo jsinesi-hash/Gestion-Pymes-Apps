@@ -1,5 +1,6 @@
 import { bridge, formatPesos, traducirError } from '@core/ui';
 import type { Intervalo } from '../../../common/disponibilidad';
+import type { EstadoSena, MedioCaja } from '../../../common/senas';
 import type { Tramo } from '../../../common/servicios';
 import { esEditable, type EstadoTurno } from '../../../common/turnos';
 import type { Recurso } from '../equipo/api';
@@ -11,6 +12,7 @@ export type ServicioDeTurno = {
 export type Turno = {
   id: string; cliente_id: string; cliente_nombre: string; cliente_telefono: string | null; fecha: string; inicio_min: number; fin_min: number;
   estado: EstadoTurno; origen: 'agenda' | 'sin_turno'; cobrado: boolean; observaciones: string | null; motivo_cancelacion: string | null;
+  senas: { id: string; monto_centavos: number; medio: MedioCaja; estado: EstadoSena }[];
   servicios: ServicioDeTurno[]; servicios_ajenos: number;
 };
 export type Opciones = {

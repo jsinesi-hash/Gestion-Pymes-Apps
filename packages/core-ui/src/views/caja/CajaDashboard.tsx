@@ -27,7 +27,7 @@ type VentaResumen = {
 };
 type MovCaja = { id: string; tipo: string; motivo: string; monto_centavos: number; forma_pago: string | null; referencia_tipo: string; fecha: any; observaciones: string | null };
 
-const MOTIVO_LABEL: Record<string, string> = { retiro: 'Retiro', gasto: 'Gasto', aporte: 'Aporte', cobro_cta_cte: 'Cobro Cta.Cte', pago_proveedor: 'Pago proveedor', ajuste: 'Ajuste' };
+const MOTIVO_LABEL: Record<string, string> = { retiro: 'Retiro', gasto: 'Gasto', aporte: 'Aporte', cobro_cta_cte: 'Cobro Cta.Cte', pago_proveedor: 'Pago proveedor', ajuste: 'Ajuste', sena: 'Seña', propina: 'Propina', comision: 'Comisión' };
 const FORMA_PAGO_LABEL: Record<string, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', cuenta_corriente: 'Cuenta corriente' };
 function fmtFormaPago(fp: string) { return FORMA_PAGO_LABEL[fp] ?? fp; }
 

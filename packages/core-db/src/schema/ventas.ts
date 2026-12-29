@@ -132,7 +132,7 @@ export const movimiento_caja = sqliteTable('movimiento_caja', {
   id:              text('id').primaryKey(),
   caja_id:         text('caja_id').notNull().references(() => caja.id),
   tipo:            text('tipo', { enum: ['ingreso', 'egreso'] }).notNull(),
-  motivo:          text('motivo', { enum: ['venta', 'cobro_cta_cte', 'pago_proveedor', 'retiro', 'aporte', 'gasto', 'ajuste'] }).notNull(),
+  motivo:          text('motivo', { enum: ['venta', 'cobro_cta_cte', 'pago_proveedor', 'retiro', 'aporte', 'gasto', 'ajuste', 'sena', 'propina', 'comision'] }).notNull(),
   monto_centavos:  integer('monto_centavos').notNull(), // ADR-157 (PR-C1)
   forma_pago:      text('forma_pago'),
   referencia_tipo: text('referencia_tipo').notNull(),
@@ -150,7 +150,8 @@ export const venta_pago = sqliteTable('venta_pago', {
   id:               text('id').primaryKey(),
   venta_id:         text('venta_id').notNull().references(() => venta.id),
   medio_pago:       text('medio_pago', {
-    enum: ['efectivo', 'tarjeta', 'cuenta_corriente', 'transferencia', 'cheque'],
+    // `anticipo` = una seña que ya entró a la caja cuando se cobró (ADR-163).
+    enum: ['efectivo', 'tarjeta', 'cuenta_corriente', 'transferencia', 'cheque', 'anticipo'],
   }).notNull(),
   monto_centavos:   integer('monto_centavos').notNull(),
   recargo_pct:      real('recargo_pct').notNull().default(0),

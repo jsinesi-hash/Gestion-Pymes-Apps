@@ -78,9 +78,9 @@ export function confirmarVenta(
   const vueltoCentavos = efectivoCentavos > 0 ? Math.max(0, efectivoCentavos - necesarioEfectivo) : 0;
 
   // forma_pago legado: el schema solo admite efectivo|cuenta_corriente|transferencia|tarjeta
-  const primerMedio = input.pagos[0]?.medio_pago ?? 'efectivo';
+  const primerMedio = input.pagos.find(p => p.medio_pago !== 'anticipo')?.medio_pago ?? 'efectivo';
   const formaPago: 'efectivo' | 'cuenta_corriente' | 'transferencia' | 'tarjeta' =
-    primerMedio === 'cheque' ? 'efectivo' : primerMedio;
+    primerMedio === 'cheque' || primerMedio === 'anticipo' ? 'efectivo' : primerMedio;
 
   // Venta en espera que se retoma
   let ventaEsperaRow: VentaRow | undefined;
@@ -145,7 +145,7 @@ export function confirmarVenta(
       }).run();
     }
 
-    // venta_pago + movimiento_caja por medio de pago (cta cte no mueve caja)
+    // venta_pago + movimiento_caja por medio de pago (cta cte y anticipo no mueven caja)
     for (const pago of input.pagos) {
       tx.insert(schema.venta_pago).values({
         id: generateId(),
@@ -161,7 +161,7 @@ export function confirmarVenta(
         ...sync,
       }).run();
 
-      if (pago.medio_pago !== 'cuenta_corriente') {
+      if (pago.medio_pago !== 'cuenta_corriente' && pago.medio_pago !== 'anticipo') {
         // ADR-166: del efectivo entra lo que queda en el cajón; `venta_pago` guarda lo entregado.
         const vuelto = pago.medio_pago === 'efectivo' ? vueltoCentavos : 0;
         const montoCaja = pago.monto_centavos + (pago.recargo_centavos ?? 0) - vuelto;
