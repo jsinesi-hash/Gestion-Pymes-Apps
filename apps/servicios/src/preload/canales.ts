@@ -2,6 +2,8 @@
 // para tipar `bridge()`. Cada módulo agrega su namespace acá.
 import type { Invoke } from '@core/preload';
 
+type PagoEmpleado = { empleado_id: string; caja_id: string; monto_centavos: number; medio: string };
+
 export function canalesServicios(invoke: Invoke) {
   return {
     empleado: {
@@ -59,6 +61,12 @@ export function canalesServicios(invoke: Invoke) {
     sena: {
       cobrar: (p: { turno_id: string; caja_id: string; monto_centavos: number; medio: string }) => invoke('sena:cobrar', p),
       devolver: (p: { id: string; caja_id: string; medio: string }) => invoke('sena:devolver', p),
+    },
+    comision: {
+      resumen: (p: { desde: string; hasta: string }) => invoke('comision:resumen', p),
+      movimientos: (p: { empleado_id: string; desde: string; hasta: string }) => invoke('comision:movimientos', p),
+      pagar: (p: PagoEmpleado) => invoke('comision:pagar', p),
+      entregarPropina: (p: PagoEmpleado) => invoke('comision:entregarPropina', p),
     },
     turno: {
       list: (p: { desde: string; hasta: string; empleado_id?: string }) => invoke('turno:list', p),

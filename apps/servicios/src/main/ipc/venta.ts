@@ -8,6 +8,7 @@ import {
 import { calcularCuenta } from '../../common/venta';
 import * as schema from '../db/schema';
 import { agrupar, alta, cambio, datos, existe, modificado, type Db } from './comun';
+import { generarComisiones, revertirComisiones, type ServicioVendido } from './comision';
 import { consumirInsumos, devolverVenta, juntar, sacarVendidos } from './consumo';
 import { aplicarSenas, cobrarPropinas, devolverPropinas, reponerSenas, repartirSenas, senasVigentes, sumar } from './dinero';
 import { importe, leerMedio } from './sena';
@@ -181,10 +182,15 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
     validarPrevio: () => exigirStock(db, vendidos),
     aplicarLineas: (rawTx: VentaTx, { ventaId, now, userId }) => {
       const tx = rawTx as unknown as Db;
+      const vendidosPor: ServicioVendido[] = [];
       const fiscales = lineas.map(({ precio_centavos, descuento_pct, impuesto_id, ...l }, i): LineaFiscal => {
         const { alicuota, tipo } = impuestos.get(impuesto_id)!;
+        const id = generateId();
+        if (l.servicio_id && l.empleado_id) {
+          vendidosPor.push({ venta_linea_id: id, servicio_id: l.servicio_id, empleado_id: l.empleado_id, base_centavos: Math.round(cuenta.subtotales[i]! * (1 - descuento_global / 100)) });
+        }
         tx.insert(vl).values({
-          ...l, id: generateId(), venta_id: ventaId, precio_unitario_centavos: precio_centavos, descuento_linea_pct: descuento_pct,
+          ...l, id, venta_id: ventaId, precio_unitario_centavos: precio_centavos, descuento_linea_pct: descuento_pct,
           alicuota_iva: alicuota, impuesto_tipo: tipo, subtotal_centavos: cuenta.subtotales[i]!, ...alta(now),
         }).run();
         return { subtotalCentavos: cuenta.subtotales[i]!, alicuotaIva: alicuota, impuestoTipo: tipo };
@@ -195,6 +201,7 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
       sin_stock = consumirInsumos(tx, lineas.flatMap((l) => (l.servicio_id && !l.turno_servicio_id ? [l.servicio_id] : [])), origen, { userId, now });
       aplicarSenas(tx, senas, ventaId, { userId, now });
       cobrarPropinas(tx, ventaId, caja_id, propinas, { userId, now });
+      generarComisiones(tx, ventaId, vendidosPor, { userId, now });
       if (cobrado) {
         tx.update(t).set({ venta_id: ventaId, ...modificado(userId, now), ...cambio(cobrado.turno.version, now) }).where(eq(t.id, cobrado.turno.id)).run();
         anotar(tx, cobrado.turno.id, 'cobro', null, { venta_id: ventaId, total_centavos: cuenta.total_centavos }, userId, now);
@@ -215,6 +222,7 @@ export function ventaAnularHandler(db: Db, payload: unknown): void {
       const tx = rawTx as unknown as Db;
       devolverVenta(tx, venta.id, motivo, { userId, now });
       devolverPropinas(tx, venta, motivo, { userId, now });
+      revertirComisiones(tx, venta.id, { userId, now });
       const turnos = tx.select().from(t).where(eq(t.venta_id, venta.id)).all();
       reponerSenas(tx, venta.id, turnos[0]?.id ?? null, { userId, now });
       for (const turno of turnos) {

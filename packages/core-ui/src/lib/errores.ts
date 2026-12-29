@@ -309,6 +309,7 @@ const CODIGOS: Record<string, Formateador> = {
   SENA_EN_RECEPCION: msg('Este turno tiene una seña. Pedí en recepción que lo cancelen.'),
   SENA_CAMBIO: msg('Cambió la seña del cliente desde que abriste esta pantalla. Volvé a armar la venta.'),
   SENA_USADA: msg('Esa seña ya se usó o se devolvió.'),
+  PAGO_SUPERA_SALDO: msg('Es más de lo que se le debe. Revisá el importe.'),
   TURNO_COBRADO: msg('Ese turno ya se cobró. Primero hay que anular la venta.'),
   TURNO_CERRADO: msg('Ese turno ya terminó o se canceló, y no se puede cambiar.'),
   TURNO_ESTADO_INVALIDO: msg('El turno ya cambió de estado. Actualizá la agenda y probá de nuevo.'),

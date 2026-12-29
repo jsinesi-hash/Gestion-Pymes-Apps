@@ -24,6 +24,7 @@ import { FeriadosView } from '../views/equipo/FeriadosView';
 import { RecursosView } from '../views/equipo/RecursosView';
 import { CobrarView } from '../views/cobrar/CobrarView';
 import { VentaTicket } from '../views/cobrar/VentaTicket';
+import { ComisionesView } from '../views/comisiones/ComisionesView';
 import { CategoriasView } from '../views/servicios/CategoriasView';
 import { ServiciosView } from '../views/servicios/ServiciosView';
 import { StockView } from '../views/stock/StockView';
@@ -61,6 +62,7 @@ export const routes: RouteObject[] = [
       { path: 'equipo/empleados', element: <EmpleadosView /> },
       { path: 'equipo/recursos', element: <RecursosView /> },
       { path: 'equipo/feriados', element: <FeriadosView /> },
+      { path: 'equipo/comisiones', element: <ComisionesView /> },
       { path: 'config/mi-cuenta', element: <ConfigMiCuenta /> },
       { path: 'config/usuarios', element: <ConfigUsuarios /> },
       { path: 'config/roles-permisos', element: <RolesPermisosView /> },

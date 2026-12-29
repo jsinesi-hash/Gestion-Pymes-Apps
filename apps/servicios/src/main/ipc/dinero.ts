@@ -5,15 +5,15 @@ import * as schema from '../db/schema';
 import { alta, cambio, creado, modificado, type Db } from './comun';
 import type { Quien } from './consumo';
 
-// Señas y propinas: la plata que entra o sale de la caja por fuera del total de una venta.
+// La plata que entra o sale de la caja por fuera del total de una venta: señas y propinas.
 
 const s = schema.sena;
 const pr = schema.propina;
 type Sena = typeof s.$inferSelect;
 type MovimientoCaja = Pick<typeof schema.movimiento_caja.$inferInsert, 'caja_id' | 'tipo' | 'referencia_tipo' | 'referencia_id' | 'monto_centavos'>
-  & { motivo: 'sena' | 'propina'; medio: MedioCaja; observaciones?: string };
+  & { motivo: 'sena' | 'propina' | 'comision'; medio: MedioCaja; observaciones?: string };
 
-function moverCaja(tx: Db, { medio, observaciones, ...mov }: MovimientoCaja, { userId, now }: Quien): void {
+export function moverCaja(tx: Db, { medio, observaciones, ...mov }: MovimientoCaja, { userId, now }: Quien): void {
   const c = schema.caja;
   if (!tx.select({ id: c.id }).from(c).where(and(eq(c.id, mov.caja_id), eq(c.estado, 'abierta'))).get()) throw new Error('CAJA_REQUERIDA');
   tx.insert(schema.movimiento_caja).values({ id: generateId(), ...mov, forma_pago: medio, usuario_id: userId, fecha: now, observaciones: observaciones ?? null, ...alta(now) }).run();

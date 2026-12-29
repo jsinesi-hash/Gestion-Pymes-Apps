@@ -7,6 +7,7 @@ import * as schema from '../db/schema';
 // porcentajes. Agregar una REAL nueva obliga a declararla acá; si es dinero, va en `*_centavos`.
 const REALES_SIN_DINERO: readonly string[] = [
   'articulo.stock_minimo',
+  'comision_movimiento.porcentaje',
   'empleado.comision_pct',
   'empleado_servicio.comision_pct',
   'existencia_articulo.stock',

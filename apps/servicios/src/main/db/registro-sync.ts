@@ -24,6 +24,8 @@ export const REGISTRO_SYNC_SERVICIOS: RegistroSync = {
   venta_linea: { tipo: 'libro' },
   sena: { tipo: 'maestro' },
   propina: { tipo: 'libro' },
+  comision_movimiento: { tipo: 'libro' },
+  propina_entrega: { tipo: 'libro' },
   // Se rehace desde `turno_servicio`.
   turno_ocupacion: { tipo: 'local' },
 };
