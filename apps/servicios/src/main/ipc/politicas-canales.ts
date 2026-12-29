@@ -44,6 +44,8 @@ export const POLITICAS_CANALES_SERVICIOS: PoliticasCanales = {
   'venta:confirmar': 'permiso:venta.crear',
   'venta:get': 'permiso:venta.crear',
   'venta:anular': 'permiso:venta.anular',
+  'sena:cobrar': 'permiso:venta.crear',
+  'sena:devolver': 'permiso:venta.crear',
 
   // Sin `turno.ver_todos`, cada handler limita a la agenda del empleado del usuario.
   'turno:list': 'permiso:turno.gestionar',

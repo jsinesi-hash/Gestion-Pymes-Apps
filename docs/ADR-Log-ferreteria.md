@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR7 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR8 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5755,6 +5755,22 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Cada servicio es una línea aparte,** aunque se repita, porque lo pueden hacer personas distintas.
 
 **Verificación (PR7).** Sobre la base del PR6 (se actualizó sola, con su copia previa). Como OPERADOR: abrir caja, finalizar un turno desde la agenda y cobrarlo con un servicio «a confirmar» y un producto; más unidades que el stock, rechazado sin perder lo cargado. Como SUPERVISOR: anular esa venta desde «Últimas ventas» (volvió el producto y el turno quedó por cobrar), cobrarla otra vez con descuento, vender un servicio sin turno con el insumo en falta (avisó y quedó en negativo) y abrir una venta desde Caja. PROFESIONAL: no ve Cobrar y el canal lo rechaza. **Sin probar:** la app empaquetada, la impresión en papel, y en pantalla la venta a cuenta corriente y la autorización por exceso de límite (tienen tests).
+
+**Implementación (PR8, 2026-12-28): señas y propinas.**
+- **La seña entra a la caja cuando se cobra** (motivo `sena`), por efectivo, tarjeta o transferencia. Al cobrar el turno va como medio `anticipo`, que no mueve la caja: cada arqueo cuenta lo que entró en su turno, aunque la seña sea de otra caja.
+- **`anticipo` lo arma el main.** `leerPagos` no lo acepta: si no, la pantalla podría dar por pagada una venta. La pantalla manda cuánta seña mostró y, si no coincide, no se cobra (`SENA_CAMBIO`).
+- **Estados:** `vigente` (de su turno), `a_favor` (de cualquier compra del cliente), `aplicada`, `perdida`, `devuelta`. La del turno se usa sola; lo que hay a favor viene marcado y se puede desmarcar.
+- **Seña mayor que el total:** la fila se parte. Lo usado queda `aplicada` y el resto pasa a una fila nueva `a_favor`. La suma de las filas es siempre lo que entró.
+- **Anular la venta** repone la seña: la del turno cobrado vuelve a `vigente`; la que venía de otro, a `a_favor`.
+- **Cancelar o «No vino» con seña obliga a decidir** en ese momento: a favor, perdida o devuelta. Devolver es un egreso de la caja abierta, por el medio que se elija. También se puede devolver sin cancelar, por si se cobró por error, y lo que quedó a favor se devuelve desde el turno donde se dejó.
+- **La seña pide un cliente con nombre.** Con Consumidor Final no habría a quién dejarla a favor. Si al turno le cambian el cliente, la seña lo acompaña.
+- **Permiso:** `venta.crear`, el mismo que cobra. Un PROFESIONAL no puede cancelar un turno con seña: la app le dice que lo pida en recepción.
+- **La propina** va por empleado y medio, con su propio movimiento de caja (motivo `propina`), fuera del total de la venta. Es un libro: anular la venta agrega la fila en negativo y el egreso.
+- **Abierto:** cómo se le entrega la propina al empleado. Se resuelve con el pago de comisiones (PR9); mientras tanto queda en la caja.
+
+**Verificación (PR8).** Sobre la base del PR7 (se actualizó sola, con su copia previa). Como OPERADOR: tomar una seña, cancelar dejándola a favor, usarla en otro turno con propina, y devolverla desde el turno cancelado. Como SUPERVISOR: anular esa venta. El efectivo esperado se comparó en cada paso. El canal rechaza a PROFESIONAL. **Sin probar:** la app empaquetada y la impresión en papel; en pantalla, la seña mayor que el total y la perdida (tienen tests).
+
+**Encontrado, sin corregir en este PR:** al pagar en efectivo con más de lo justo, `movimiento_caja` guarda lo entregado y no lo que quedó, sin restar el vuelto. El arqueo espera de más. Está en `confirmarVenta` y pasa en las tres apps.
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
 

@@ -56,6 +56,10 @@ export function canalesServicios(invoke: Invoke) {
       get: (p: { id: string }) => invoke('venta:get', p),
       anular: (p: unknown) => invoke('venta:anular', p),
     },
+    sena: {
+      cobrar: (p: { turno_id: string; caja_id: string; monto_centavos: number; medio: string }) => invoke('sena:cobrar', p),
+      devolver: (p: { id: string; caja_id: string; medio: string }) => invoke('sena:devolver', p),
+    },
     turno: {
       list: (p: { desde: string; hasta: string; empleado_id?: string }) => invoke('turno:list', p),
       opciones: () => invoke('turno:opciones'),
@@ -64,7 +68,7 @@ export function canalesServicios(invoke: Invoke) {
       clienteNuevo: (p: { nombre: string; apellido: string; telefono: string }) => invoke('turno:clienteNuevo', p),
       huecos: (p: unknown) => invoke('turno:huecos', p),
       guardar: (p: unknown) => invoke('turno:guardar', p),
-      estado: (p: { id: string; estado: string; motivo?: string }) => invoke('turno:estado', p),
+      estado: (p: { id: string; estado: string; motivo?: string; sena_destino?: string; caja_id?: string; medio?: string }) => invoke('turno:estado', p),
     },
   };
 }
