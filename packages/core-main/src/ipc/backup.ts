@@ -3,9 +3,13 @@ import path from 'node:path';
 import type { IpcMain } from 'electron';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type * as schema from '@core/db';
-import type { BackupListItem, PoliticaRetencion, ResumenDepuracion } from '@ferreteria/shared';
+import { validarPoliticaPassword, type BackupListItem, type EstadoClaveBackup, type PoliticaRetencion, type ResumenDepuracion } from '@ferreteria/shared';
 import { getSession } from '../auth/session';
 import { crearBackup, listarBackups, calcularCandidatosDepuracion, leerManifestBackup } from '../backup/engine';
+import { crearLlaves, generarCodigoRescate, verificarSecreto } from '../backup/cifrado';
+import { almacenClaveBackup, leerClaveBackup, PARAMETRO_CON_CLAVE } from '../backup/cifrado-config';
+import { escribirParametro } from '../configuracion';
+import { registroErrores } from '../registro-errores';
 import { parametrosGetHandler } from './parametros';
 
 type Db = BetterSQLite3Database<typeof schema>;
@@ -39,18 +43,16 @@ export interface BackupEjecutarPayload {
   destino: string;
   appVersion: string;
   sucursalId: string;
-  incluirCerts?: boolean;
-  password?: string;
 }
 
 export async function backupEjecutarHandler(db: Db, payload: BackupEjecutarPayload): Promise<string> {
   requirePermission('backup.crear');
 
-  const { tipo, destino, appVersion, sucursalId, incluirCerts = false, password } = payload;
+  const { tipo, destino, appVersion, sucursalId } = payload;
 
   fs.mkdirSync(destino, { recursive: true });
 
-  const ruta = await crearBackup({ db, destino, tipo, incluirCerts, appVersion, sucursalId, ...(password ? { password } : {}) });
+  const ruta = await crearBackup({ db, destino, tipo, appVersion, sucursalId });
 
   return ruta;
 }
@@ -72,6 +74,40 @@ export async function backupEliminarHandler(_db: Db, payload: { ruta: string }):
   }
 }
 
+// ─── Contraseña de los backups (ADR-168) ─────────────────────────────────────
+
+export function backupEstadoClaveHandler(db: Db): EstadoClaveBackup {
+  const { estado, llaves } = leerClaveBackup(db);
+  return { estado, creada: llaves?.creada ?? null };
+}
+
+/** Con una clave en uso, cambiarla o quitarla pide la contraseña actual o el código de rescate. */
+function exigirClaveActual(db: Db, actual: string | undefined): void {
+  const { llaves } = leerClaveBackup(db);
+  if (llaves && !verificarSecreto(llaves, String(actual ?? ''))) throw new Error('CLAVE_BACKUP_INCORRECTA');
+}
+
+export interface BackupDefinirClavePayload { nueva: string; actual?: string }
+
+/** Devuelve el código de rescate: es la única vez que se ve. Vale para las copias que se hagan desde ahora. */
+export function backupDefinirClaveHandler(db: Db, payload: BackupDefinirClavePayload): { codigoRescate: string } {
+  requirePermission('backup.crear');
+  validarPoliticaPassword(payload.nueva);
+  exigirClaveActual(db, payload.actual);
+  const codigoRescate = generarCodigoRescate();
+  almacenClaveBackup().guardar(crearLlaves(payload.nueva, codigoRescate));
+  escribirParametro(db, PARAMETRO_CON_CLAVE, 'true', getSession()?.userId);
+  return { codigoRescate };
+}
+
+export function backupQuitarClaveHandler(db: Db, payload: { actual?: string }): void {
+  requirePermission('backup.crear');
+  exigirClaveActual(db, payload?.actual);
+  // Primero la marca: si se corta en el medio, la clave sigue guardada y las copias siguen cifradas.
+  escribirParametro(db, PARAMETRO_CON_CLAVE, 'false', getSession()?.userId);
+  almacenClaveBackup().borrar();
+}
+
 // ─── Trigger auto backup (llamado desde caja:cerrar) ─────────────────────────
 
 export async function triggerAutoBackup(
@@ -83,9 +119,11 @@ export async function triggerAutoBackup(
 
   try {
     fs.mkdirSync(destino, { recursive: true });
-    await crearBackup({ db, destino, tipo: 'auto', incluirCerts: false, appVersion, sucursalId });
+    await crearBackup({ db, destino, tipo: 'auto', appVersion, sucursalId });
     console.log('[backup-auto] completado');
   } catch (e) {
+    // Nadie espera el resultado de esta copia: queda en «Errores del sistema» (ADR-140).
+    registroErrores.registrar('tarea:backup-auto', e);
     console.error('[backup-auto] error:', e);
   }
 }
@@ -159,6 +197,9 @@ export function registerBackupHandlers(ipcMain: IpcMain, db: Db): void {
   ipcMain.handle('backup:ejecutar', async (_e, p: BackupEjecutarPayload) => backupEjecutarHandler(db, p));
   ipcMain.handle('backup:listar',   async (_e, p: { directorio: string }) => backupListarHandler(db, p));
   ipcMain.handle('backup:eliminar', async (_e, p: { ruta: string })       => backupEliminarHandler(db, p));
+  ipcMain.handle('backup:estadoClave', async () => backupEstadoClaveHandler(db));
+  ipcMain.handle('backup:definirClave', async (_e, p: BackupDefinirClavePayload) => backupDefinirClaveHandler(db, p));
+  ipcMain.handle('backup:quitarClave', async (_e, p: { actual?: string }) => backupQuitarClaveHandler(db, p));
   ipcMain.handle('backup:evaluarDepuracion', async () => evaluarDepuracionHandler(db));
   ipcMain.handle('backup:depurar', async (_e, p: BackupDepurarPayload) => backupDepurarHandler(db, p));
 }

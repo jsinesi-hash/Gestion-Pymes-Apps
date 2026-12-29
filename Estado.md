@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-29 (**Servicios · PR12 — Reportes, demo e instalador 1.0.0** (ADR-163) — rama `feat/servicios-pr12-reportes`: ingresos por servicio, empleado y producto; ocupación y ausencias; todo exportable, también las comisiones. Datos de demo de estética e instalador probado con `pnpm smoke`. Último PR del plan. **Sin publicar ni etiquetar.** PR9 a PR12 están abiertos y encadenados: #131 → #132 → #133 → este. → siguiente: mergearlos, probar en una PC limpia y mostrárselo a la clienta.)
+**Última actualización:** 2026-12-29 (**Backups con contraseña** (ADR-168) — rama `claude/gracious-thompson-3f3596`: en las tres apps se define una contraseña en Backup/Restore y desde ahí todas las copias salen cifradas, también la del cierre de caja. Se abren con la contraseña o con un código de rescate que se ve una sola vez. Las copias viejas se siguen restaurando. Se quitó la casilla de certificados, que no hacía nada. → siguiente: probar Servicios en una PC limpia y publicar.)
+
+**Anterior:** 2026-12-29 (**Servicios · PR12 — Reportes, demo e instalador 1.0.0** (ADR-163) — rama `feat/servicios-pr12-reportes`: ingresos por servicio, empleado y producto; ocupación y ausencias; todo exportable, también las comisiones. Datos de demo de estética e instalador probado con `pnpm smoke`. Último PR del plan. **Sin publicar ni etiquetar.** PR9 a PR12 están abiertos y encadenados: #131 → #132 → #133 → este. → siguiente: mergearlos, probar en una PC limpia y mostrárselo a la clienta.)
 
 **Anterior:** 2026-12-29 (**Servicios · PR11 — Ficha del cliente y recordatorios** (ADR-163) — rama `feat/servicios-pr11-ficha`: ficha con lo que hay que saber antes de atender y evoluciones que se corrigen sin borrar, con registro de quién la abrió; recordatorio del turno por WhatsApp a mano y por email automático, apagado de fábrica. Los backups llevan la ficha sin cifrar: la pantalla lo avisa. → siguiente: PR12, reportes e instalador.)
 
@@ -456,6 +458,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 163 | Familia Servicios (`apps/servicios`): turnos, empleados y comisiones; una sola PC en la 1.0; un rubro es un conjunto de módulos encendidos | Aceptado; en implementación (los 12 PRs hechos) |
 | 164 | Elaborados siembra las claves del backup; un test compara las claves que escribe la pantalla con las sembradas. La pantalla y el cierre de caja avisan si la carpeta no está guardada | Aceptado — implementado (sin publicar) |
 | 165 | El runner de tests del main exige constancia de que vitest terminó; runner único en `scripts/` | Aceptado — implementado |
+| 168 | Backups con contraseña opcional y código de rescate; la clave vive en `safeStorage`; los certificados de ARCA no van en el backup | Aceptado — implementado |
 
 > Detalle completo en `docs/ADR-Log-ferreteria.md`. **Nota:** esta tabla saltea 052–063 (el
 > ADR-Log está más adelantado que este Estado; pendiente de reconciliar).
@@ -516,6 +519,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-29` — **Backups con contraseña y código de rescate (ADR-168)** (rama `claude/gracious-thompson-3f3596`). `@core/main`: `backup/cifrado.ts`, `cifrado-config.ts` y `clave-backup.ts`; canales `backup:estadoClave`, `definirClave` y `quitarClave`. `@core/ui`: sección «Contraseña» en Backup/Restore y aviso en el cierre de caja. Sin migraciones. **Hallazgo aparte:** Elaborados y Servicios no tienen la tabla `restore_log`, así que sus restauraciones no quedan registradas (ADR-022).
 - `2026-12-29` — **Caja: «Total neto» sin restar señas ni propinas devueltas (ADR-167)** (rama `fix/total-neto-senas`). `CajaDashboard` (`@core/ui`) excluye de la resta los egresos con motivo `sena` o `propina`. Solo pantalla.
 - `2026-12-28` — **Caja: «Total neto» (ADR-167)** (rama `fix/caja-total-neto`). `CajaDashboard` (`@core/ui`) excluye los egresos con `referencia_tipo = 'anulacion_venta'` del total y de «Otros movimientos». Solo pantalla. Tests en `apps/retail/.../CajaDashboard.test.tsx`.
 - `2026-12-28` — **Caja: efectivo neto de vuelto (ADR-166)** (rama `fix/caja-vuelto`). `confirmarVenta` resta el vuelto del ingreso en efectivo; `anularVenta` toma los montos de los ingresos de la venta en `movimiento_caja`; `dashboard:caja-rango` resta el vuelto. Sin migración. Tests: `core-main/src/venta/vuelto.db.test.ts` y uno por app. Probado en la app Retail: ventas con vuelto, anulación de una nueva y una vieja, y cierre sin diferencia.

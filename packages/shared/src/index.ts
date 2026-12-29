@@ -38,6 +38,7 @@ export { inicioDelDia, finDelDia, ymdLocal, ymdHmLocal, hoyYmd } from './fecha.j
 export type {
   BackupManifest,
   BackupListItem,
+  EstadoClaveBackup,
   RestoreCompatibilidad,
   RestoreValidationResult,
   RestoreFirma,

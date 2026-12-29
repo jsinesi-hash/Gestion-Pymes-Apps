@@ -60,3 +60,14 @@ describe('arranque: registro de errores del sistema', () => {
     expect(llamada).toBeLessThan(arranque);
   });
 });
+
+// ADR-168: si `activarCifradoBackup()` deja de llamarse, no se puede definir la contraseña de los backups.
+describe('arranque: contraseña de los backups', () => {
+  const lineas = fs.readFileSync(path.join(__dirname, 'index.ts'), 'utf8').split(String.fromCharCode(10)).map((l) => l.trim());
+
+  it('activa el cifrado antes de abrir la app (app.whenReady)', () => {
+    const llamada = lineas.indexOf('activarCifradoBackup();');
+    expect(llamada).toBeGreaterThan(-1);
+    expect(llamada).toBeLessThan(lineas.findIndex((l) => l.startsWith('app.whenReady()')));
+  });
+});

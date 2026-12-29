@@ -33,7 +33,7 @@ function depsElectron(db: DbSync, o: OpcionesSyncTerminal): DepsSyncTerminal {
       const destino = path.join(o.carpetaDatos, 'backups', 'pre-sync');
       fs.mkdirSync(destino, { recursive: true });
       return crearBackup({
-        db: db as never, destino, tipo: 'auto', incluirCerts: false, appVersion: app.getVersion(), sucursalId: getOriginId(),
+        db: db as never, destino, tipo: 'auto', sinCifrarSiIlegible: true, appVersion: app.getVersion(), sucursalId: getOriginId(),
       });
     },
     log: (m) => console.log(m),

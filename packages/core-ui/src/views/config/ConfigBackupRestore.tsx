@@ -1,6 +1,7 @@
 import { bridge } from '../../bridge';
 import { useState, useEffect, useCallback } from 'react';
-import type { BackupListItem, ResumenDepuracion } from '@ferreteria/shared';
+import type { BackupListItem, EstadoClaveBackup, ResumenDepuracion } from '@ferreteria/shared';
+import { ClaveBackupSeccion } from './ClaveBackupSeccion';
 import { RestoreWizard } from './RestoreWizard';
 import { DepuracionBackupsModal } from '../../shell/DepuracionBackupsModal';
 import { ErroresSistemaCard } from './ErroresSistemaCard';
@@ -21,8 +22,8 @@ function formatFecha(iso: string): string {
   } catch { return iso; }
 }
 
-/** `aviso`: algo que la app quiere dejar dicho sobre sus copias. */
-export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}) {
+/** `avisoSinClave`: algo que la app quiere dejar dicho mientras sus copias salen sin contraseña. */
+export function ConfigBackupRestore({ avisoSinClave }: Readonly<{ avisoSinClave?: string }> = {}) {
   const [backups, setBackups]           = useState<BackupListItem[]>([]);
   const [directorio, setDirectorio]     = useState('');
   // Lo que está en la base, no lo que muestra el campo: vacío = al cerrar la caja no hay copia.
@@ -30,7 +31,8 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
   const [destinoGuardado, setDestinoGuardado] = useState<string | null>(null);
   const [autoHabilitado, setAutoHab]    = useState('true');
   const [retencionDias, setRetencion]   = useState('30');
-  const [incluirCerts, setIncluirCerts] = useState('false');
+  // null = todavía no se leyó.
+  const [clave, setClave]               = useState<EstadoClaveBackup | null>(null);
   const [creando, setCreando]           = useState(false);
   const [error, setError]               = useState<string | null>(null);
   const [ok, setOk]                     = useState<string | null>(null);
@@ -47,7 +49,6 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
     const destino = await bridge().parametros.get({ clave: 'backup_destino_local' });
     const auto    = await bridge().parametros.get({ clave: 'backup_auto_habilitado' });
     const ret     = await bridge().parametros.get({ clave: 'backup_retencion_dias' });
-    const certs   = await bridge().parametros.get({ clave: 'backup_incluir_certs' });
     const cant    = await bridge().parametros.get({ clave: 'backup_retencion_cantidad' });
     const pisoV   = await bridge().parametros.get({ clave: 'backup_retencion_piso' });
     const smb     = await bridge().parametros.get({ clave: 'backup_retencion_size_mb' });
@@ -62,7 +63,6 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
     setDestinoGuardado(destino ?? '');
     setAutoHab(auto ?? 'true');
     setRetencion(ret ?? '30');
-    setIncluirCerts(certs ?? 'false');
     setCantCand(cant ?? '10');
     setPiso(pisoV ?? '3');
     setSizeMb(smb ?? '0');
@@ -76,6 +76,10 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
     } catch { setBackups([]); }
   }, [directorio]);
 
+  const cargarClave = useCallback(async () => {
+    try { setClave(await bridge().backup.estadoClave()); } catch { setClave(null); }
+  }, []);
+
   const evaluarDep = useCallback(async () => {
     try {
       const r: ResumenDepuracion = await bridge().backup.evaluarDepuracion();
@@ -85,6 +89,7 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
 
   useEffect(() => { cargarParametros(); }, [cargarParametros]);
   useEffect(() => { cargarBackups(); }, [cargarBackups]);
+  useEffect(() => { cargarClave(); }, [cargarClave]);
   useEffect(() => { evaluarDep(); }, [evaluarDep]);
   useEffect(() => {
     Promise.resolve().then(() => bridge().sync.estado()).then((e) => setDistribuido(e.modo === 'distribuido')).catch(() => setDistribuido(false));
@@ -129,7 +134,9 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
       setOk('Backup creado exitosamente.');
       await cargarBackups();
     } catch (e: any) {
-      setError(e?.message ?? 'Error al crear backup');
+      // El texto del sistema (disco lleno, carpeta sin permiso) dice más que el mensaje genérico.
+      const texto: string = e?.message ?? 'Error al crear backup';
+      setError(texto.includes('CLAVE_BACKUP_ILEGIBLE') ? traducirError(e).mensaje : texto);
     } finally {
       setCreando(false);
     }
@@ -152,7 +159,6 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
       await guardarDestino(directorio);
       await bridge().parametros.set({ clave: 'backup_auto_habilitado', valor: autoHabilitado });
       await bridge().parametros.set({ clave: 'backup_retencion_dias',  valor: retencionDias });
-      await bridge().parametros.set({ clave: 'backup_incluir_certs',   valor: incluirCerts });
       await bridge().parametros.set({ clave: 'backup_retencion_cantidad', valor: cantCand });
       await bridge().parametros.set({ clave: 'backup_retencion_piso',     valor: piso });
       await bridge().parametros.set({ clave: 'backup_retencion_size_mb',  valor: sizeMb });
@@ -168,7 +174,7 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
   return (
     <div style={{ maxWidth: 860 }}>
       <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 20 }}>Backups</h2>
-      {aviso && <div className="alert-warn" role="note" style={{ marginBottom: 20 }}>{aviso}</div>}
+      {avisoSinClave && clave?.estado === 'sin_clave' && <div className="alert-warn" role="note" style={{ marginBottom: 20 }}>{avisoSinClave}</div>}
 
       {/* F3 PR6 (análisis §3.8): con hub, la copia completa de los datos del negocio es la del hub. */}
       {distribuido && (
@@ -258,24 +264,13 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
             />
             <span className="text-sm" style={{ color: 'var(--ink-2)' }}>MB (0 = sin tope)</span>
           </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <input type="checkbox" checked={incluirCerts === 'true'} onChange={e => setIncluirCerts(e.target.checked ? 'true' : 'false')} />
-            <span className="text-sm">Incluir certificados AFIP en backups</span>
-          </label>
-          {incluirCerts === 'true' && (
-            <div role="alert" style={{
-              padding: '12px 14px', borderRadius: 8, fontSize: 13, lineHeight: 1.5,
-              background: 'rgba(180,105,14,.1)', color: 'var(--warn)',
-              border: '1px solid rgba(180,105,14,.25)',
-            }}>
-              <strong>Advertencia:</strong> Los certificados AFIP son credenciales fiscales. El backup se cifrará con contraseña. No compartas este archivo ni la contraseña.
-            </div>
-          )}
         </div>
         <div style={{ marginTop: 14 }}>
           <button className="btn-primary" onClick={guardarParametros}>Guardar configuración</button>
         </div>
       </section>
+
+      {clave && <ClaveBackupSeccion clave={clave} onCambio={() => { void cargarClave(); }} />}
 
       {/* Acciones */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
@@ -337,8 +332,7 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
                 <th style={{ padding: '6px 8px', fontWeight: 600, color: 'var(--ink-2)' }}>Fecha</th>
                 <th style={{ padding: '6px 8px', fontWeight: 600, color: 'var(--ink-2)' }}>Tipo</th>
                 <th style={{ padding: '6px 8px', fontWeight: 600, color: 'var(--ink-2)' }}>Tamaño</th>
-                <th style={{ padding: '6px 8px', fontWeight: 600, color: 'var(--ink-2)' }}>Certs</th>
-                <th style={{ padding: '6px 8px', fontWeight: 600, color: 'var(--ink-2)' }}>Cifrado</th>
+                <th style={{ padding: '6px 8px', fontWeight: 600, color: 'var(--ink-2)' }}>Con contraseña</th>
                 <th style={{ padding: '6px 8px' }} />
               </tr>
             </thead>
@@ -356,8 +350,7 @@ export function ConfigBackupRestore({ aviso }: Readonly<{ aviso?: string }> = {}
                     </span>
                   </td>
                   <td style={{ padding: '8px', fontVariantNumeric: 'tabular-nums' }}>{formatBytes(b.tamano_bytes)}</td>
-                  <td style={{ padding: '8px' }}>{b.incluye_certs ? '✓' : '—'}</td>
-                  <td style={{ padding: '8px' }}>{b.cifrado ? '✓' : '—'}</td>
+                  <td style={{ padding: '8px' }}>{b.cifrado ? 'Sí' : 'No'}</td>
                   <td style={{ padding: '8px', textAlign: 'right' }}>
                     <button className="btn-danger" onClick={() => handleEliminar(b.ruta)} style={{ fontSize: 12, padding: '3px 10px' }}>
                       Eliminar

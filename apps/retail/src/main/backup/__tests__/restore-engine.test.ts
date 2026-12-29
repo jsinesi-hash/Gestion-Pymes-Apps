@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 async function crearFbkDePrueba(db: ReturnType<typeof setupDb>, dir: string) {
-  return crearBackup({ db, destino: dir, tipo: 'manual', incluirCerts: false, appVersion: '1.0.0', sucursalId: 's1' });
+  return crearBackup({ db, destino: dir, tipo: 'manual', appVersion: '1.0.0', sucursalId: 's1' });
 }
 
 describe('determinarCompatibilidad', () => {
@@ -86,24 +86,5 @@ describe('validarBackup', () => {
     const result = await validarBackup(db, { ruta: fbkPath });
     expect(result.ok).toBe(false);
     expect(result.error).toMatch(/checksum|dañado/i);
-  });
-
-  it('solicita contraseña para backups cifrados', async () => {
-    const db = setupDb();
-    const fbkPath = await crearBackup({
-      db, destino: tmpDir, tipo: 'manual',
-      incluirCerts: true, password: 'MiPass123',
-      appVersion: '1.0.0', sucursalId: 's1',
-    });
-
-    const sinPass = await validarBackup(db, { ruta: fbkPath });
-    expect(sinPass.ok).toBe(false);
-    expect(sinPass.error).toMatch(/contraseña|cifrado/i);
-
-    const malaPass = await validarBackup(db, { ruta: fbkPath, password: 'incorrecta' });
-    expect(malaPass.ok).toBe(false);
-
-    const buena = await validarBackup(db, { ruta: fbkPath, password: 'MiPass123' });
-    expect(buena.ok).toBe(true);
   });
 });

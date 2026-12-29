@@ -10,7 +10,7 @@ if (started) app.quit();
 
 import { db } from './db/client';
 import { runStartup } from './startup';
-import { activarFirmaBackup, activarLockoutPersistente, activarRegistroErrores, aplicarSeguridadVentana, crearImpresorHtml, iniciarTerminal, iniciarSyncTerminal, programarFacturacion, registrarErroresNoCapturados } from '@core/main';
+import { activarCifradoBackup, activarFirmaBackup, activarLockoutPersistente, activarRegistroErrores, aplicarSeguridadVentana, crearImpresorHtml, iniciarTerminal, iniciarSyncTerminal, programarFacturacion, registrarErroresNoCapturados } from '@core/main';
 import { opcionesSyncElaborados } from './sync/proyecciones';
 import { hubLocalElaborados } from './hub/opciones';
 import { registrarHandlersElaborados } from './ipc/registrar';
@@ -75,6 +75,8 @@ ipcMain.handle('app:version', () => app.getVersion());
 // ADR-135: firma HMAC de los .fbk con la clave de esta instalación (perezosa: safeStorage solo
 // responde con la app lista, y el primer backup ocurre dentro de createWindow).
 activarFirmaBackup();
+// ADR-168: con contraseña definida, los backups salen cifrados.
+activarCifradoBackup();
 
 // ADR-138: el límite de intentos de login se guarda en userData y sobrevive a reiniciar la app.
 activarLockoutPersistente();

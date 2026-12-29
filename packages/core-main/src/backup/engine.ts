@@ -5,6 +5,8 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { firmarManifest } from './firma';
 import { claveFirmaActual } from './firma-config';
+import { cifrarBackup } from './cifrado';
+import { leerClaveBackup } from './cifrado-config';
 import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import type * as schema from '@core/db';
 import type { BackupManifest, BackupListItem, PoliticaRetencion, ResumenDepuracion } from '@ferreteria/shared';
@@ -23,34 +25,11 @@ function sha256Hex(data: Buffer): string {
   return crypto.createHash('sha256').update(data).digest('hex');
 }
 
-// AES-256-GCM autenticado — detecta manipulación y corrupción de transferencia
-// Formato: [salt(32)][iv(12)][authTag(16)][encrypted]
-function cifrarAES(data: Buffer, password: string): Buffer {
-  const salt = crypto.randomBytes(32);
-  const iv = crypto.randomBytes(12);
-  const key = crypto.scryptSync(password, salt, 32);
-  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
-  const authTag = cipher.getAuthTag();
-  return Buffer.concat([salt, iv, authTag, encrypted]);
-}
-
-export function descifrarAES(data: Buffer, password: string): Buffer {
-  const salt = data.subarray(0, 32);
-  const iv = data.subarray(32, 44);
-  const authTag = data.subarray(44, 60);
-  const encrypted = data.subarray(60);
-  const key = crypto.scryptSync(password, salt, 32);
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  decipher.setAuthTag(authTag);
-  return Buffer.concat([decipher.update(encrypted), decipher.final()]);
-}
-
 // ─── Manifest ────────────────────────────────────────────────────────────────
 
 interface ManifestOpts {
   tipo: 'manual' | 'auto';
-  incluirCerts: boolean;
+  cifrado: boolean;
   appVersion: string;
   sucursalId: string;
   dbSha256: string;
@@ -81,8 +60,9 @@ export function generarManifest(db: Db, opts: ManifestOpts): BackupManifest {
     sucursal_id: opts.sucursalId,
     db_sha256: opts.dbSha256,
     row_counts,
-    incluye_certs: opts.incluirCerts,
-    cifrado: opts.incluirCerts,
+    // ADR-168: los certificados de ARCA no van en los backups. El campo queda por el formato.
+    incluye_certs: false,
+    cifrado: opts.cifrado,
     tipo: opts.tipo,
     schema: {
       driver: 'drizzle',
@@ -108,17 +88,25 @@ export interface CrearBackupOpts {
   db: Db;
   destino: string;
   tipo: 'manual' | 'auto';
-  incluirCerts: boolean;
-  password?: string;
   appVersion: string;
   sucursalId: string;
-  certsDir?: string;
+  /**
+   * Qué hacer si las copias de esta PC llevan contraseña pero la clave no se puede leer. Por defecto no hay
+   * copia (`CLAVE_BACKUP_ILEGIBLE`): el destino puede ser una carpeta en la nube. `true` solo para las copias
+   * de seguridad que quedan en la carpeta de datos, al lado de la base, que tampoco está cifrada.
+   */
+  sinCifrarSiIlegible?: boolean;
 }
 
 export async function crearBackup(opts: CrearBackupOpts): Promise<string> {
-  const { db, destino, tipo, incluirCerts, password, appVersion, sucursalId } = opts;
+  const { db, destino, tipo, appVersion, sucursalId } = opts;
 
-  if (incluirCerts && !password) throw new Error('PASSWORD_REQUIRED');
+  // ADR-168: con contraseña definida, toda copia sale cifrada.
+  const { estado, llaves } = leerClaveBackup(db);
+  if (estado === 'ilegible') {
+    if (!opts.sinCifrarSiIlegible) throw new Error('CLAVE_BACKUP_ILEGIBLE');
+    console.warn('[backup] la clave no se puede leer: esta copia local sale sin cifrar');
+  }
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fbk-'));
   const tempDbPath = path.join(tmpDir, 'ferreteria.db');
@@ -130,7 +118,7 @@ export async function crearBackup(opts: CrearBackupOpts): Promise<string> {
     const dbSha256 = sha256Hex(dbBuffer);
 
     // 2. Generar manifest
-    const manifest = generarManifest(db, { tipo, incluirCerts, appVersion, sucursalId, dbSha256 });
+    const manifest = generarManifest(db, { tipo, cifrado: llaves !== null, appVersion, sucursalId, dbSha256 });
 
     // 3. Armar checksums
     const checksums = `${dbSha256}  ferreteria.db\n`;
@@ -145,24 +133,13 @@ export async function crearBackup(opts: CrearBackupOpts): Promise<string> {
     const claveFirma = claveFirmaActual();
     if (claveFirma) zip.file('firma.json', JSON.stringify(firmarManifest(claveFirma, manifestJson)));
 
-    if (incluirCerts) {
-      const certsDir = opts.certsDir ?? '';
+    if (llaves) {
       const innerZip = new JSZip();
       innerZip.file('ferreteria.db', dbBuffer);
-
-      if (fs.existsSync(certsDir)) {
-        const certFiles = fs.readdirSync(certsDir);
-        for (const certFile of certFiles) {
-          const certPath = path.join(certsDir, certFile);
-          if (fs.statSync(certPath).isFile()) {
-            innerZip.file(`certs/${certFile}`, fs.readFileSync(certPath));
-          }
-        }
-      }
-
-      const innerBuffer = await innerZip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
-      const encrypted = cifrarAES(innerBuffer, password!);
-      zip.file('data.enc', encrypted);
+      const interior = await innerZip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+      const { cabecera, cifrado } = cifrarBackup(interior, llaves, manifestJson);
+      zip.file('cifrado.json', JSON.stringify(cabecera));
+      zip.file('data.enc', cifrado);
     } else {
       zip.file('ferreteria.db', dbBuffer);
     }

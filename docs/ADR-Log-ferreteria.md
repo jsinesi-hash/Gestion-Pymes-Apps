@@ -5907,3 +5907,27 @@ En Windows, cuando otro programa mata el proceso, Node informa un código y no u
 **Señas y propinas (2026-12-29, decisión del usuario).** Devolver una seña o una propina (ADR-163, PR8) sale como egreso con motivo `sena` o `propina`. «Total neto» no lo resta, porque tampoco sumó su ingreso; el movimiento se sigue viendo en «Otros movimientos». Test primero en rojo. Renderer en verde: `@core/ui` 276, Retail 1094, Elaborados 233, Servicios 86. En la app Servicios con datos aislados: seña de $ 5.000 devuelta, venta con propina de $ 1.000 anulada, venta vigente de $ 25.000 y gasto de $ 500; «Total neto» muestra $ 24.500.
 
 **Verificación.** Dos tests primero en rojo. Renderer en verde: `@core/ui` 276, Retail 1093, Elaborados 233, Servicios 79. En la app Retail con datos aislados: venta de $ 2.541, otra de $ 16.093 anulada y un gasto de $ 500; «Total neto» muestra $ 2.041 y «Otros movimientos», solo el gasto.
+
+## ADR-168 — Backups con contraseña y código de rescate
+
+**Estado:** Aceptado — implementado · **Fecha:** 2026-12-29 · **Reemplaza:** ADR-021, punto 8 (certificados en el backup y contraseña que no se guarda)
+
+**Motivo.** Servicios guarda fichas con datos de salud (ADR-163) y ningún backup salía cifrado: el motor sabía cifrar, pero ninguna pantalla ni proceso le pasaba una contraseña. La casilla «Incluir certificados AFIP» guardaba la opción y no hacía nada. Conectarla no servía: los certificados están cifrados con `safeStorage` para esa PC y el ADR-162 dice que no van en un backup.
+
+**Decisión** (del usuario).
+1. **La define quien tiene `backup.crear`**, en Backup/Restore. Hay una por PC, es opcional en las tres apps y pide lo mismo que una contraseña de usuario. Cambiarla o quitarla pide la actual o el código. Servicios avisa mientras no haya una.
+2. **Código de rescate** de 25 caracteres, que se ve una sola vez y se puede imprimir. Cada copia se abre con la contraseña o con el código. Sin ninguno de los dos no se recupera: no hay clave maestra nuestra. Cambiar la contraseña genera otro código; las copias anteriores siguen con los suyos.
+3. **Con contraseña definida, toda copia sale cifrada:** la manual, la del cierre de caja y las previas a migrar, restaurar y sincronizar.
+4. **Si la clave no se puede leer**, las copias manual y de cierre no se hacen (`CLAVE_BACKUP_ILEGIBLE`): la carpeta puede estar en la nube. Lo avisan Backup/Restore y el cierre de caja, y la automática queda en «Errores del sistema». Las previas a migrar, restaurar y sincronizar salen sin cifrar para no trabar el arranque: quedan junto a la base, que tampoco está cifrada.
+5. **Se quita la casilla de certificados.** En una PC nueva se saca otro. La clave `backup_incluir_certs` queda sembrada y sin uso.
+
+**Cómo funciona.** Cada copia se cifra (AES-256-GCM) con una clave propia al azar, guardada en `cifrado.json` dos veces: cerrada con una clave derivada de la contraseña y con otra derivada del código (scrypt, N = 2^17, menos de 1 s por intento). El manifest queda autenticado: si alguien lo cambia, la copia no abre. La PC guarda las dos claves derivadas, no la contraseña ni el código, en `userData/backup-clave.bin` con `safeStorage` (como ADR-048). La base lleva la marca `backup_con_clave` en `parametros_sistema`: al restaurar en otra PC falta el archivo, y la marca evita que las copias vuelvan a salir sin cifrar sin que nadie se entere. El restore usa la misma lectura del archivo que validó.
+
+**Límites.**
+- Protege las copias, no la base en uso.
+- Sin la contraseña se siguen viendo la fecha, la versión y la cantidad de registros por tabla.
+- Las copias hechas antes no se cifran.
+- La copia diaria del hub (`@core/hub`) no está cifrada.
+- Una versión anterior de la app no abre estas copias.
+
+**Verificación.** Tests nuevos del cifrado, del almacén de la clave, de los handlers con base real y de las pantallas. En la app Servicios con datos aislados: la clienta de prueba se lee en la copia sin contraseña y no en la cifrada; el cierre de caja dejó su copia cifrada; en otra carpeta de datos, la copia se rechazó sin contraseña y con una equivocada, y se restauró con el código en minúsculas y sin guiones; ahí mismo avisaron Backup/Restore y el cierre de caja; una copia vieja sin cifrar se restauró. En Retail y Elaborados: definir la contraseña, hacer la copia y validarla. No probado: la impresión del código en una impresora ni dos PCs distintas.

@@ -94,6 +94,10 @@ export const POLITICAS_CANALES_CORE: PoliticasCanales = {
   'backup:ejecutar': 'permiso:backup.crear',
   'backup:listar': 'permiso:backup.crear',
   'backup:eliminar': 'permiso:backup.crear',
+  // Cualquiera con sesión: el cierre de caja avisa si la copia automática no va a salir.
+  'backup:estadoClave': 'sesion',
+  'backup:definirClave': 'permiso:backup.crear',
+  'backup:quitarClave': 'permiso:backup.crear',
   'backup:evaluarDepuracion': 'permiso:backup.crear',
   'backup:depurar': 'permiso:backup.crear',
   'sistema:erroresListar': 'permiso:backup.crear',

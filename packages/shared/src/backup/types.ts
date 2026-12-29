@@ -26,6 +26,16 @@ export interface BackupListItem {
   app_version: string;
 }
 
+/**
+ * Contraseña de los backups de esta PC (ADR-168). `ilegible`: las copias llevan contraseña, pero esta PC no
+ * tiene la clave o Windows no la puede abrir; hasta definirla de nuevo no hay copias en la carpeta destino.
+ */
+export interface EstadoClaveBackup {
+  estado: 'sin_clave' | 'activa' | 'ilegible';
+  /** Cuándo se definió, en milisegundos Unix. */
+  creada: number | null;
+}
+
 export type RestoreCompatibilidad = 'direct' | 'migrate' | 'incompatible';
 
 /**

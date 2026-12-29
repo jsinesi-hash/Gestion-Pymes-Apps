@@ -6,7 +6,7 @@
 ## 1. Datos
 
 - Base: `%APPDATA%\servicios-client\servicios.db`. Desinstalar o reinstalar **no** la borra.
-- **Los backups no llevan contraseña y guardan las fichas de los clientes, que son datos de salud.** Acordar con el negocio en qué carpeta quedan y quién entra a ella. Si va a la nube o a un pendrive, también.
+- **Los backups guardan las fichas de los clientes, que son datos de salud.** Definir la contraseña con el negocio en Sistema → Backup/Restore (ADR-168) y dejar anotado el código de rescate fuera de la PC: sin ninguno de los dos, un backup no se puede abrir. Acordar también en qué carpeta quedan.
 
 ## 2. Construir el instalador
 
