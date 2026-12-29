@@ -94,6 +94,8 @@ export function registroSyncCore(): RegistroSync {
     sync_outbox: { tipo: 'local' },
     sync_aplicando: { tipo: 'local' },
     sync_recibido_en_espera: { tipo: 'local' },
+    // backup
+    restore_log: { tipo: 'local' }, // restauraciones hechas en esta PC (ADR-022, ADR-169)
     // geo — catálogo de referencia sembrado en cada instalación (ADR-024).
     provincia: { tipo: 'local' },
     departamento: { tipo: 'local' },

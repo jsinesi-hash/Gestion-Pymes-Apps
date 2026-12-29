@@ -636,6 +636,12 @@ N `aviso`.
   de la BD y fuera del backup (ADR-048 §6, `correo/smtp-secret.ts`). Mismo tratamiento
   que los certificados de ARCA y la clave que cifra los backups (ADR-168).
 
+### Backup (`schema/backup.ts` en `@core/db` — 1 tabla)
+
+- **`restore_log`** (local, no sincroniza, sin FK; ADR-022, ADR-169): `id`, `fecha` (**ISO 8601 en TEXT**, no Unix),
+  `usuario_id`, `archivo_origen`, `manifest_backup`, `row_counts_antes`, `row_counts_despues`, `resultado`,
+  `error_detalle`. La escribe `ejecutarRestoreAtomico` sobre la base ya restaurada; una app nueva la crea en su migración.
+
 
 ## 8. Matriz RBAC
 

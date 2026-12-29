@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-29 (**Backups con contraseña** (ADR-168) — rama `claude/gracious-thompson-3f3596`: en las tres apps se define una contraseña en Backup/Restore y desde ahí todas las copias salen cifradas, también la del cierre de caja. Se abren con la contraseña o con un código de rescate que se ve una sola vez. Las copias viejas se siguen restaurando. Se quitó la casilla de certificados, que no hacía nada. → siguiente: probar Servicios en una PC limpia y publicar.)
+**Última actualización:** 2026-12-29 (**Las restauraciones quedan registradas en las tres apps** (ADR-169) — rama `claude/angry-chaum-e76015`: Elaborados y Servicios no tenían la tabla `restore_log`, así que restauraban bien pero sin anotar quién, cuándo ni desde qué archivo. La suma una migración aditiva en cada una. Sin cambios en pantalla. → siguiente: probar Servicios en una PC limpia y publicar.)
+
+**Anterior:** 2026-12-29 (**Backups con contraseña** (ADR-168) — rama `claude/gracious-thompson-3f3596`: en las tres apps se define una contraseña en Backup/Restore y desde ahí todas las copias salen cifradas, también la del cierre de caja. Se abren con la contraseña o con un código de rescate que se ve una sola vez. Las copias viejas se siguen restaurando. Se quitó la casilla de certificados, que no hacía nada. → siguiente: probar Servicios en una PC limpia y publicar.)
 
 **Anterior:** 2026-12-29 (**Servicios · PR12 — Reportes, demo e instalador 1.0.0** (ADR-163) — rama `feat/servicios-pr12-reportes`: ingresos por servicio, empleado y producto; ocupación y ausencias; todo exportable, también las comisiones. Datos de demo de estética e instalador probado con `pnpm smoke`. Último PR del plan. **Sin publicar ni etiquetar.** PR9 a PR12 están abiertos y encadenados: #131 → #132 → #133 → este. → siguiente: mergearlos, probar en una PC limpia y mostrárselo a la clienta.)
 
@@ -335,7 +337,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 - **Fase online (R4)**: análisis en `docs/Revisiones/2026-11-16-analisis-fase-online.md` e índice en `docs/Roadmap-fase-online-referencias.md`. F0 completa: ADR-149 a 156 aceptados. Próximo: plan de F1 (preparación local, en 1.x). F1 (preparación local) en 1.x; multi-terminal en 2.0.0.
 - **Servicios 1.0.0** (ADR-163): tercera app, para un centro de estética; después veterinaria, gimnasio y taller mecánico. Plan de 12 PRs aprobado (2026-12-22); los 12 hechos, falta publicar. Guía: `docs/RUNBOOK-servicios-release.md`. Segunda entrega: paquetes de sesiones y turnos fijos.
 - **R2 fiscal** (Retail 2.2.0 y Elaborados 2.1.0): facturación ARCA en cada caja (ADR-013, ADR-162), CAE, facturas y notas A/B/C. Plan de 8 PRs aprobado (2026-12-22); PR1 a PR8 hechos; falta la primera factura real, con CUIT inscripto y certificado de producción, y publicar las versiones. La interfaz B1 (`ComprobantePayload`, ADR-097) ya existe con el ticket interno como consumidor.
-- **Elaborados, próxima versión:** incluye el arreglo del backup (ADR-164) y el del arqueo con vuelto (ADR-166). En las notas hay que pedir que se vuelva a guardar Sistema → Backup/Restore y que se actualice con la caja cerrada.
+- **Elaborados, próxima versión:** incluye el arreglo del backup (ADR-164) y el del arqueo con vuelto (ADR-166), y registra las restauraciones (ADR-169). En las notas hay que pedir que se vuelva a guardar Sistema → Backup/Restore y que se actualice con la caja cerrada.
 - **R3** restante: CCteProv diferida (ADR-019), comprobantes de compra (tabla existe, sin UI)
 - ✅ **2.0.0-beta — F2 de la fase online** (ADR-158): varias cajas con un hub en la red local (emparejar, sync, coordinadora, bloques de SKU, alertas, el hub como servicio). Retail en `2.0.0-beta`, sin publicar.
 - ✅ **2.0.0 — F3 de la fase online** (ADR-155, ADR-159): conflictos consultables y resolubles, indicador de sync, caja compartida, backup del hub y convivencia de versiones. Retail en `2.0.0`, sin publicar (el tag se decide aparte).
@@ -459,6 +461,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 | 164 | Elaborados siembra las claves del backup; un test compara las claves que escribe la pantalla con las sembradas. La pantalla y el cierre de caja avisan si la carpeta no está guardada | Aceptado — implementado (sin publicar) |
 | 165 | El runner de tests del main exige constancia de que vitest terminó; runner único en `scripts/` | Aceptado — implementado |
 | 168 | Backups con contraseña opcional y código de rescate; la clave vive en `safeStorage`; los certificados de ARCA no van en el backup | Aceptado — implementado |
+| 169 | `restore_log` pasa a `@core/db` como tabla local; Elaborados y Servicios la crean, y sus restauraciones quedan registradas | Aceptado — implementado |
 
 > Detalle completo en `docs/ADR-Log-ferreteria.md`. **Nota:** esta tabla saltea 052–063 (el
 > ADR-Log está más adelantado que este Estado; pendiente de reconciliar).
@@ -519,6 +522,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-29` — **Registro de restauraciones en Elaborados y Servicios (ADR-169)** (rama `claude/angry-chaum-e76015`). `restore_log` se declara en `@core/db` (`local` en el registro de sync). Migraciones aditivas `0028_adr169_restore_log` (Elaborados) y `0011_adr169_restore_log` (Servicios); Retail ya la tenía. Tests: `restore-log.test.ts` en cada app. Cierra el hallazgo del ADR-168.
 - `2026-12-29` — **Backups con contraseña y código de rescate (ADR-168)** (rama `claude/gracious-thompson-3f3596`). `@core/main`: `backup/cifrado.ts`, `cifrado-config.ts` y `clave-backup.ts`; canales `backup:estadoClave`, `definirClave` y `quitarClave`. `@core/ui`: sección «Contraseña» en Backup/Restore y aviso en el cierre de caja. Sin migraciones. **Hallazgo aparte:** Elaborados y Servicios no tienen la tabla `restore_log`, así que sus restauraciones no quedan registradas (ADR-022).
 - `2026-12-29` — **Caja: «Total neto» sin restar señas ni propinas devueltas (ADR-167)** (rama `fix/total-neto-senas`). `CajaDashboard` (`@core/ui`) excluye de la resta los egresos con motivo `sena` o `propina`. Solo pantalla.
 - `2026-12-28` — **Caja: «Total neto» (ADR-167)** (rama `fix/caja-total-neto`). `CajaDashboard` (`@core/ui`) excluye los egresos con `referencia_tipo = 'anulacion_venta'` del total y de «Otros movimientos». Solo pantalla. Tests en `apps/retail/.../CajaDashboard.test.tsx`.
