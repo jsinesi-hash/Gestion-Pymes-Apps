@@ -347,6 +347,9 @@ importers:
       electron:
         specifier: ^32.2.0
         version: 32.3.3
+      electron-builder:
+        specifier: ^25.1.8
+        version: 25.1.8(electron-builder-squirrel-windows@25.1.8)
       jsdom:
         specifier: ^29.1.1
         version: 29.1.1

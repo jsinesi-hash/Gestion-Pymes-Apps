@@ -17,6 +17,7 @@ const SVG_BACKUP = S([<ellipse key="a" cx="12" cy="5" rx="9" ry="3" />, <path ke
 
 const SVG_STOCK = I('M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10');
 const SVG_COBRAR = I('M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6');
+const SVG_REPORTES = I('M4 20V10M10 20V4M16 20v-7M22 20H2');
 const SVG_AGENDA = I('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M12 13v3l2 1');
 
 const NAV_SERVICIOS: NavGroup[] = [
@@ -82,6 +83,14 @@ const NAV_SERVICIOS: NavGroup[] = [
       { label: 'Feriados', to: '/equipo/feriados', icon: I('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4'), permiso: 'empleado.gestionar' },
       { label: 'Comisiones', to: '/equipo/comisiones', icon: I('M19 5L5 19M8 7h.01M16 17h.01'), permiso: 'comision.ver' },
     ],
+  },
+  {
+    key: 'reportes',
+    label: 'Reportes',
+    icon: SVG_REPORTES,
+    standalone: true,
+    permiso: 'dashboard.ver',
+    items: [{ label: 'Reportes', to: '/reportes', icon: SVG_REPORTES, permiso: 'dashboard.ver' }],
   },
   {
     key: 'sistema',

@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR11 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, implementado (12 PRs); 1.0.0 sin publicar · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5803,6 +5803,16 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - Apagado de fábrica. El texto y las horas se cambian en Sistema → Recordatorios.
 
 **Verificación (PR11).** En la app con datos aislados: cargar la ficha, corregir una evolución y ver la anterior, quién la abrió, la pantalla de recordatorios y el aviso de backup. Con la profesional: entra desde un turno suyo y se le niega la de otros; la recepción no ve la ficha. **Sin probar:** abrir WhatsApp de verdad (se comprobó el enlace por tests) y mandar un email real, porque no hay correo configurado. La ficha todavía no la vio la clienta.
+
+**Implementación (PR12, 2026-12-29): reportes, demo e instalador.**
+- **Ingresos** por servicio, empleado y producto: lo cobrado en ventas no anuladas, con los descuentos de línea y general, IVA incluido y sin propinas. El redondeo al peso no se reparte, así que la suma de las filas puede diferir en centavos del total.
+- **Ocupación:** horas con turnos sobre el horario, sin feriados ni ausencias. Las esperas en que el empleado queda libre no cuentan. Los horarios no guardan historia: un período viejo se mide con el horario de hoy, y la pantalla lo dice. Pasa del 100 % quien atendió fuera de su horario.
+- Se pide `dashboard.ver` para ver y `export.supervisor` para exportar. Hasta un año por consulta; la exportación completa no tiene tope.
+- **Demo** (`pnpm seed:dev:servicios`): carga por los mismos handlers que las pantallas y no escribe si ya hay empleados.
+- **Instalador** como el de Elaborados (ADR-111), sin la entrada del hub. Usa el mismo ícono que las otras dos apps.
+- **Rendimiento:** con 14.600 turnos en un año, en esta PC, abrir un día o una semana tarda menos de 10 ms y el reporte del año, unos 0,3 s. Quedó como test, con límites holgados.
+
+**Verificación (PR12).** En la app con la demo: agenda, los dos reportes y comisiones; los importes cierran entre sí. El instalador pasó `pnpm smoke`, y el programa empaquetado abre, deja entrar y muestra los reportes. La exportación a CSV y Excel se comprobó con tests que escriben el archivo. **Sin probar:** elegir la carpeta en la ventana de Windows al exportar, e instalar en una PC limpia.
 
 ---
 

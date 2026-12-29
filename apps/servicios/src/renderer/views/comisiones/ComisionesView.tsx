@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { formatPesos, useAuth } from '@core/ui';
+import { ExportarButton, formatPesos, useAuth } from '@core/ui';
+import { EXPORT_COMISIONES } from '../../../common/reportes';
 import { useCarga } from '../../hooks/useCarga';
 import { traerResumen, type ResumenEmpleado } from './api';
 import { DetalleModal } from './DetalleModal';
@@ -29,7 +30,7 @@ export function ComisionesView() {
 
   return (
     <div className="panel" style={{ flex: 1 }}>
-      <div className="toolbar"><PeriodoCampos periodo={periodo} onChange={setPeriodo} /></div>
+      <div className="toolbar"><PeriodoCampos periodo={periodo} onChange={setPeriodo} /><div className="ml-auto" /><ExportarButton definicion={EXPORT_COMISIONES} filtrosActivos={periodo} /></div>
       {error && <div className="alert-danger" role="alert">{error}</div>}
       <div className="table-wrap">
         <table>

@@ -9,6 +9,7 @@ import { registerEquipoHandlers } from './equipo';
 import { registerFichaHandlers } from './ficha';
 import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
 import { registerRecordatorioHandlers, type AbrirEnlace } from './recordatorio';
+import { EXPORTADORES_SERVICIOS, registerReporteHandlers } from './reporte';
 import { registerSenaHandlers } from './sena';
 import { registerStockHandlers } from './stock';
 import { registerTurnoHandlers } from './turnos';
@@ -33,6 +34,7 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
   registerCoreHandlers(ipc, db, {
     migrationsFolder: deps.migrationsFolder,
     navegacion: navegacionServicios,
+    exportadores: EXPORTADORES_SERVICIOS,
     lineasDeVenta: (tx, ventaId) => lineasFiscalesServicios(tx as unknown as Db, ventaId),
     imprimirHtml: deps.imprimirHtml,
   });
@@ -45,4 +47,5 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
   registerComisionHandlers(ipc, db);
   registerFichaHandlers(ipc, db);
   registerRecordatorioHandlers(ipc, db, deps.abrirEnlace);
+  registerReporteHandlers(ipc, db);
 }

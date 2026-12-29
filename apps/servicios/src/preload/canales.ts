@@ -91,5 +91,9 @@ export function canalesServicios(invoke: Invoke) {
       turno: (p: { turno_id: string }) => invoke('recordatorio:turno', p),
       ultimos: () => invoke('recordatorio:ultimos'),
     },
+    reporte: {
+      ingresos: (p: { desde: string; hasta: string }) => invoke('reporte:ingresos', p),
+      agenda: (p: { desde: string; hasta: string }) => invoke('reporte:agenda', p),
+    },
   };
 }

@@ -7,6 +7,8 @@
     "dev:elaborados": "pnpm --filter elaborados-client dev",
     "dev:servicios": "pnpm --filter servicios-client dev",
     "dist:elaborados": "pnpm --filter elaborados-client dist:full",
+    "dist:servicios": "pnpm --filter servicios-client dist:full",
+    "seed:dev:servicios": "pnpm --filter servicios-client seed:dev",
     "seed:base:elaborados": "pnpm --filter elaborados-client seed:base",
     "seed:dev:elaborados": "pnpm --filter elaborados-client seed:dev",
     "build": "pnpm --filter ferreteria-client build",

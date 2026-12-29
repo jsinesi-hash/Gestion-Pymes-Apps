@@ -1,10 +1,14 @@
 {
   "name": "servicios-client",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "main": ".vite/build/index.js",
   "scripts": {
     "dev": "electron-forge start",
     "build": "electron-forge package",
+    "dist": "node scripts/dist.cjs",
+    "dist:full": "pnpm rebuild:electron && pnpm dist",
+    "smoke": "node scripts/smoke-packaged.cjs",
+    "seed:dev": "node scripts/seed-dev.cjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm run typecheck && vitest run && node scripts/test-node.cjs --serial",
     "rebuild:electron": "electron-rebuild -f -w better-sqlite3",
@@ -39,6 +43,7 @@
     "@vitest/coverage-v8": "^2.1.9",
     "drizzle-kit": "^0.29.0",
     "electron": "^32.2.0",
+    "electron-builder": "^25.1.8",
     "jsdom": "^29.1.1",
     "tsx": "^4.19.2",
     "typescript": "^5.6.0",
