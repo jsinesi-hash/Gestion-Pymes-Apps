@@ -15,8 +15,9 @@ describe('B2 — registro de sync de Retail', () => {
     // negocio); aviso = outbox local (ADR-047 §10); recuperacion_password = códigos locales (ADR-137);
     // sync_outbox/sync_aplicando = cola de cambios e interruptor de la terminal (ADR-150);
     // comprobante_envio = cola de pedidos a ARCA (ADR-162);
-    // sync_recibido_en_espera = lo que bajó del hub y todavía no se puede aplicar (ADR-159).
+    // sync_recibido_en_espera = lo que bajó del hub y todavía no se puede aplicar (ADR-159);
+    // restore_log = restauraciones hechas en esta PC (ADR-022, ADR-169).
     const locales = Object.entries(registroSyncRetail()).filter(([, e]) => e.tipo === 'local').map(([t]) => t).sort();
-    expect(locales).toEqual(['aviso', 'comprobante_envio', 'departamento', 'localidad', 'parametros_sistema', 'provincia', 'recuperacion_password', 'sync_aplicando', 'sync_outbox', 'sync_recibido_en_espera']);
+    expect(locales).toEqual(['aviso', 'comprobante_envio', 'departamento', 'localidad', 'parametros_sistema', 'provincia', 'recuperacion_password', 'restore_log', 'sync_aplicando', 'sync_outbox', 'sync_recibido_en_espera']);
   });
 });

@@ -7,3 +7,4 @@ export * from './config';
 export * from './ventas';
 export * from './fiscal';
 export * from './sync';
+export * from './backup';

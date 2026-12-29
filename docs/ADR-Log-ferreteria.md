@@ -5931,3 +5931,24 @@ En Windows, cuando otro programa mata el proceso, Node informa un código y no u
 - Una versión anterior de la app no abre estas copias.
 
 **Verificación.** Tests nuevos del cifrado, del almacén de la clave, de los handlers con base real y de las pantallas. En la app Servicios con datos aislados: la clienta de prueba se lee en la copia sin contraseña y no en la cifrada; el cierre de caja dejó su copia cifrada; en otra carpeta de datos, la copia se rechazó sin contraseña y con una equivocada, y se restauró con el código en minúsculas y sin guiones; ahí mismo avisaron Backup/Restore y el cierre de caja; una copia vieja sin cifrar se restauró. En Retail y Elaborados: definir la contraseña, hacer la copia y validarla. No probado: la impresión del código en una impresora ni dos PCs distintas.
+
+## ADR-169 — Las restauraciones quedan registradas en las tres apps
+
+**Estado:** Aceptado — implementado · **Fecha:** 2026-12-29 · **Completa:** ADR-022
+
+**Motivo.** Al restaurar, `@core/main` anota en `restore_log` quién lo hizo, cuándo y desde qué archivo. La tabla la creaba solo una migración de Retail. En Elaborados y Servicios la escritura fallaba con `no such table: restore_log`: la restauración salía bien, pero el único rastro era un error en la consola. Las barandas no lo detectaron porque la tabla tampoco estaba en el esquema de Drizzle. Apareció al probar el ADR-168.
+
+**Decisión.**
+1. **La tabla pasa a `@core/db`** (`schema/backup.ts`), porque quien la escribe es el núcleo. Tiene las mismas columnas que creó Retail en su migración `0006`.
+2. **Es `local` en el registro de sync:** cuenta lo que pasó en esa PC. No viaja al hub ni existe en Postgres. No tiene FK: el usuario que restauró puede no existir en la copia.
+3. **Migración aditiva en cada app que no la tenía:** `0028_adr169_restore_log` en Elaborados y `0011_adr169_restore_log` en Servicios. Retail no necesita ninguna.
+4. **La escritura sigue sin cortar la restauración** si falla: para ese momento la base ya se reemplazó.
+
+Con la tabla en el esquema, la baranda B2 exige que toda app la declare.
+
+**Límites.**
+- Las restauraciones anteriores no se pueden reconstruir.
+- El registro vive en la base que se restaura: la copia trae el suyo, así que las filas posteriores a esa copia quedan solo en el backup previo que se hace antes de restaurar. Ya era así en Retail.
+- Ninguna pantalla lo muestra.
+
+**Verificación.** `restore-log.test.ts` en Elaborados y Servicios, primero en rojo: las migraciones crean la tabla, una restauración deja su fila y también la deja restaurar una copia anterior a la tabla. Typecheck en verde. Suites del main con `--serial` en verde: Retail 1645, Elaborados 301, Servicios 253, `@core/main` 339, `@core/hub` 169. Renderer: Retail 1092, Elaborados 233, Servicios 122, `@core/ui` 287. En las dos apps, con datos aislados y partiendo de una base de la versión anterior: la app migró, y desde Backup/Restore se restauró la copia previa a la migración, que no tenía la tabla. Se reinició y quedó una fila con el usuario, la fecha, el archivo y el resultado, aunque ese usuario no existe en la copia.
