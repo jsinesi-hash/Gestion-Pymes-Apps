@@ -1,7 +1,7 @@
 // La factura de una venta en la base (ADR-162): nace con la venta, sin número, y el emisor le consigue el CAE después.
 import { eq } from 'drizzle-orm';
 import {
-  cbteTipo, condicionIvaReceptorId, documentoReceptor, generateId, importesFiscales, letraComprobante, nombreCompletoCliente,
+  cbteTipo, condicionIvaReceptorId, documentoReceptor, generateId, importesFiscales, letraComprobante, nombreCompletoCliente, prestacionFiscal,
   tipoComprobante, type CondicionFiscalComprobante, type Letra, type LineaFiscal,
 } from '@ferreteria/shared';
 import * as schema from '@core/db';
@@ -18,6 +18,9 @@ export interface DatosFactura {
 }
 
 export const ambienteArca = (db: DbConfig) => (leerParametro(db, 'arca_ambiente') === 'produccion' ? 'produccion' as const : 'homologacion' as const);
+
+/** Día de calendario en la hora de la PC. */
+const dia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
  * Va en la transacción de la venta y nunca la frena: si los datos no alcanzan para facturar, la factura queda rechazada
@@ -43,6 +46,7 @@ export function crearFactura(tx: VentaTx, d: DatosFactura): ComprobanteRow | nul
   }));
   const importes = intentar(() => importesFiscales({ letra, totalCentavos: d.totalCentavos, lineas: d.lineas }));
 
+  const prestacion = prestacionFiscal(d.lineas, dia(d.now));
   const id = generateId();
   const codigo = cbteTipo(letra, 'factura');
   tx.insert(schema.comprobante).values({
@@ -54,6 +58,7 @@ export function crearFactura(tx: VentaTx, d: DatosFactura): ComprobanteRow | nul
     importe_neto_centavos: importes?.netoCentavos ?? 0, importe_iva_centavos: importes?.ivaCentavos ?? 0,
     importe_exento_centavos: importes?.exentoCentavos ?? 0, importe_no_gravado_centavos: importes?.noGravadoCentavos ?? 0,
     importe_total_centavos: d.totalCentavos,
+    concepto: prestacion?.concepto ?? null, servicio_desde: prestacion?.desde ?? null, servicio_hasta: prestacion?.hasta ?? null,
     estado: motivo ? 'rechazado' : 'pendiente_cae', observaciones_arca: motivo,
     ...d.sync,
   }).run();

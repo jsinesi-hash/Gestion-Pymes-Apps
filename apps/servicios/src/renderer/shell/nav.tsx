@@ -19,7 +19,7 @@ const SVG_STOCK = I('M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10');
 const SVG_COBRAR = I('M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6');
 const SVG_AGENDA = I('M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M12 13v3l2 1');
 
-export const NAV_SERVICIOS: NavGroup[] = [
+const NAV_SERVICIOS: NavGroup[] = [
   {
     key: 'agenda',
     label: 'Agenda',
@@ -93,6 +93,16 @@ export const NAV_SERVICIOS: NavGroup[] = [
       { label: 'Roles y permisos', to: '/config/roles-permisos', icon: SVG_CLIENTES, permiso: 'usuario.administrar' },
       { label: 'Backup/Restore', to: '/config/backup-restore', icon: SVG_BACKUP, permiso: 'backup.crear' },
       { label: 'Email / SMTP', to: '/config/smtp', icon: SVG_SISTEMA, permiso: 'config.fiscal' },
+      { label: 'Facturación ARCA', to: '/config/facturacion', icon: SVG_SISTEMA, permiso: 'config.fiscal' },
     ],
   },
 ];
+
+/** ADR-162: con la facturación de ARCA encendida, Caja pasa a ser un grupo con «Comprobantes». */
+export function buildNavServicios(flags: { comprobantes: boolean }): NavGroup[] {
+  if (!flags.comprobantes) return NAV_SERVICIOS;
+  return NAV_SERVICIOS.map((g) => (g.key !== 'caja' ? g : {
+    key: g.key, label: g.label, icon: g.icon,
+    items: [...g.items, { label: 'Comprobantes', to: '/comprobantes', icon: I('M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4'), permiso: 'comprobante.emitir' }],
+  }));
+}

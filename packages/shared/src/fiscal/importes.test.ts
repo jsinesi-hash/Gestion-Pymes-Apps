@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { importesFiscales, type LineaFiscal, type ImportesFiscales } from './importes';
+import { importesFiscales, prestacionFiscal, type LineaFiscal, type ImportesFiscales } from './importes';
 import { redondearPeso } from '../precio';
 
 const iva = (subtotalCentavos: number, alicuotaIva: number): LineaFiscal => ({ subtotalCentavos, alicuotaIva, impuestoTipo: 'iva' });
@@ -8,6 +8,23 @@ const noGravado = (subtotalCentavos: number): LineaFiscal => ({ subtotalCentavos
 
 /** [FE] 10048: el total es exactamente la suma de sus partes. */
 const suma = (i: ImportesFiscales) => i.netoCentavos + i.ivaCentavos + i.exentoCentavos + i.noGravadoCentavos;
+
+describe('prestacionFiscal', () => {
+  const servicio = (fechaServicio?: string): LineaFiscal => ({ ...iva(100, 21), concepto: 'servicio', ...(fechaServicio ? { fechaServicio } : {}) });
+  it('solo productos: nada que informar', () => {
+    expect(prestacionFiscal([iva(100, 21), { ...iva(100, 21), concepto: 'producto' }], '2026-12-29')).toBeNull();
+  });
+  it('solo servicios: concepto 2, de la primera fecha a la última; sin fecha vale la de la venta', () => {
+    expect(prestacionFiscal([servicio('2026-12-20'), servicio()], '2026-12-29')).toEqual({ concepto: 2, desde: '2026-12-20', hasta: '2026-12-29' });
+  });
+  it('mezcla: concepto 3', () => {
+    expect(prestacionFiscal([servicio('2026-12-20'), iva(100, 21)], '2026-12-29')).toEqual({ concepto: 3, desde: '2026-12-20', hasta: '2026-12-20' });
+  });
+  it('lo que quedó en $ 0 no cuenta', () => {
+    expect(prestacionFiscal([servicio('2026-12-20'), iva(0, 21)], '2026-12-29')).toMatchObject({ concepto: 2 });
+    expect(prestacionFiscal([{ ...servicio(), subtotalCentavos: 0 }, iva(100, 21)], '2026-12-29')).toBeNull();
+  });
+});
 
 describe('importesFiscales — clases A y B', () => {
   it('una alícuota: separa neto e IVA del precio con IVA incluido', () => {

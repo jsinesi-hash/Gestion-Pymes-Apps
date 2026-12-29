@@ -17,7 +17,23 @@ export type LineaFiscal = {
   alicuotaIva: number;
   /** null: venta anterior a que se guardara el tipo de impuesto de la línea. */
   impuestoTipo: ImpuestoTipo | null;
+  /** Qué se vendió. Sin informar, un producto. */
+  concepto?: 'producto' | 'servicio';
+  /** Día en que se presta el servicio, `AAAA-MM-DD`. Sin informar, el de la venta. */
+  fechaServicio?: string;
 };
+
+/** Lo que pide ARCA cuando hay servicios. Concepto 2: solo servicios; 3: también productos. Días `AAAA-MM-DD`. */
+export type PrestacionFiscal = { concepto: 2 | 3; desde: string; hasta: string };
+
+/** `null` si son todos productos (concepto 1), que no llevan fechas. */
+export function prestacionFiscal(lineas: readonly LineaFiscal[], fechaVenta: string): PrestacionFiscal | null {
+  const cobradas = lineas.filter((l) => l.subtotalCentavos > 0);
+  const servicios = cobradas.filter((l) => l.concepto === 'servicio');
+  if (servicios.length === 0) return null;
+  const dias = servicios.map((l) => l.fechaServicio ?? fechaVenta).sort();
+  return { concepto: servicios.length === cobradas.length ? 2 : 3, desde: dias[0]!, hasta: dias.at(-1)! };
+}
 
 /** Un elemento de `AlicIva`. */
 export type AlicuotaFiscal = { alicuotaId: number; baseCentavos: number; importeCentavos: number };

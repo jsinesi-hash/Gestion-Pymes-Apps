@@ -74,7 +74,7 @@ export async function buildFacturaHtml(f: FacturaImpresa, items: readonly ItemCo
       <div>CUIT ${conGuiones(e.cuit)}</div>${e.ingresos_brutos ? `<div>Ingresos Brutos: ${esc(e.ingresos_brutos)}</div>` : ''}<div>INICIO DE ACTIVIDADES: ${fecha(e.inicio_actividades)}</div></div>
   </div>
   <div class="bloque"><div>${esc(r.nombre)}</div>${documento}${r.domicilio ? `<div>${esc(r.domicilio)}</div>` : ''}<div>${LEYENDA_IVA[r.condicion_iva] ?? esc(r.condicion_iva)}</div>
-    <div>Condición de venta: ${esc(condicionVenta)}</div><div>Venta ${esc(f.numero_interno)}</div>${f.asociado ? `<div>Comprobante asociado: ${nombreFactura(f.asociado)} del ${fecha(f.asociado.fecha)}</div>` : ''}</div>
+    <div>Condición de venta: ${esc(condicionVenta)}</div><div>Venta ${esc(f.numero_interno)}</div>${f.servicio ? `<div>Período facturado: ${fecha(f.servicio.desde)} al ${fecha(f.servicio.hasta)}</div><div>Vencimiento del pago: ${fecha(f.servicio.vencimiento_pago)}</div>` : ''}${f.asociado ? `<div>Comprobante asociado: ${nombreFactura(f.asociado)} del ${fecha(f.asociado.fecha)}</div>` : ''}</div>
   <table class="items"><thead><tr><th>Descripción</th><th class="r">Cantidad</th><th class="r">Precio unitario</th><th class="r">Bonif.</th>${letra === 'A' ? '<th class="r">IVA</th>' : ''}<th class="r">Importe</th></tr></thead>
     <tbody>${lineas.map(deLinea).join('')}</tbody></table>
   <table class="totales">${totales}</table>

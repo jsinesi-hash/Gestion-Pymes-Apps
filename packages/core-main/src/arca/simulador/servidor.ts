@@ -57,6 +57,10 @@ function rechazoDe(d: NodoXml, cbteTipo: number, ultimo: number): [number, strin
   if (cbteTipo >= 11 && alicuotas.length > 0) return [10071, 'Para comprobantes tipo C el array de IVA no debe informarse.'];
   if (new Set(ids).size !== ids.length) return [10022, 'El campo Id en AlicIVA no debe repetirse.'];
   if (cbteTipo < 11 && alicuotas.reduce((s, a) => s + centavos(a, 'Importe'), 0) !== c('ImpIVA')) return [10023, 'La suma de los importes de AlicIVA debe ser igual a ImpIVA.'];
+  const fechas = ['FchServDesde', 'FchServHasta', 'FchVtoPago'].map((c2) => texto(d, c2));
+  if (texto(d, 'Concepto') === '1' ? fechas.some(Boolean) : !fechas.every(Boolean) || fechas[0]! > fechas[1]! || fechas[2]! < texto(d, 'CbteFch')!) {
+    return [99003, 'Simulador: las fechas del servicio no corresponden al concepto.'];
+  }
   if (!texto(d, 'CondicionIVAReceptorId')) return [10246, 'El campo Condicion Frente al IVA del receptor es obligatorio.'];
   if (![1, 6, 11].includes(cbteTipo) && todos(d, 'CbtesAsoc', 'CbteAsoc').length === 0) return [10197, 'Debe informar al menos un comprobante asociado.'];
   return null;

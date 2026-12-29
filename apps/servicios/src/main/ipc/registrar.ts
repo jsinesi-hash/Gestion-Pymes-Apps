@@ -10,7 +10,7 @@ import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
 import { registerSenaHandlers } from './sena';
 import { registerStockHandlers } from './stock';
 import { registerTurnoHandlers } from './turnos';
-import { registerVentaHandlers } from './venta';
+import { lineasFiscalesServicios, registerVentaHandlers } from './venta';
 
 type Db = BetterSQLite3Database<typeof schema>;
 
@@ -29,6 +29,7 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
   registerCoreHandlers(ipc, db, {
     migrationsFolder: deps.migrationsFolder,
     navegacion: navegacionServicios,
+    lineasDeVenta: (tx, ventaId) => lineasFiscalesServicios(tx as unknown as Db, ventaId),
     imprimirHtml: deps.imprimirHtml,
   });
   registerEquipoHandlers(ipc, db);

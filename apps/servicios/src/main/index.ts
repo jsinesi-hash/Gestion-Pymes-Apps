@@ -9,7 +9,7 @@ if (started) app.quit();
 
 import { db } from './db/client';
 import { runStartup } from './startup';
-import { activarFirmaBackup, activarLockoutPersistente, activarRegistroErrores, aplicarSeguridadVentana, crearImpresorHtml, iniciarTerminal, registrarErroresNoCapturados } from '@core/main';
+import { activarFirmaBackup, activarLockoutPersistente, activarRegistroErrores, aplicarSeguridadVentana, crearImpresorHtml, iniciarTerminal, programarFacturacion, registrarErroresNoCapturados } from '@core/main';
 import { registrarHandlersServicios } from './ipc/registrar';
 
 async function createWindow(): Promise<void> {
@@ -23,6 +23,8 @@ async function createWindow(): Promise<void> {
     migrationsFolder: path.join(__dirname, 'migrations'),
     imprimirHtml: crearImpresorHtml(() => new BrowserWindow({ show: false, webPreferences: { nodeIntegration: false, contextIsolation: true } })),
   });
+  // ADR-162: facturas pendientes de CAE.
+  programarFacturacion(db);
   const win = new BrowserWindow({
     width: 1280,
     height: 800,

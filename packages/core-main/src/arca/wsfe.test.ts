@@ -90,6 +90,14 @@ describe('WSFE: operaciones (referencia §4)', () => {
     expect([texto(d, 'ImpTotal'), texto(d, 'ImpNeto'), texto(d, 'ImpIVA'), buscar(d, 'Iva')]).toEqual(['7.00', '7.00', '0.00', undefined]);
   });
 
+  it('un servicio manda su concepto y las tres fechas, en el orden del WSDL', async () => {
+    respuestas.push(fx('manual/cae-aprobado.xml'));
+    await cliente().solicitarCae(pedido({ servicio: { concepto: 3, desde: '20100901', hasta: '20100902', vencimientoPago: '20100903' } }));
+    const d = buscar(leerXml(pedidos[0]!), 'Body', 'FECAESolicitar', 'FeCAEReq', 'FeDetReq', 'FECAEDetRequest')!;
+    expect(texto(d, 'Concepto')).toBe('3');
+    expect(d.hijos.slice(11, 16).map((h) => `${h.nombre}=${h.texto}`)).toEqual(['ImpIVA=25.97', 'FchServDesde=20100901', 'FchServHasta=20100902', 'FchVtoPago=20100903', 'MonId=PES'].map((x) => (x.startsWith('ImpIVA') ? expect.stringMatching(/^ImpIVA=/) : x)));
+  });
+
   it('una nota manda el comprobante que corrige, y sin él no sale', async () => {
     const nota = pedido({ cbteTipo: 3, asociados: [{ cbteTipo: 1, puntoVenta: 12, numero: 9, fecha: '20100901' }] });
     respuestas.push(fx('manual/cae-aprobado.xml').replace('<CbteTipo>1<', '<CbteTipo>3<'));
@@ -101,6 +109,8 @@ describe('WSFE: operaciones (referencia §4)', () => {
   });
 
   it.each([['numero', { numero: 0 }], ['fecha', { fecha: '2010-09-03' }], ['docNumero', { docNumero: '20-1' }],
+    ['servicio', { servicio: { concepto: 2 as const, desde: '20100902', hasta: '20100901', vencimientoPago: '20100903' } }],
+    ['servicio', { servicio: { concepto: 2 as const, desde: '20100901', hasta: '20100901', vencimientoPago: '20100902' } }],
     ['importes', { importes: { ...pedido().importes, totalCentavos: 17326 } }]])('no manda un pedido con %s inválido', async (campo, extra) => {
     await expect(cliente().solicitarCae(pedido(extra))).rejects.toThrow(`PEDIDO_CAE_INVALIDO: ${campo}`);
     expect(pedidos).toHaveLength(0);

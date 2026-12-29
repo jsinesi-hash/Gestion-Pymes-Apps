@@ -280,7 +280,7 @@ Campos de `FECAEDetRequest` ([FE] «Mensaje de solicitud» de FECAESolicitar):
 
 | Campo | Oblig. | Regla |
 |-------|:------:|-------|
-| `Concepto` | S | 1 productos, 2 servicios, 3 ambos. Para comercio: 1. |
+| `Concepto` | S | 1 productos, 2 servicios, 3 ambos. Para comercio: 1. La app lo deduce de las líneas (ADR-163). |
 | `DocTipo`, `DocNro` | S | 80 = CUIT, 96 = DNI, 99 = sin identificar (con `DocNro` 0). Clase A: `DocTipo` 80 (`10013`). |
 | `CbteDesde`, `CbteHasta` | S | 1 a 99999999. En A y C deben ser iguales (`10012`). `CbteDesde` = último autorizado + 1 para ese punto de venta y tipo. |
 | `CbteFch` | N | `yyyymmdd`. Concepto 1: entre N−5 y N+5 días, sin exceder el mes; concepto 2/3: N±10. Tiene que ser ≥ la fecha del último comprobante del mismo punto de venta y tipo (`10016`). Si falta, toma la fecha de proceso. Notas de crédito/débito: hasta N−5 y ≥ la fecha del comprobante asociado. |

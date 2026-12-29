@@ -40,6 +40,11 @@ export const comprobante = sqliteTable('comprobante', {
   emisor_domicilio:          text('emisor_domicilio'),
   emisor_ingresos_brutos:    text('emisor_ingresos_brutos'),
   emisor_inicio_actividades: text('emisor_inicio_actividades'),
+  // ADR-163: solo si hay servicios (2) o servicios y productos (3). Null = productos. Días `AAAA-MM-DD`.
+  concepto:                  integer('concepto'),
+  servicio_desde:            text('servicio_desde'),
+  servicio_hasta:            text('servicio_hasta'),
+  vencimiento_pago:          text('vencimiento_pago'), // se completa al autorizar
   version:    integer('version').notNull().default(1),
   origin_id:  text('origin_id').notNull(),
   sync_state: text('sync_state', { enum: ['pending', 'synced', 'conflict'] }).notNull().default('pending'),

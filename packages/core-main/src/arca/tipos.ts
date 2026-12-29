@@ -49,6 +49,8 @@ export interface PedidoCae {
   readonly docNumero: string;
   readonly condicionIvaReceptorId: number;
   readonly importes: ImportesFiscales;
+  /** Si hay servicios: concepto y fechas. Sin esto, son productos (concepto 1). */
+  readonly servicio?: { readonly concepto: 2 | 3; readonly desde: string; readonly hasta: string; readonly vencimientoPago: string };
   /** Obligatorio en notas de crédito y débito. */
   readonly asociados?: readonly ComprobanteAsociado[];
 }

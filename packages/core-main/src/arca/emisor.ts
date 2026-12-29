@@ -1,6 +1,7 @@
 // Emisor de la caja (ADR-162, «Emisión»): toma las facturas y notas de `comprobante_envio` de a una y les consigue el CAE. La regla
 // es no pedir dos veces el mismo comprobante: el número se guarda antes de mandarlo y, ante la duda, primero se consulta.
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import type { SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core';
 import * as schema from '@core/db';
 import { leerParametro } from '../configuracion';
 import type { VentaDb } from '../venta/types';
@@ -36,6 +37,7 @@ type Autorizado = Pick<ComprobanteArca, 'numero' | 'fecha' | 'cae' | 'caeVencimi
 const diaArca = (d: Date) => new Date(d.getTime() - 3 * 3_600_000).toISOString().slice(0, 10).replaceAll('-', '');
 /** Mediodía argentino de ese día: la fecha no cambia con la zona horaria de la PC. */
 const deDiaArca = (s: string) => new Date(Date.UTC(Number(s.slice(0, 4)), Number(s.slice(4, 6)) - 1, Number(s.slice(6, 8)), 15));
+const conGuiones = (s: string) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
 const enTexto = (m: readonly MensajeArca[]) => m.map((x) => `${x.codigo}: ${x.mensaje}`).join('\n') || null;
 
 export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEmisor): Emisor {
@@ -50,11 +52,11 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
     // Las que quedaron en duda van primero: mientras no se resuelvan, no se sabe qué número sigue.
     .orderBy(sql`${envio.numero_enviado} is null`, asc(comprobante.fecha_emision), sql`${envio}.rowid`).all();
 
-  const actualizar = (campos: Partial<typeof comprobante.$inferInsert>) => ({
+  const actualizar = (campos: SQLiteUpdateSetSource<typeof comprobante>) => ({
     ...campos, version: sql`${comprobante.version} + 1`, sync_state: 'pending' as const, updated_at: new Date(ahora()),
   });
 
-  function cerrar(id: string, campos: Partial<typeof comprobante.$inferInsert>): void {
+  function cerrar(id: string, campos: SQLiteUpdateSetSource<typeof comprobante>): void {
     db.transaction((tx) => {
       tx.update(comprobante).set(actualizar(campos)).where(eq(comprobante.id, id)).run();
       // La fila queda: dice qué caja lo emitió, que es la que pide su nota de crédito si se anula la venta.
@@ -63,7 +65,10 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
   }
   const autorizar = (id: string, puntoVenta: number, a: Autorizado, observaciones: readonly MensajeArca[] = []) => cerrar(id, {
     estado: 'autorizado', punto_venta: puntoVenta, numero: String(a.numero), cae: a.cae, cae_vencimiento: deDiaArca(a.caeVencimiento),
-    fecha_emision: deDiaArca(a.fecha), observaciones_arca: enTexto(observaciones),
+    fecha_emision: deDiaArca(a.fecha),
+    // Se pide con el pago al día del comprobante.
+    vencimiento_pago: sql`case when ${comprobante.concepto} is null then null else ${conGuiones(a.fecha)} end`,
+    observaciones_arca: enTexto(observaciones),
     emisor_cuit: leerParametro(db, 'arca_cuit'), emisor_razon_social: leerParametro(db, 'arca_razon_social'),
     emisor_domicilio: leerParametro(db, 'arca_domicilio_comercial'), emisor_ingresos_brutos: leerParametro(db, 'arca_ingresos_brutos'),
     emisor_inicio_actividades: leerParametro(db, 'arca_inicio_actividades'),
@@ -118,6 +123,9 @@ export function crearEmisor({ db, ambiente, conectar, ahora = Date.now }: DepsEm
     const asociados = asociado(c);
     return {
       ...(asociados ? { asociados } : {}),
+      ...(c.concepto === 2 || c.concepto === 3 ? {
+        servicio: { concepto: c.concepto, desde: c.servicio_desde!.replaceAll('-', ''), hasta: c.servicio_hasta!.replaceAll('-', ''), vencimientoPago: fecha },
+      } : {}),
       puntoVenta, cbteTipo: c.cbte_tipo!, numero, fecha, docTipo: c.doc_tipo!, docNumero: c.doc_numero!, condicionIvaReceptorId: c.condicion_iva_receptor!,
       importes: {
         netoCentavos: c.importe_neto_centavos, ivaCentavos: c.importe_iva_centavos, exentoCentavos: c.importe_exento_centavos ?? 0,

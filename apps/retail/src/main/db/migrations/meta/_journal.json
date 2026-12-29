@@ -470,6 +470,13 @@
       "when": 1798070400000,
       "tag": "0066_adr162_notas",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798156800000,
+      "tag": "0067_adr163_concepto_servicios",
+      "breakpoints": true
     }
   ]
 }

@@ -99,7 +99,7 @@ describe('VentaDetalleModal', () => {
       arca: {
         factura: async () => ({ id: 'f', motivo: null, importe_total_centavos: 12100, venta_anulada: false, notas: [], estado: 'autorizado', cbte_tipo: 6, punto_venta: 3, numero: 7, cae: '70000000000001', cae_vencimiento: 1, de_prueba: true, observaciones: null, error: null }),
         facturaImpresa: async () => ({
-          formato: 'a4', cbte_tipo: 6, punto_venta: 3, numero: 7, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01', concepto: null, asociado: null, numero_interno: 'V-C1-000007', de_prueba: true, qr: 'x',
+          formato: 'a4', cbte_tipo: 6, punto_venta: 3, numero: 7, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01', concepto: null, servicio: null, asociado: null, numero_interno: 'V-C1-000007', de_prueba: true, qr: 'x',
           emisor: { cuit: '30711111111', razon_social: 'Heladería', domicilio_comercial: 'Mitre 1', condicion_iva: 'Responsable Inscripto', ingresos_brutos: '1', inicio_actividades: '2020-03-01' },
           receptor: { nombre: 'Ana Pérez', domicilio: null, condicion_iva: 'Consumidor Final', doc_tipo: 99, doc_numero: '0' },
           importes: { netoCentavos: 123967, ivaCentavos: 26033, exentoCentavos: 0, noGravadoCentavos: 0, totalCentavos: 150000, alicuotas: [] }, medios_pago: ['efectivo'],

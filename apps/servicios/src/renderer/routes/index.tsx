@@ -16,6 +16,8 @@ import {
   RolesPermisosView,
   ConfigBackupRestore,
   ConfigSmtp,
+  ConfigFacturacion,
+  ComprobantesView,
   ErrorDeRuta,
 } from '@core/ui';
 import { AgendaView } from '../views/agenda/AgendaView';
@@ -30,8 +32,8 @@ import { ServiciosView } from '../views/servicios/ServiciosView';
 import { StockView } from '../views/stock/StockView';
 import { ServiciosShell } from '../shell/ServiciosShell';
 
-// Árbol central de rutas: nunca se declaran dentro de un componente. Sincronización y Facturación ARCA no tienen
-// pantalla todavía: la 1.0 es de una sola PC y ARCA necesita el concepto «servicios» (ADR-163).
+// Árbol central de rutas: nunca se declaran dentro de un componente. Sincronización no tiene pantalla
+// todavía: la 1.0 es de una sola PC (ADR-163).
 export const routes: RouteObject[] = [
   { path: '/login', element: <Login /> },
   {
@@ -50,6 +52,7 @@ export const routes: RouteObject[] = [
       { path: 'cobrar', element: <CobrarView /> },
       { path: 'caja', element: <CajaView renderVentaDetalle={(id, onClose) => <VentaTicket ventaId={id} textoCerrar="Cerrar" onClose={onClose} />} /> },
       { path: 'caja/cerrar', element: <CajaCierreView /> },
+      { path: 'comprobantes', element: <ComprobantesView renderVentaDetalle={(id, onClose) => <VentaTicket ventaId={id} textoCerrar="Cerrar" onClose={onClose} />} /> },
       { path: 'clientes', element: <ClientesListado /> },
       { path: 'clientes/nuevo', element: <ClienteForm documentoOpcional /> },
       { path: 'clientes/:id', element: <ClienteDetalle /> },
@@ -68,6 +71,7 @@ export const routes: RouteObject[] = [
       { path: 'config/roles-permisos', element: <RolesPermisosView /> },
       { path: 'config/backup-restore', element: <ConfigBackupRestore /> },
       { path: 'config/smtp', element: <ConfigSmtp /> },
+      { path: 'config/facturacion', element: <ConfigFacturacion /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

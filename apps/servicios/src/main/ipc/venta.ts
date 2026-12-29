@@ -83,6 +83,16 @@ export function ventaOpcionesHandler(db: Db) {
   };
 }
 
+/** Lo que necesita la factura (ADR-163). Cada servicio lleva el día de su turno. */
+export function lineasFiscalesServicios(db: Db, venta_id: string): LineaFiscal[] {
+  const ts = schema.turno_servicio;
+  return db.select({ l: vl, fecha: t.fecha }).from(vl).leftJoin(ts, eq(ts.id, vl.turno_servicio_id)).leftJoin(t, eq(t.id, ts.turno_id))
+    .where(eq(vl.venta_id, venta_id)).all().map(({ l, fecha }) => ({
+      subtotalCentavos: l.subtotal_centavos, alicuotaIva: l.alicuota_iva, impuestoTipo: l.impuesto_tipo,
+      ...(l.tipo === 'servicio' ? { concepto: 'servicio' as const, ...(fecha ? { fechaServicio: fecha } : {}) } : {}),
+    }));
+}
+
 // ── Cobrar ───────────────────────────────────────────────────────────────────
 
 type Linea = Pick<typeof vl.$inferInsert, 'tipo' | 'servicio_id' | 'articulo_id' | 'turno_servicio_id' | 'empleado_id' | 'descripcion' | 'cantidad'>
@@ -183,7 +193,7 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
     aplicarLineas: (rawTx: VentaTx, { ventaId, now, userId }) => {
       const tx = rawTx as unknown as Db;
       const vendidosPor: ServicioVendido[] = [];
-      const fiscales = lineas.map(({ precio_centavos, descuento_pct, impuesto_id, ...l }, i): LineaFiscal => {
+      lineas.forEach(({ precio_centavos, descuento_pct, impuesto_id, ...l }, i) => {
         const { alicuota, tipo } = impuestos.get(impuesto_id)!;
         const id = generateId();
         if (l.servicio_id && l.empleado_id) {
@@ -193,7 +203,6 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
           ...l, id, venta_id: ventaId, precio_unitario_centavos: precio_centavos, descuento_linea_pct: descuento_pct,
           alicuota_iva: alicuota, impuesto_tipo: tipo, subtotal_centavos: cuenta.subtotales[i]!, ...alta(now),
         }).run();
-        return { subtotalCentavos: cuenta.subtotales[i]!, alicuotaIva: alicuota, impuestoTipo: tipo };
       });
       const origen = { tipo: 'venta', id: ventaId } as const;
       sacarVendidos(tx, vendidos, origen, { userId, now });
@@ -206,7 +215,7 @@ export function ventaConfirmarHandler(db: Db, payload: unknown): { id: string; s
         tx.update(t).set({ venta_id: ventaId, ...modificado(userId, now), ...cambio(cobrado.turno.version, now) }).where(eq(t.id, cobrado.turno.id)).run();
         anotar(tx, cobrado.turno.id, 'cobro', null, { venta_id: ventaId, total_centavos: cuenta.total_centavos }, userId, now);
       }
-      return fiscales;
+      return lineasFiscalesServicios(tx, ventaId);
     },
   });
   return { id: venta.id, sin_stock };

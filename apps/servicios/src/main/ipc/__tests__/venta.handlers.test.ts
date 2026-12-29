@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { CONSUMIDOR_FINAL_ID, cajaAbrirHandler, sembrarImpuestosBase, setSession, getSession } from '@core/main';
+import { CONSUMIDOR_FINAL_ID, cajaAbrirHandler, invalidateCachedParametro, sembrarImpuestosBase, setSession, getSession } from '@core/main';
 import { diferenciasDeStock } from '@core/stock';
 import * as schema from '../../db/schema';
 import { setupDb, loginAsAdmin, clearSession } from '../../__tests__/helpers';
@@ -8,7 +8,7 @@ import { empleadoGuardarServiciosHandler, impuestosServicioHandler, servicioGuar
 import { empleadoGuardarHandler, horarioGuardarHandler } from '../equipo';
 import { articuloGuardarHandler, articuloListHandler, articuloMoverHandler, servicioGuardarInsumosHandler } from '../stock';
 import { turnoEstadoHandler, turnoGuardarHandler, turnoListHandler } from '../turnos';
-import { ventaAnularHandler, ventaConfirmarHandler, ventaGetHandler, ventaOpcionesHandler, ventaTurnoHandler } from '../venta';
+import { lineasFiscalesServicios, ventaAnularHandler, ventaConfirmarHandler, ventaGetHandler, ventaOpcionesHandler, ventaTurnoHandler } from '../venta';
 
 const LUNES = '2027-03-08';
 const SUPERVISOR = { nombre_usuario: 'admin', password: 'admin1234' }; // NOSONAR
@@ -181,6 +181,39 @@ it('a cuenta corriente: suma la deuda, y pasado el límite pide que alguien auto
   expect(stock(serum)).toBe(2);
   fiar({ supervisor_credenciales: SUPERVISOR });
   expect(db.select().from(schema.cuenta_corriente_cliente).get()!.saldo_centavos).toBe(3_000_000);
+});
+
+describe('para facturar', () => {
+  const EXENTO = { alicuotaIva: 0, impuestoTipo: 'exento' }; // el primer impuesto del seed
+
+  it('cada servicio va como servicio, con el día de su turno; los productos, como producto', () => {
+    const id = turno(limpieza);
+    const v = vender(4_000_000, [...delTurno(id), { tipo: 'articulo', articulo_id: serum, cantidad: 1 }], { turno_id: id });
+    const lineas = lineasFiscalesServicios(db, v.id);
+    expect(lineas).toHaveLength(2);
+    expect(lineas).toEqual(expect.arrayContaining([
+      { subtotalCentavos: 2_500_000, ...EXENTO, concepto: 'servicio', fechaServicio: LUNES },
+      { subtotalCentavos: 1_500_000, ...EXENTO },
+    ]));
+  });
+
+  it('un servicio sin turno no lleva día: vale el de la venta', () => {
+    const v = vender(2_500_000, [{ tipo: 'servicio', servicio_id: limpieza, empleado_id: ana }]);
+    expect(lineasFiscalesServicios(db, v.id)).toEqual([{ subtotalCentavos: 2_500_000, ...EXENTO, concepto: 'servicio' }]);
+  });
+
+  it('con la facturación encendida, la venta crea su factura con concepto 3', () => {
+    db.update(schema.parametros_sistema).set({ valor: 'true' }).where(eq(schema.parametros_sistema.clave, 'facturacion_arca_habilitada')).run();
+    const negocio = (id: string, valor: string) => db.update(schema.configuracion_negocio).set({ valor }).where(eq(schema.configuracion_negocio.id, id)).run();
+    negocio('arca_condicion_iva', 'Monotributo');
+    negocio('arca_monto_identificar_centavos', '100000000');
+    invalidateCachedParametro();
+    const id = turno(limpieza);
+    vender(4_000_000, [...delTurno(id), { tipo: 'articulo', articulo_id: serum, cantidad: 1 }], { turno_id: id });
+    expect(db.select().from(schema.comprobante).where(eq(schema.comprobante.tipo, 'factura_c')).all()).toMatchObject([
+      { estado: 'pendiente_cae', concepto: 3, servicio_desde: LUNES, servicio_hasta: LUNES, importe_total_centavos: 4_000_000 },
+    ]);
+  });
 });
 
 describe('anular', () => {

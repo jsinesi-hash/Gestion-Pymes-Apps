@@ -394,6 +394,7 @@ export function crearServicioArca(db: Db, deps: DepsArca) {
         ...comprobante, formato: formato(), cbte_tipo: c.cbte_tipo!, punto_venta: c.punto_venta!, cae_vencimiento: dia(c.cae_vencimiento!),
         numero_interno: ventaDe(ventaId)!.numero_interno,
         concepto: debito ? debito.motivo ?? '' : null,
+        servicio: c.concepto ? { desde: c.servicio_desde!, hasta: c.servicio_hasta!, vencimiento_pago: c.vencimiento_pago! } : null,
         asociado: original ? { cbte_tipo: original.cbte_tipo!, punto_venta: original.punto_venta!, numero: Number(original.numero), fecha: dia(original.fecha_emision) } : null,
         de_prueba: c.ambiente !== 'produccion',
         emisor: { ...de, condicion_iva: c.condicion_fiscal_emisor ?? '' },

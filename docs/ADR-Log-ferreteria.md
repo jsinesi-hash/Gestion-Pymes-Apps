@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR9 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR10 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5783,6 +5783,16 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 - **Permisos** `comision.ver` y `comision.pagar`, solo Supervisor. El empleado todavía no ve lo suyo. No es liquidación de sueldos.
 
 **Verificación (PR9).** En la app, con datos de prueba: una venta de $ 30.000 con 40 % y propina de $ 2.000 con tarjeta; pago de $ 5.000 y entrega de la propina en efectivo. El efectivo esperado bajó $ 7.000 y quedaron $ 7.000 por pagar. **Sin probar en pantalla:** el saldo en contra (tiene tests).
+
+**Implementación (PR10, 2026-12-29): facturar servicios.**
+- **`LineaFiscal` suma `concepto` y `fechaServicio`, opcionales.** Sin informar, es un producto: Retail y Elaborados no se tocaron y mandan `Concepto` 1 sin fechas. Solo servicios es 2; servicios y productos, 3. Una línea en $ 0 no cuenta.
+- **Fechas (2 y 3):** el período va del primer al último día de los turnos cobrados. Un servicio sin turno usa el día de la venta. El pago vence el día del comprobante, porque ARCA no acepta que venza antes y el CAE puede llegar días después de la venta.
+- **Columnas nuevas en `comprobante`** (`concepto`, `servicio_desde`, `servicio_hasta`, `vencimiento_pago`), null si son productos. Las notas copian las de su factura. Migración aditiva en las tres apps.
+- **Factura impresa:** período facturado y vencimiento del pago.
+- **Servicios** suma Sistema → Facturación ARCA, Caja → Comprobantes y la tarea que pide los CAE. Sigue apagada de fábrica. `TicketModal` puede ofrecer la nota de débito (`conNotaDebito`); solo lo usa Servicios.
+- **A validar con un contador:** facturar todo al cobrar, aunque haya seña o el turno sea posterior, y el vencimiento el mismo día.
+
+**Verificación (PR10).** En la app, contra el simulador: factura B de un servicio y un producto, nota de débito, anulación con sus dos notas de crédito y listado de comprobantes. **Sin probar:** nada de esto se mandó a ARCA, ni siquiera a homologación, así que las reglas de las fechas son nuestra lectura del WSDL. Falta emitir ahí un concepto 2 y uno 3, incluido uno con turno futuro, antes de encenderla. Tampoco se probó en papel.
 
 ---
 
