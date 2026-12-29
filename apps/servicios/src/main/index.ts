@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import started from 'electron-squirrel-startup';
 // Antes de cualquier módulo que abra la BD (GESTION_USER_DATA_DIR redirige userData).
 import './userdata-aislado';
@@ -11,6 +11,7 @@ import { db } from './db/client';
 import { runStartup } from './startup';
 import { activarFirmaBackup, activarLockoutPersistente, activarRegistroErrores, aplicarSeguridadVentana, crearImpresorHtml, iniciarTerminal, programarFacturacion, registrarErroresNoCapturados } from '@core/main';
 import { registrarHandlersServicios } from './ipc/registrar';
+import { programarRecordatorios } from './ipc/recordatorio';
 
 async function createWindow(): Promise<void> {
   // Revisión 2026-10-20 (P0): errores no capturados al log (no cortan el proceso en plena venta).
@@ -22,9 +23,11 @@ async function createWindow(): Promise<void> {
   registrarHandlersServicios(ipcMain, db, {
     migrationsFolder: path.join(__dirname, 'migrations'),
     imprimirHtml: crearImpresorHtml(() => new BrowserWindow({ show: false, webPreferences: { nodeIntegration: false, contextIsolation: true } })),
+    abrirEnlace: (url) => shell.openExternal(url),
   });
   // ADR-162: facturas pendientes de CAE.
   programarFacturacion(db);
+  programarRecordatorios(db);
   const win = new BrowserWindow({
     width: 1280,
     height: 800,

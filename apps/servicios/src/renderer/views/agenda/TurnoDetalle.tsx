@@ -1,17 +1,23 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CONSUMIDOR_FINAL_ID } from '../../../common/clientes';
 import { bridge, Modal, traducirError, useAuth, useCajaActiva, useToast } from '@core/ui';
 import { DIAS, diaSemana, fechaCorta, minutosAHora } from '../../../common/horarios';
 import { NOMBRE_ESTADO, SIGUIENTES, liberaAgenda, type EstadoTurno } from '../../../common/turnos';
+import { seRecuerda } from '../../../common/recordatorios';
 import type { DestinoSena, MedioCaja } from '../../../common/senas';
+import { useCarga } from '../../hooks/useCarga';
 import { avisoSinStock } from '../cobrar/api';
+import { fechaHora } from '../ficha/api';
 import { DestinoSenaCampos, SenasTurno } from './SenasTurno';
-import { precioTexto, sePuedeEditar, type Turno } from './api';
+import { precioTexto, sePuedeEditar, traerRecordatorios, type Recordatorio, type Turno } from './api';
 
 const ACCION: Readonly<Record<EstadoTurno, string>> = {
   reservado: '', confirmado: 'Confirmar', en_atencion: 'Empezar la atención', finalizado: 'Finalizar', cancelado: 'Cancelar turno', ausente: 'No vino',
 };
+
+const avisado = (r: Recordatorio) => (r.canal === 'whatsapp' ? `WhatsApp abierto el ${fechaHora(r.fecha)}`
+  : r.estado === 'enviado' ? `Email enviado el ${fechaHora(r.fecha)}` : r.estado === 'fallido' ? 'El email no salió' : 'El email se vuelve a intentar');
 
 export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
   turno: Turno;
@@ -36,6 +42,21 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
   const decideSena = vigentes.length > 0 && can('venta.crear');
   const faltaDecidir = decideSena && (!destino || (destino === 'devuelta' && !caja));
   const cobrable = can('venta.crear') && !turno.cobrado && !liberaAgenda(turno.estado) && turno.servicios_ajenos === 0;
+
+  const { datos: recordatorios, error: errorRecordatorios, recargar: recargarRecordatorios } = useCarga(useCallback(() => traerRecordatorios(turno.id), [turno.id]));
+  const conCliente = turno.cliente_id !== CONSUMIDOR_FINAL_ID;
+
+  async function whatsapp() {
+    setOcupado(true); setError(null);
+    try {
+      await bridge().recordatorio.whatsapp({ turno_id: turno.id });
+      await recargarRecordatorios();
+    } catch (e) {
+      setError(traducirError(e).mensaje);
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   async function pasarA(estado: EstadoTurno) {
     setOcupado(true); setError(null);
@@ -78,6 +99,7 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
           </table>
         </div>
         {turno.servicios_ajenos > 0 && <div className="alert-info">Este turno tiene además {turno.servicios_ajenos === 1 ? 'un servicio' : `${turno.servicios_ajenos} servicios`} con otro empleado. Para cambiarlo, pedilo en recepción.</div>}
+        {recordatorios && recordatorios.length > 0 && <p style={{ margin: 0 }}>Recordatorio: {recordatorios.map(avisado).join(' · ')}</p>}
         {turno.observaciones && <p style={{ margin: 0 }}>Nota: {turno.observaciones}</p>}
         {turno.motivo_cancelacion && <p style={{ margin: 0 }}>Motivo: {turno.motivo_cancelacion}</p>}
         {!porLiberar && can('venta.crear') && turno.servicios_ajenos === 0 && <SenasTurno turno={turno} puedeTomar={cobrable && turno.cliente_id !== CONSUMIDOR_FINAL_ID} onCambio={onCambio} />}
@@ -89,7 +111,7 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
             <p style={{ margin: '4px 0 0', color: 'var(--ink-2)' }}>El lugar queda libre y no se puede deshacer.</p>
           </div>
         )}
-        {error && <div className="alert-danger" role="alert">{error}</div>}
+        {(error ?? errorRecordatorios) && <div className="alert-danger" role="alert">{error ?? errorRecordatorios}</div>}
       </div>
       <div className="modal-footer" style={{ flexWrap: 'wrap' }}>
         {porLiberar ? (
@@ -100,6 +122,8 @@ export function TurnoDetalle({ turno, onClose, onEditar, onCambio }: Readonly<{
         ) : (
           <>
             {siguientes.filter(liberaAgenda).map((e) => <button key={e} type="button" className="btn-secondary" disabled={ocupado} onClick={() => { setMedio(vigentes[0]?.medio ?? 'efectivo'); setPorLiberar(e); }}>{ACCION[e]}</button>)}
+            {conCliente && can('ficha.ver') && <button type="button" className="btn-secondary" disabled={ocupado} onClick={() => navigate(`/ficha/${turno.cliente_id}?${new URLSearchParams({ turno: turno.id, nombre: turno.cliente_nombre })}`)}>Ficha</button>}
+            {turno.cliente_telefono && turno.servicios_ajenos === 0 && seRecuerda(turno, new Date()) && <button type="button" className="btn-secondary" disabled={ocupado} onClick={whatsapp}>Recordar por WhatsApp</button>}
             <div className="ml-auto" />
             {sePuedeEditar(turno) && <button type="button" className="btn-secondary" disabled={ocupado} onClick={onEditar}>Editar</button>}
             {cobrable && <button type="button" className={turno.estado === 'finalizado' ? 'btn-primary' : 'btn-secondary'} disabled={ocupado} onClick={() => navigate(`/cobrar?turno=${turno.id}`)}>Cobrar</button>}

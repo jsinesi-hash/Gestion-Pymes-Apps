@@ -23,6 +23,7 @@ function registrarTodo() {
   registrarHandlersServicios(ipcFalso as never, db, {
     migrationsFolder: '',
     imprimirHtml: async () => undefined,
+    abrirEnlace: async () => undefined,
   });
   return canales;
 }

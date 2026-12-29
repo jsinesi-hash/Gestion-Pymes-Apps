@@ -14,7 +14,8 @@ const HOY = fechaDe(new Date());
 const turno = { list: vi.fn(), opciones: vi.fn(), jornada: vi.fn(), clientes: vi.fn(), clienteNuevo: vi.fn(), huecos: vi.fn(), guardar: vi.fn(), estado: vi.fn() };
 const sena = { cobrar: vi.fn(), devolver: vi.fn() };
 const caja = { getActiva: vi.fn() };
-vi.stubGlobal('servicios', { sena, caja, turno });
+const recordatorio = { whatsapp: vi.fn(), turno: vi.fn() };
+vi.stubGlobal('servicios', { sena, caja, turno, recordatorio });
 const confirmar = vi.fn();
 vi.stubGlobal('confirm', confirmar);
 
@@ -58,6 +59,7 @@ beforeEach(() => {
   turno.guardar.mockResolvedValue({ id: 't9' });
   turno.estado.mockResolvedValue({ sin_stock: [] });
   caja.getActiva.mockResolvedValue({ id: 'caja1' });
+  recordatorio.turno.mockResolvedValue([]);
 });
 
 describe('agenda', () => {
@@ -258,5 +260,40 @@ describe('seña del turno', () => {
     permisos.delete('venta.crear');
     await verTurno({ senas: [VIGENTE] });
     expect(screen.queryByText(/Seña de/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ficha y recordatorio del turno', () => {
+  const ver = async (cambio: object = {}) => {
+    turno.list.mockResolvedValue([{ ...TURNO, ...cambio }]);
+    await abrir();
+    fireEvent.click(screen.getByLabelText('Ver cancelados'));
+    fireEvent.click(await screen.findByRole('button', { name: /Luz Paz, Limpieza/ }));
+    return screen.findByRole('dialog');
+  };
+
+  it('abre WhatsApp y muestra cuándo se abrió', async () => {
+    recordatorio.turno.mockResolvedValueOnce([]).mockResolvedValue([{ canal: 'whatsapp', estado: 'abierto', fecha: new Date(2026, 11, 29, 9, 5) }]);
+    // La grilla muestra el día de hoy; la fecha que decide es la del turno.
+    await ver({ inicio_min: 1439, fin_min: 1440 });
+    clic('Recordar por WhatsApp');
+    expect(await screen.findByText(/^Recordatorio: WhatsApp abierto el 29\/12/)).toBeInTheDocument();
+    expect(recordatorio.whatsapp).toHaveBeenCalledWith({ turno_id: 't1' });
+  });
+
+  it.each([
+    ['sin teléfono', { inicio_min: 1439, cliente_telefono: null }], ['si ya empezó', { inicio_min: 0 }], ['si se canceló', { inicio_min: 1439, estado: 'cancelado' }],
+  ])('no ofrece WhatsApp %s', async (_, cambio) => {
+    await ver(cambio);
+    expect(screen.queryByRole('button', { name: 'Recordar por WhatsApp' })).not.toBeInTheDocument();
+  });
+
+  it('la ficha se ofrece solo a quien puede verla', async () => {
+    await ver();
+    expect(screen.queryByRole('button', { name: 'Ficha' })).not.toBeInTheDocument();
+    cleanup();
+    permisos.add('ficha.ver');
+    await ver();
+    expect(screen.getByRole('button', { name: 'Ficha' })).toBeInTheDocument();
   });
 });

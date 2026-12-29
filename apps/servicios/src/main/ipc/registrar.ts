@@ -6,7 +6,9 @@ import { navegacionServicios } from '../../common/navegacion';
 import { registerCatalogoHandlers } from './catalogo';
 import { registerComisionHandlers } from './comision';
 import { registerEquipoHandlers } from './equipo';
+import { registerFichaHandlers } from './ficha';
 import { POLITICAS_CANALES_SERVICIOS } from './politicas-canales';
+import { registerRecordatorioHandlers, type AbrirEnlace } from './recordatorio';
 import { registerSenaHandlers } from './sena';
 import { registerStockHandlers } from './stock';
 import { registerTurnoHandlers } from './turnos';
@@ -17,6 +19,8 @@ type Db = BetterSQLite3Database<typeof schema>;
 export type RegistrarServiciosDeps = {
   migrationsFolder: string;
   imprimirHtml: ImpresorHtml;
+  /** Abre una dirección en el navegador de la PC. */
+  abrirEnlace: AbrirEnlace;
 };
 
 /**
@@ -39,4 +43,6 @@ export function registrarHandlersServicios(ipcMain: IpcMain, db: Db, deps: Regis
   registerVentaHandlers(ipc, db);
   registerSenaHandlers(ipc, db);
   registerComisionHandlers(ipc, db);
+  registerFichaHandlers(ipc, db);
+  registerRecordatorioHandlers(ipc, db, deps.abrirEnlace);
 }

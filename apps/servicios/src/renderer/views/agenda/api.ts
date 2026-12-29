@@ -36,6 +36,8 @@ export type TurnoPedido = {
 
 export const listarOpciones = (): Promise<Opciones> => bridge().turno.opciones();
 export const listarClientes = (): Promise<ClienteDeTurno[]> => bridge().turno.clientes();
+export type Recordatorio = { canal: 'whatsapp' | 'email'; estado: 'pendiente' | 'enviado' | 'fallido' | 'abierto'; fecha: Date };
+export const traerRecordatorios = (turno_id: string): Promise<Recordatorio[]> => bridge().recordatorio.turno({ turno_id });
 export async function traerAgenda(desde: string, hasta: string): Promise<{ turnos: Turno[]; dias: Dia[] }> {
   const [turnos, dias] = await Promise.all([bridge().turno.list({ desde, hasta }), bridge().turno.jornada({ desde, hasta })]);
   return { turnos, dias };

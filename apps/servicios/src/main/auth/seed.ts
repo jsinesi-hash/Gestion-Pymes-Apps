@@ -1,6 +1,5 @@
 import type { PermisoDef, SeedAuthOpts } from '@core/main';
 
-// Los de la ficha se suman con su módulo.
 export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [
   // Empleados con sus horarios y ausencias, feriados y recursos. Solo Supervisor.
   { codigo: 'empleado.gestionar', modulo: 'equipo' },
@@ -14,13 +13,16 @@ export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [
   // Cuánto gana cada empleado y pagarle. Solo Supervisor.
   { codigo: 'comision.ver', modulo: 'equipo' },
   { codigo: 'comision.pagar', modulo: 'equipo' },
+  // Datos de salud. La recepción no los ve; sin `turno.ver_todos`, solo los de los clientes propios.
+  { codigo: 'ficha.ver', modulo: 'ficha' },
+  { codigo: 'ficha.editar', modulo: 'ficha' },
 ];
 
 export const OPERADOR_PERMISOS_SERVICIOS: readonly string[] = ['turno.gestionar', 'turno.ver_todos', 'articulo.gestionar', 'stock.ajustar'];
 
-/** PROFESIONAL atiende y ve solo lo suyo: no opera la caja ni ve las cuentas de los clientes. */
+/** PROFESIONAL atiende y ve solo lo suyo, con la ficha de sus clientes: no opera la caja ni ve las cuentas. */
 export const SEED_AUTH_SERVICIOS: SeedAuthOpts = {
   permisos: PERMISOS_SERVICIOS,
   operador: OPERADOR_PERMISOS_SERVICIOS,
-  roles: [{ nombre: 'PROFESIONAL', descripcion: 'Atiende turnos y ve solo su agenda', permisos: ['turno.gestionar'] }],
+  roles: [{ nombre: 'PROFESIONAL', descripcion: 'Atiende turnos y ve solo su agenda', permisos: ['turno.gestionar', 'ficha.ver', 'ficha.editar'] }],
 };

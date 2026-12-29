@@ -26,6 +26,11 @@ export const REGISTRO_SYNC_SERVICIOS: RegistroSync = {
   propina: { tipo: 'libro' },
   comision_movimiento: { tipo: 'libro' },
   propina_entrega: { tipo: 'libro' },
+  ficha_cliente: { tipo: 'maestro' },
+  ficha_evolucion: { tipo: 'libro' },
+  ficha_acceso: { tipo: 'libro' },
+  // Lo que avisó esta PC.
+  recordatorio: { tipo: 'local' },
   // Se rehace desde `turno_servicio`.
   turno_ocupacion: { tipo: 'local' },
 };

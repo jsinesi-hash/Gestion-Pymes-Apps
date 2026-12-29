@@ -2,6 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { clearSession, parametrosGetHandler, parametrosSetHandler } from '@core/main';
+import { CLAVES_NEGOCIO_SERVICIOS } from '../db/claves-negocio';
 import { setupDb, loginAsAdmin } from './helpers';
 
 // `parametros:set` ignora en silencio una clave que no está sembrada: la pantalla diría «guardado» sin guardar.
@@ -22,7 +23,7 @@ describe('la configuración que ofrece la app se puede guardar', () => {
     expect(claves).toContain('backup_destino_local');
   });
 
-  it.each([...new Set(claves)])('%s', (clave) => {
+  it.each([...new Set([...claves, ...CLAVES_NEGOCIO_SERVICIOS])])('%s', (clave) => {
     parametrosSetHandler(db, { clave, valor: '7' });
     expect(parametrosGetHandler(db, { clave })).toBe('7');
   });
