@@ -3,7 +3,9 @@
 > Fuente de verdad sobre qué está hecho, qué está en curso y qué viene después.
 > Actualizar al completar cada fase o tomar una decisión de diseño significativa.
 
-**Última actualización:** 2026-12-28 (**Caja: «Total neto» sin restar dos veces las anuladas** (ADR-167) — rama `fix/caja-total-neto`, apilada sobre `fix/caja-vuelto`: en las tres apps, el número es ventas confirmadas menos gastos, retiros y otros egresos, sin las anulaciones. La lista de abajo ya no las muestra y pasa a llamarse «Otros movimientos». → siguiente: publicarlo junto con el ADR-166.)
+**Última actualización:** 2026-12-29 (**Caja: las señas y propinas devueltas no bajan «Total neto»** (ADR-167) — rama `fix/total-neto-senas`: el número nunca las sumó al entrar, así que tampoco las resta al devolverlas; se siguen viendo en «Otros movimientos». Solo se nota en Servicios. → siguiente: PR9 de Servicios, comisiones.)
+
+**Anterior:** 2026-12-28 (**Caja: «Total neto» sin restar dos veces las anuladas** (ADR-167) — rama `fix/caja-total-neto`, apilada sobre `fix/caja-vuelto`: en las tres apps, el número es ventas confirmadas menos gastos, retiros y otros egresos, sin las anulaciones. La lista de abajo ya no las muestra y pasa a llamarse «Otros movimientos». → siguiente: publicarlo junto con el ADR-166.)
 
 **Anterior:** 2026-12-28 (**Caja: el vuelto ya no infla el efectivo esperado** (ADR-166) — rama `fix/caja-vuelto`: con vuelto, el arqueo esperaba lo que entregó el cliente y no lo que quedaba en el cajón, y el cierre mostraba un faltante falso. Ahora entra el neto en las tres apps y anular saca lo que entró, también en ventas viejas. El dashboard de caja de Retail informa el efectivo neto. **Un turno abierto al actualizar cierra todavía con esa diferencia**: conviene actualizar con la caja cerrada. → siguiente: publicarlo con Retail 2.2.0 y Elaborados 2.1.0.)
 
@@ -506,6 +508,7 @@ barandas B1 (fiscal) y B2 (sync) como implementación. Detalle en `docs/ADR-091`
 
 ## Bitácora de decisiones
 
+- `2026-12-29` — **Caja: «Total neto» sin restar señas ni propinas devueltas (ADR-167)** (rama `fix/total-neto-senas`). `CajaDashboard` (`@core/ui`) excluye de la resta los egresos con motivo `sena` o `propina`. Solo pantalla.
 - `2026-12-28` — **Caja: «Total neto» (ADR-167)** (rama `fix/caja-total-neto`). `CajaDashboard` (`@core/ui`) excluye los egresos con `referencia_tipo = 'anulacion_venta'` del total y de «Otros movimientos». Solo pantalla. Tests en `apps/retail/.../CajaDashboard.test.tsx`.
 - `2026-12-28` — **Caja: efectivo neto de vuelto (ADR-166)** (rama `fix/caja-vuelto`). `confirmarVenta` resta el vuelto del ingreso en efectivo; `anularVenta` toma los montos de los ingresos de la venta en `movimiento_caja`; `dashboard:caja-rango` resta el vuelto. Sin migración. Tests: `core-main/src/venta/vuelto.db.test.ts` y uno por app. Probado en la app Retail: ventas con vuelto, anulación de una nueva y una vieja, y cierre sin diferencia.
 - `2026-12-28` — **Servicios · PR8: señas y propinas (ADR-163)** (rama `feat/servicios-pr8-senas`). Tablas `sena` y `propina` (migración `0007_adr163_senas`), `ipc/dinero.ts` e `ipc/sena.ts`, canales `sena:cobrar` y `sena:devolver`. Núcleo, sin migración: medio de pago `anticipo`, que no mueve la caja al vender ni al anular, y motivos de caja `sena`, `propina` y `comision`. Encontrado de paso, sin corregir acá: la caja espera el efectivo entregado sin restar el vuelto, en las tres apps.

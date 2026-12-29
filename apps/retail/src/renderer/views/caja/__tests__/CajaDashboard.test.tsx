@@ -128,7 +128,7 @@ describe('CajaDashboard — anulaciones (ADR-167)', () => {
     id, tipo: 'egreso', motivo: 'ajuste', monto_centavos: 0, forma_pago: 'efectivo', referencia_tipo: 'manual', fecha: new Date('2026-07-14T10:00:00'), observaciones: null, ...mas,
   });
 
-  async function conAnulada() {
+  async function conAnulada(mas: object[] = []) {
     vi.stubGlobal('ferreteria', {
       venta: { listByCaja: vi.fn().mockResolvedValue([ventaMock, { ...ventaMock, id: 'v-2', numero_interno: 'V-C1-000002', total_centavos: 900000, estado: 'anulada' }]), get: mockVentaGet },
       caja: {
@@ -138,6 +138,7 @@ describe('CajaDashboard — anulaciones (ADR-167)', () => {
           mov('m-3', { monto_centavos: 900000, referencia_tipo: 'anulacion_venta' }),
           mov('m-4', { motivo: 'gasto', monto_centavos: 35000 }),
           mov('m-5', { tipo: 'ingreso', motivo: 'cobro_cta_cte', monto_centavos: 20000, referencia_tipo: 'movimiento_cc' }),
+          ...mas,
         ]),
       },
       catalogo: { print: { html: vi.fn() } },
@@ -149,6 +150,16 @@ describe('CajaDashboard — anulaciones (ADR-167)', () => {
   it('«Total neto» resta el gasto y no la venta anulada', async () => {
     await conAnulada();
     expect(screen.getByText('Total Neto').parentElement).toHaveTextContent('$ 4.500,00');
+  });
+
+  it('devolver una seña o una propina no baja «Total neto», que nunca las sumó, pero se lista', async () => {
+    await conAnulada([
+      mov('m-6', { tipo: 'ingreso', motivo: 'sena', monto_centavos: 50000, referencia_tipo: 'sena' }),
+      mov('m-7', { motivo: 'sena', monto_centavos: 50000, referencia_tipo: 'sena' }),
+      mov('m-8', { motivo: 'propina', monto_centavos: 10000, referencia_tipo: 'propina' }),
+    ]);
+    expect(screen.getByText('Total Neto').parentElement).toHaveTextContent('$ 4.500,00');
+    expect(screen.getByText('Otros movimientos (5)')).toBeInTheDocument();
   });
 
   it('«Otros movimientos» no lista la anulación', async () => {

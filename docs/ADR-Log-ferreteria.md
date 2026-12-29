@@ -5864,6 +5864,6 @@ En Windows, cuando otro programa mata el proceso, Node informa un código y no u
 2. La lista «Movimientos manuales» deja de mostrar las anulaciones, que ya se ven arriba como ventas anuladas, y pasa a llamarse «Otros movimientos», porque también incluye cobros de cuenta corriente.
 3. «Total ingresos» y «Total egresos» siguen mostrando todo lo que pasó por la caja, anulaciones incluidas.
 
-**Pendiente para Servicios.** Con las señas y propinas (ADR-163, PR8), devolver una sale como egreso y se resta de «Total neto», que nunca la sumó. Hay que decidirlo cuando esté ese PR.
+**Señas y propinas (2026-12-29, decisión del usuario).** Devolver una seña o una propina (ADR-163, PR8) sale como egreso con motivo `sena` o `propina`. «Total neto» no lo resta, porque tampoco sumó su ingreso; el movimiento se sigue viendo en «Otros movimientos». Test primero en rojo. Renderer en verde: `@core/ui` 276, Retail 1094, Elaborados 233, Servicios 86. En la app Servicios con datos aislados: seña de $ 5.000 devuelta, venta con propina de $ 1.000 anulada, venta vigente de $ 25.000 y gasto de $ 500; «Total neto» muestra $ 24.500.
 
 **Verificación.** Dos tests primero en rojo. Renderer en verde: `@core/ui` 276, Retail 1093, Elaborados 233, Servicios 79. En la app Retail con datos aislados: venta de $ 2.541, otra de $ 16.093 anulada y un gasto de $ 500; «Total neto» muestra $ 2.041 y «Otros movimientos», solo el gasto.
