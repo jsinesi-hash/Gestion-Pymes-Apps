@@ -12,6 +12,7 @@ export const CRUMBS_SERVICIOS: Seccion[] = [
   { grupo: 'Equipo', base: '/equipo/empleados', baseLabel: 'Empleados' },
   { grupo: 'Equipo', base: '/equipo/recursos', baseLabel: 'Recursos' },
   { grupo: 'Equipo', base: '/equipo/feriados', baseLabel: 'Feriados' },
+  { grupo: 'Equipo', base: '/equipo/comisiones', baseLabel: 'Comisiones' },
   { grupo: 'Sistema', base: '/config/mi-cuenta', baseLabel: 'Mi cuenta' },
   { grupo: 'Sistema', base: '/config/usuarios', baseLabel: 'Usuarios' },
   { grupo: 'Sistema', base: '/config/roles-permisos', baseLabel: 'Roles y permisos' },

@@ -12,7 +12,7 @@ export function MedioSelect({ id, value, onChange, ...resto }: Readonly<{ id?: s
   );
 }
 
-const FaltaCaja = () => <p style={{ margin: 0 }}>Para mover plata necesitás una caja abierta. <Link to="/caja">Abrir caja</Link></p>;
+export const FaltaCaja = () => <p style={{ margin: 0 }}>Para mover plata necesitás una caja abierta. <Link to="/caja">Abrir caja</Link></p>;
 
 /** Las señas de un turno: las que hay, devolver una y tomar otra. */
 export function SenasTurno({ turno, puedeTomar, onCambio }: Readonly<{ turno: Turno; puedeTomar: boolean; onCambio: () => Promise<void> }>) {

@@ -57,6 +57,13 @@
       "when": 1798486014246,
       "tag": "0007_adr163_senas",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798519800028,
+      "tag": "0008_adr163_comisiones",
+      "breakpoints": true
     }
   ]
 }

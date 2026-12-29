@@ -5661,7 +5661,7 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 
 ## ADR-163 — Familia Servicios: una app para negocios que venden tiempo de una persona
 
-**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR8 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
+**Estado:** Aceptado; diseño y plan aprobados por el usuario el 2026-12-22, en implementación (PR1 a PR9 hechos) · **Fecha:** 2026-12-22 · **Concreta:** ADR-091 (una app por familia)
 
 **Contexto.** Hay un cliente concreto, un centro de estética (cosmiatría), y después interesan veterinaria, gimnasio y taller mecánico. Ninguna de las dos apps sirve: Retail vende productos con SKU y Elaborados, productos con receta. Acá lo que se agota es el tiempo de una persona.
 
@@ -5773,6 +5773,16 @@ Elaborados no tiene tareas programadas hoy. El backup automático se dispara al 
 **Encontrado, sin corregir en este PR:** al pagar en efectivo con más de lo justo, `movimiento_caja` guarda lo entregado y no lo que quedó, sin restar el vuelto. El arqueo espera de más. Está en `confirmarVenta` y pasa en las tres apps.
 
 **Abierto.** Con el cliente: campos de la ficha y consentimiento. Con un contador: cómo se factura la seña y el paquete. Con un abogado: tratamiento de datos de salud.
+
+**Implementación (PR9, 2026-12-29): comisiones y entrega de propinas.**
+- **La comisión se genera al cobrar**, sobre lo que pagó el cliente por ese servicio, con el descuento de la línea y el general, IVA incluido. El porcentaje es el propio del servicio o, si no tiene, el del empleado, y queda copiado: cambiarlo no toca lo ya cobrado. Con 0 % no se anota nada, así que no hizo falta un interruptor del módulo.
+- **Libro `comision_movimiento`:** `devengo`, `reversa` y `pago`, con signo y saldo. Anular la venta agrega la reversa por el mismo importe. Si ya se había pagado, el saldo queda en contra y se descuenta de lo próximo.
+- **La propina se entrega aparte** (libro `propina_entrega`). Lo pendiente es lo recibido menos lo entregado. Puede entregarse en efectivo aunque haya entrado con tarjeta.
+- **Pagar y entregar** son egresos de la caja abierta de quien paga, con motivo `comision` y `propina`. No se puede pagar más de lo que se debe (`PAGO_SUPERA_SALDO`); en partes, sí.
+- **Pantalla Equipo → Comisiones:** lo generado depende de las fechas elegidas; lo que se debe es siempre lo de hoy. Un empleado de baja aparece mientras tenga algo.
+- **Permisos** `comision.ver` y `comision.pagar`, solo Supervisor. El empleado todavía no ve lo suyo. No es liquidación de sueldos.
+
+**Verificación (PR9).** En la app, con datos de prueba: una venta de $ 30.000 con 40 % y propina de $ 2.000 con tarjeta; pago de $ 5.000 y entrega de la propina en efectivo. El efectivo esperado bajó $ 7.000 y quedaron $ 7.000 por pagar. **Sin probar en pantalla:** el saldo en contra (tiene tests).
 
 ---
 

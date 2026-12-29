@@ -57,6 +57,8 @@ export const ETIQUETA_PERMISO: Record<string, string> = {
   'servicio.gestionar': 'Gestionar servicios, precios y categorías',
   'turno.gestionar': 'Reservar, mover y atender turnos',
   'turno.ver_todos': 'Ver la agenda de todos los empleados',
+  'comision.ver': 'Ver comisiones y propinas de los empleados',
+  'comision.pagar': 'Pagar comisiones y entregar propinas',
 };
 
 /** Etiqueta legible de un código de permiso; si no está mapeado, cae al código tal cual. */

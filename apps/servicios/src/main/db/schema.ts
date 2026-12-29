@@ -6,3 +6,4 @@ export * from './schema/turnos';
 export * from './schema/stock';
 export * from './schema/ventas';
 export * from './schema/senas';
+export * from './schema/comisiones';

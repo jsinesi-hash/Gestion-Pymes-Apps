@@ -1,6 +1,6 @@
 import type { PermisoDef, SeedAuthOpts } from '@core/main';
 
-// Los de ficha y comisiones se suman con cada módulo.
+// Los de la ficha se suman con su módulo.
 export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [
   // Empleados con sus horarios y ausencias, feriados y recursos. Solo Supervisor.
   { codigo: 'empleado.gestionar', modulo: 'equipo' },
@@ -11,6 +11,9 @@ export const PERMISOS_SERVICIOS: readonly PermisoDef[] = [
   { codigo: 'turno.ver_todos', modulo: 'turnos' },
   { codigo: 'articulo.gestionar', modulo: 'stock' },
   { codigo: 'stock.ajustar', modulo: 'stock' },
+  // Cuánto gana cada empleado y pagarle. Solo Supervisor.
+  { codigo: 'comision.ver', modulo: 'equipo' },
+  { codigo: 'comision.pagar', modulo: 'equipo' },
 ];
 
 export const OPERADOR_PERMISOS_SERVICIOS: readonly string[] = ['turno.gestionar', 'turno.ver_todos', 'articulo.gestionar', 'stock.ajustar'];
