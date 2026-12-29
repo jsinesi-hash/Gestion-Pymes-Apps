@@ -1,10 +1,13 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ConfirmarVentaModal, SupervisorAuthModal, aCentavos, formatPesos, traducirError, useCajaActiva, useToast } from '@core/ui';
+import { CONSUMIDOR_FINAL_ID } from '../../../common/clientes';
 import { fechaCorta, minutosAHora } from '../../../common/horarios';
+import type { MedioCaja } from '../../../common/senas';
 import { calcularCuenta } from '../../../common/venta';
 import { useCarga } from '../../hooks/useCarga';
 import { ClientePicker } from '../agenda/ClientePicker';
+import { MedioSelect } from '../agenda/SenasTurno';
 import { precioTexto } from '../agenda/api';
 import { cantidadTexto } from '../stock/api';
 import { avisoSinStock, confirmarVenta, traerOpcionesVenta, traerTurno, type TurnoACobrar } from './api';
@@ -16,15 +19,18 @@ type Linea = {
   key: number; nombre: string; detalle: string;
   /** `null` = a confirmar: se escribe acá. */
   precio_centavos: number | null;
+  /** Quién hizo el servicio. */
+  empleado_id: string | null;
   escrito: string; cantidad: string; descuento: string;
   pedido: { tipo: 'servicio'; turno_servicio_id: string } | { tipo: 'servicio'; servicio_id: string; empleado_id: string } | { tipo: 'articulo'; articulo_id: string };
 };
 
-const CONSUMIDOR_FINAL_ID = 'cf000000-0000-0000-0000-000000000001';
 const CONSUMIDOR_FINAL = { id: CONSUMIDOR_FINAL_ID, nombre: 'Consumidor Final' };
 
+type Propina = { key: number; empleado_id: string; monto: string; medio: MedioCaja };
+
 let ultima = 0;
-const nueva = (l: Pick<Linea, 'nombre' | 'detalle' | 'precio_centavos' | 'pedido'>): Linea => ({ ...l, key: ++ultima, escrito: '', cantidad: '1', descuento: '' });
+const nueva = (l: Pick<Linea, 'nombre' | 'detalle' | 'precio_centavos' | 'empleado_id' | 'pedido'>): Linea => ({ ...l, key: ++ultima, escrito: '', cantidad: '1', descuento: '' });
 
 /** Vacío vale `vacio`; lo que no es un número, `null`. */
 function numero(texto: string, vacio: number | null): number | null {
@@ -60,6 +66,8 @@ export function CobrarView() {
   const [cliente, setCliente] = useState<{ id: string; nombre: string } | null>(CONSUMIDOR_FINAL);
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [descuentoGlobal, setDescuentoGlobal] = useState('');
+  const [propinas, setPropinas] = useState<Propina[]>([]);
+  const [usarAFavor, setUsarAFavor] = useState(true);
   const [servicioId, setServicioId] = useState('');
   const [cobrando, setCobrando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -70,7 +78,7 @@ export function CobrarView() {
   const [viendo, setViendo] = useState<string | null>(null);
 
   function limpiar() {
-    setTurno(null); setCliente(CONSUMIDOR_FINAL); setLineas([]); setDescuentoGlobal(''); setServicioId(''); setError(null);
+    setTurno(null); setCliente(CONSUMIDOR_FINAL); setLineas([]); setDescuentoGlobal(''); setPropinas([]); setUsarAFavor(true); setServicioId(''); setError(null);
   }
 
   useEffect(() => {
@@ -82,7 +90,7 @@ export function CobrarView() {
       setTurno(t);
       setCliente({ id: t.cliente_id, nombre: t.cliente_nombre });
       setLineas(t.servicios.map((s) => nueva({
-        nombre: s.descripcion, detalle: s.empleado_nombre, precio_centavos: s.precio_centavos, pedido: { tipo: 'servicio', turno_servicio_id: s.turno_servicio_id },
+        nombre: s.descripcion, detalle: s.empleado_nombre, empleado_id: s.empleado_id, precio_centavos: s.precio_centavos, pedido: { tipo: 'servicio', turno_servicio_id: s.turno_servicio_id },
       })));
     }, (e) => { if (vivo) setError(traducirError(e).mensaje); });
     return () => { vivo = false; };
@@ -107,24 +115,32 @@ export function CobrarView() {
     const e = opciones?.empleados.find((x) => x.id === empleado_id);
     const hace = s?.hacen.find((h) => h.empleado_id === empleado_id);
     if (!s || !e || !hace) return;
-    agregar(nueva({ nombre: s.nombre, detalle: `${e.nombre} ${e.apellido}`, precio_centavos: hace.precio_centavos, pedido: { tipo: 'servicio', servicio_id: s.id, empleado_id } }));
+    agregar(nueva({ nombre: s.nombre, detalle: `${e.nombre} ${e.apellido}`, empleado_id, precio_centavos: hace.precio_centavos, pedido: { tipo: 'servicio', servicio_id: s.id, empleado_id } }));
     setServicioId('');
   }
   function agregarArticulo(id: string) {
     const x = opciones?.articulos.find((y) => y.id === id);
-    if (x) agregar(nueva({ nombre: x.nombre, detalle: `Hay ${cantidadTexto(x.stock)} ${x.unidad}`, precio_centavos: x.precio_centavos, pedido: { tipo: 'articulo', articulo_id: x.id } }));
+    if (x) agregar(nueva({ nombre: x.nombre, detalle: `Hay ${cantidadTexto(x.stock)} ${x.unidad}`, empleado_id: null, precio_centavos: x.precio_centavos, pedido: { tipo: 'articulo', articulo_id: x.id } }));
   }
 
   const vistas = lineas.map((l) => ({ l, v: valores(l) }));
   const listas = vistas.flatMap(({ v }) => (v ? [v] : []));
   const global = porcentaje(descuentoGlobal);
   const cuenta = calcularCuenta(listas, global ?? 0);
-  const completa = lineas.length > 0 && listas.length === lineas.length && global != null && cliente != null;
+  const aFavor = opciones?.a_favor.find((x) => x.cliente_id === cliente?.id)?.monto_centavos ?? 0;
+  const sena_centavos = Math.min(cuenta.total_centavos, (turno?.sena_centavos ?? 0) + (usarAFavor ? aFavor : 0));
+  const aCobrar = cuenta.total_centavos - sena_centavos;
+  const importes = propinas.map((p) => aCentavos(p.monto) ?? 0);
+  const totalPropinas = importes.reduce((suma, n) => suma + (n > 0 ? n : 0), 0);
+  const cambiarPropina = (key: number, cambio: Partial<Propina>) => setPropinas((ps) => ps.map((p) => (p.key === key ? { ...p, ...cambio } : p)));
+  const completa = propinas.every((p, i) => p.empleado_id && importes[i]! > 0) && lineas.length > 0 && listas.length === lineas.length && global != null && cliente != null;
   const quienes = opciones?.servicios.find((s) => s.id === servicioId)?.hacen ?? [];
 
   async function confirmar(pagos: Pagos, supervisor?: Creds) {
     const { id, sin_stock } = await confirmarVenta({
       caja_id: cajaId, cliente_id: cliente!.id, ...(turno ? { turno_id: turno.id } : {}), descuento_global_pct: global, total_centavos: cuenta.total_centavos, pagos,
+      sena_centavos, usar_a_favor: usarAFavor && aFavor > 0,
+      propinas: propinas.map((p, i) => ({ empleado_id: p.empleado_id, monto_centavos: importes[i]!, medio: p.medio })),
       lineas: lineas.map((l, i) => ({
         ...l.pedido, descuento_pct: listas[i]!.descuento_pct,
         ...(l.pedido.tipo === 'articulo' ? { cantidad: listas[i]!.cantidad } : {}),
@@ -235,13 +251,40 @@ export function CobrarView() {
         </div>
       )}
 
+      {lineas.length > 0 && opciones && (
+        <div role="group" aria-label="Propinas" style={{ display: 'grid', gap: 8 }}>
+          {propinas.map((p) => (
+            <div key={p.key} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span>Propina para</span>
+              <select className="input" aria-label="Para quién es la propina" value={p.empleado_id} onChange={(e) => cambiarPropina(p.key, { empleado_id: e.target.value })}>
+                <option value="">Elegí un empleado</option>
+                {opciones.empleados.map((e) => <option key={e.id} value={e.id}>{e.nombre} {e.apellido}</option>)}
+              </select>
+              <input className="input" style={{ width: 120 }} inputMode="decimal" aria-label="Importe de la propina" placeholder="Importe" value={p.monto} onChange={(e) => cambiarPropina(p.key, { monto: e.target.value })} />
+              <MedioSelect aria-label="Medio de la propina" value={p.medio} onChange={(medio) => cambiarPropina(p.key, { medio })} />
+              <button type="button" className="btn-secondary btn-sm" aria-label="Quitar propina" onClick={() => setPropinas((ps) => ps.filter((x) => x.key !== p.key))}>×</button>
+            </div>
+          ))}
+          <div><button type="button" className="btn-secondary btn-sm" onClick={() => setPropinas((ps) => [...ps, { key: ++ultima, empleado_id: lineas.find((l) => l.empleado_id)?.empleado_id ?? '', monto: '', medio: 'efectivo' }])}>+ Propina</button></div>
+        </div>
+      )}
+
       {visible && <div className="alert-danger" role="alert">{visible}</div>}
 
       <div style={{ display: 'flex', gap: 16, alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         <label htmlFor="cob-global">Descuento general %</label>
         <input id="cob-global" className="input" style={{ width: 80 }} inputMode="decimal" placeholder="0" value={descuentoGlobal} onChange={(e) => setDescuentoGlobal(e.target.value)} />
-        <strong style={{ fontSize: 20 }}>Total $ {formatPesos(cuenta.total_centavos)}</strong>
-        <button type="button" className="btn-primary" disabled={!completa} style={completa ? undefined : { opacity: 0.5 }} onClick={() => { setError(null); setCobrando(true); }}>Cobrar</button>
+        {aFavor > 0 && (
+          <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" checked={usarAFavor} onChange={(e) => setUsarAFavor(e.target.checked)} /> Usar $ {formatPesos(aFavor)} a favor
+          </label>
+        )}
+        <div style={{ textAlign: 'right' }}>
+          <strong style={{ fontSize: 20 }}>Total $ {formatPesos(cuenta.total_centavos)}</strong>
+          {sena_centavos > 0 && <div>Seña $ {formatPesos(sena_centavos)} · Falta cobrar $ {formatPesos(aCobrar)}</div>}
+          {totalPropinas > 0 && <div>Aparte, propina $ {formatPesos(totalPropinas)}</div>}
+        </div>
+        <button type="button" className="btn-primary" disabled={!completa || ocupado} style={completa ? undefined : { opacity: 0.5 }} onClick={() => { setError(null); if (sena_centavos > 0 && aCobrar === 0) void cobrar([]); else setCobrando(true); }}>Cobrar</button>
       </div>
 
       {!turno && opciones && opciones.ultimas.length > 0 && (
@@ -268,7 +311,7 @@ export function CobrarView() {
 
       {cobrando && (
         <ConfirmarVentaModal
-          totales={{ totalCentavos: cuenta.total_centavos }} formaPagoDefault="efectivo" loading={ocupado}
+          totales={{ totalCentavos: aCobrar }} etiquetaTotal="A cobrar" formaPagoDefault="efectivo" loading={ocupado}
           habilitaCcc={opciones?.con_cuenta_corriente.includes(cliente?.id ?? '') ?? false}
           onConfirmar={cobrar} onVolver={() => setCobrando(false)}
         />

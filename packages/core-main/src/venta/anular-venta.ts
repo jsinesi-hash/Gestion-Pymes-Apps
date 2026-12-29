@@ -59,9 +59,9 @@ export function anularVenta(
       const mov = schema.movimiento_caja;
       const ingresos = tx.select().from(mov)
         .where(and(eq(mov.referencia_tipo, 'venta'), eq(mov.referencia_id, input.venta_id), eq(mov.tipo, 'ingreso'))).all();
-      // Egreso por cada pago no-CCC
+      // Egreso por cada pago que entró a la caja con la venta. El anticipo lo repone la app en `revertirLineas`.
       for (const pago of pagoRows) {
-        if (pago.medio_pago === 'cuenta_corriente') continue;
+        if (pago.medio_pago === 'cuenta_corriente' || pago.medio_pago === 'anticipo') continue;
         // Sin ingreso: la venta es de otra caja y su movimiento todavía no llegó por la sincronización.
         const vuelto = pago.medio_pago === 'efectivo' ? (ventaRow.vuelto_centavos ?? 0) : 0;
         const montoCaja = ingresos.find((m) => m.forma_pago === pago.medio_pago)?.monto_centavos

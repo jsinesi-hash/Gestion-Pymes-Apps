@@ -67,6 +67,18 @@ describe('venta con vuelto', () => {
     expect(esperado()).toBe(FONDO);
   });
 
+  it('con seña, el vuelto sale del efectivo y el anticipo no mueve la caja', () => {
+    const venta = vender([
+      { medio_pago: 'efectivo', monto_centavos: 6_000_000 },
+      { medio_pago: 'anticipo', monto_centavos: 1_000_000 },
+    ]);
+    expect(montos(venta.id, 'ingreso')).toEqual({ efectivo: 5_300_000 });
+
+    anular(venta.id);
+    expect(montos(venta.id, 'egreso')).toEqual({ efectivo: 5_300_000 });
+    expect(esperado()).toBe(FONDO);
+  });
+
   it('anular saca lo que entró', () => {
     const venta = vender([{ medio_pago: 'efectivo', monto_centavos: TOTAL + VUELTO }]);
     anular(venta.id);

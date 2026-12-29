@@ -13,10 +13,10 @@ const venta = { opciones: vi.fn(), turno: vi.fn(), confirmar: vi.fn(), get: vi.f
 vi.stubGlobal('servicios', { venta, turno: { clientes: vi.fn(async () => []) }, print: { html: vi.fn() } });
 
 const TURNO = {
-  id: 't1', cliente_id: 'c1', cliente_nombre: 'Luz Paz', fecha: '2027-03-08', inicio_min: 600,
+  id: 't1', cliente_id: 'c1', cliente_nombre: 'Luz Paz', fecha: '2027-03-08', inicio_min: 600, sena_centavos: 0,
   servicios: [
-    { turno_servicio_id: 'ts1', descripcion: 'Limpieza', empleado_nombre: 'Ana Ruiz', precio_centavos: 2_500_000 },
-    { turno_servicio_id: 'ts2', descripcion: 'Láser', empleado_nombre: 'Ana Ruiz', precio_centavos: null },
+    { turno_servicio_id: 'ts1', descripcion: 'Limpieza', empleado_id: 'e1', empleado_nombre: 'Ana Ruiz', precio_centavos: 2_500_000 },
+    { turno_servicio_id: 'ts2', descripcion: 'Láser', empleado_id: 'e1', empleado_nombre: 'Ana Ruiz', precio_centavos: null },
   ],
 };
 const VENTA = {
@@ -42,7 +42,7 @@ beforeEach(() => {
     empleados: [{ id: 'e1', nombre: 'Ana', apellido: 'Ruiz', color: '#000' }],
     servicios: [{ id: 's1', nombre: 'Limpieza', categoria_nombre: null, tipo_recurso: null, hacen: [{ empleado_id: 'e1', precio_centavos: 2_500_000, duracion_min: 60 }] }],
     articulos: [{ id: 'a1', nombre: 'Sérum', unidad: 'u', stock: 3, precio_centavos: 1_500_000 }, { id: 'a2', nombre: 'Tónico', unidad: 'u', stock: 0, precio_centavos: 900_000 }],
-    con_cuenta_corriente: ['c1'], por_cobrar: [{ id: 't1', cliente_nombre: 'Luz Paz', fecha: '2027-03-08', inicio_min: 600 }],
+    con_cuenta_corriente: ['c1'], a_favor: [], por_cobrar: [{ id: 't1', cliente_nombre: 'Luz Paz', fecha: '2027-03-08', inicio_min: 600 }],
     ultimas: [{ id: 'v1', numero_interno: 'V-C1-000001', fecha: new Date(), cliente_nombre: 'Luz Paz', total_centavos: 3_500_000, anulada: false }],
   });
   venta.turno.mockResolvedValue(TURNO);
@@ -143,6 +143,38 @@ describe('cobrar', () => {
     clic('Cerrar');
     expect(venta.get).toHaveBeenCalledWith({ id: 'v1' });
     await waitFor(() => expect(venta.opciones).toHaveBeenCalledTimes(2));
+  });
+
+  it('descuenta la seña y lo que tiene a favor, y cobra solo lo que falta', async () => {
+    venta.turno.mockResolvedValue({ ...TURNO, sena_centavos: 1_000_000, servicios: TURNO.servicios.slice(0, 1) });
+    venta.opciones.mockResolvedValue({ empleados: [], servicios: [], articulos: [], con_cuenta_corriente: [], por_cobrar: [], ultimas: [], a_favor: [{ cliente_id: 'c1', monto_centavos: 500_000 }] });
+    abrir('/cobrar?turno=t1');
+    expect(await screen.findByText('Seña $ 15.000,00 · Falta cobrar $ 10.000,00')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Usar $ 5.000,00 a favor'));
+    expect(screen.getByText('Seña $ 10.000,00 · Falta cobrar $ 15.000,00')).toBeInTheDocument();
+    pagar('15000');
+    await waitFor(() => expect(venta.confirmar).toHaveBeenCalledWith(expect.objectContaining({ total_centavos: 2_500_000, sena_centavos: 1_000_000, usar_a_favor: false })));
+  });
+
+  it('si la seña cubre todo, no pide otro pago', async () => {
+    venta.turno.mockResolvedValue({ ...TURNO, sena_centavos: 3_000_000, servicios: TURNO.servicios.slice(0, 1) });
+    abrir('/cobrar?turno=t1');
+    await screen.findByText('Seña $ 25.000,00 · Falta cobrar $ 0,00');
+    clic('Cobrar');
+    await waitFor(() => expect(venta.confirmar).toHaveBeenCalledWith(expect.objectContaining({ sena_centavos: 2_500_000, pagos: [] })));
+  });
+
+  it('la propina va aparte, propone a quien atendió y pide importe', async () => {
+    venta.turno.mockResolvedValue({ ...TURNO, servicios: TURNO.servicios.slice(0, 1) });
+    abrir('/cobrar?turno=t1');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Propina' }));
+    expect(screen.getByLabelText('Para quién es la propina')).toHaveValue('e1');
+    expect(screen.getByRole('button', { name: 'Cobrar' })).toBeDisabled();
+    poner(screen.getByLabelText('Importe de la propina'), '2.000');
+    poner(screen.getByLabelText('Medio de la propina'), 'tarjeta');
+    expect(screen.getByText('Aparte, propina $ 2.000,00')).toBeInTheDocument();
+    pagar('25000');
+    await waitFor(() => expect(venta.confirmar).toHaveBeenCalledWith(expect.objectContaining({ total_centavos: 2_500_000, propinas: [{ empleado_id: 'e1', monto_centavos: 200_000, medio: 'tarjeta' }] })));
   });
 
   it('sin caja abierta manda a abrirla', () => {

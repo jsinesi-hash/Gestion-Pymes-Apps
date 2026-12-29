@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, inArray, lte, ne } from 'drizzle-orm';
 import type { IpcMain } from 'electron';
 import { generateId, nombreCompletoCliente } from '@ferreteria/shared';
-import { ValidationError, arr, clienteUpsertHandler, id as vId, int, oneOf, optId, optStr, requirePermission, requireSession, str } from '@core/main';
+import { CONSUMIDOR_FINAL_ID, ValidationError, arr, clienteUpsertHandler, id as vId, int, oneOf, optId, optStr, requirePermission, requireSession, str } from '@core/main';
 import { buscarConflictos, finDe, huecosLibres, ocupacionDe, ubicar, type Intervalo, type Jornada, type Pedido } from '../../common/disponibilidad';
 import { MINUTOS_DIA, diaSemana, fechaDe, sumarDias } from '../../common/horarios';
 import { condicionesServicio, duracionTotal, type Tramo } from '../../common/servicios';
@@ -10,6 +10,8 @@ import * as schema from '../db/schema';
 import { serviciosConTramos } from './catalogo';
 import { agrupar, alta, cambio, creado, datos, existe, fecha, modificado, type Db } from './comun';
 import { consumirInsumos } from './consumo';
+import { resolverSena, senasDe, senasVigentes } from './dinero';
+import { DESTINOS_SENA, MEDIOS_CAJA } from '../../common/senas';
 
 const t = schema.turno;
 const ts = schema.turno_servicio;
@@ -110,6 +112,16 @@ function jornadaDe(db: Db, dia: string, sinTurno: string | null): Jornada {
 export const lineasDe = (db: Db, turno_id: string) =>
   db.select().from(ts).where(and(eq(ts.turno_id, turno_id), eq(ts.activo, true))).orderBy(asc(ts.orden)).all();
 
+/** El turno y sus servicios, si se puede cobrar. En cualquier estado, salvo cancelado o ausente. */
+export function turnoCobrable(db: Db, id: string) {
+  const turno = existe(db.select().from(t).where(eq(t.id, id)).get());
+  const lineas = lineasDe(db, id);
+  exigirPropios(soloDe(db), lineas.map((l) => l.empleado_id));
+  if (turno.venta_id) throw new Error('TURNO_COBRADO');
+  if (liberaAgenda(turno.estado)) throw new Error('TURNO_NO_COBRABLE');
+  return { turno, lineas };
+}
+
 type Resumen = { fecha: string; inicio_min: number; servicios: { descripcion: string; empleado_id: string; recurso_id: string | null }[] };
 const resumir = (turno: { fecha: string; inicio_min: number }, lineas: readonly { descripcion: string; empleado_id: string; recurso_id: string | null }[]): Resumen => ({
   fecha: turno.fecha, inicio_min: turno.inicio_min,
@@ -150,6 +162,13 @@ export function turnoGuardarHandler(db: Db, payload: unknown): { id: string } {
     exigirPropios(soloDe(tx), [...previas, ...pedidas].map((l) => l.empleado_id));
     if (valores.cliente_id !== previo?.cliente_id) {
       existe(tx.select().from(schema.cliente).where(and(eq(schema.cliente.id, valores.cliente_id), eq(schema.cliente.activo, true))).get());
+    }
+
+    if (previo && valores.cliente_id !== previo.cliente_id) {
+      // La seña es de quien viene: acompaña al turno.
+      const senas = senasVigentes(tx, id);
+      if (senas.length > 0 && valores.cliente_id === CONSUMIDOR_FINAL_ID) throw new Error('SENA_SIN_CLIENTE');
+      for (const s of senas) tx.update(schema.sena).set({ cliente_id: valores.cliente_id, ...modificado(userId, now), ...cambio(s.version, now) }).where(eq(schema.sena.id, s.id)).run();
     }
 
     if (previo) {
@@ -201,11 +220,14 @@ export function turnoGuardarHandler(db: Db, payload: unknown): { id: string } {
 
 /** Al finalizar descuenta los insumos; `sin_stock` nombra los que no alcanzaban. */
 export function turnoEstadoHandler(db: Db, payload: unknown): { sin_stock: string[] } {
-  const { userId } = requireSession();
+  const { userId, permisos } = requireSession();
   const p = datos(payload);
   const id = vId(p['id'], 'id');
   const estado = oneOf(p['estado'], 'estado', ESTADOS_TURNO);
   const motivo = optStr(p['motivo'], 'motivo', 200) ?? null;
+  const destino = p['sena_destino'] == null ? null : oneOf(p['sena_destino'], 'sena_destino', DESTINOS_SENA);
+  const caja_id = optId(p['caja_id'], 'caja_id');
+  const devolucion = caja_id ? { caja_id, medio: p['medio'] == null ? null : oneOf(p['medio'], 'medio', MEDIOS_CAJA) } : null;
   const now = new Date();
   return db.transaction((tx) => {
     const previo = existe(tx.select().from(t).where(eq(t.id, id)).get());
@@ -218,6 +240,15 @@ export function turnoEstadoHandler(db: Db, payload: unknown): { sin_stock: strin
     tx.update(t).set({ estado, ...(libera ? { motivo_cancelacion: motivo } : {}), ...modificado(userId, now), ...cambio(previo.version, now) })
       .where(eq(t.id, id)).run();
     if (libera) tx.delete(oc).where(eq(oc.turno_id, id)).run();
+    const senas = libera ? senasVigentes(tx, id) : [];
+    if (senas.length > 0) {
+      if (!permisos.has('venta.crear')) throw new Error('SENA_EN_RECEPCION');
+      if (!destino) throw new Error('SENA_SIN_DECIDIR');
+      for (const s of senas) {
+        resolverSena(tx, s, destino, devolucion, { userId, now });
+        anotar(tx, id, 'sena_resuelta', { estado: s.estado }, { estado: destino, monto_centavos: s.monto_centavos }, userId, now);
+      }
+    }
     anotar(tx, id, 'estado', { estado: previo.estado }, { estado }, userId, now);
     return { sin_stock: estado === 'finalizado' ? consumirInsumos(tx, lineasDe(tx, id).map((l) => l.servicio_id), { tipo: 'turno', id }, { userId, now }) : [] };
   });
@@ -267,6 +298,7 @@ export function turnoListHandler(db: Db, payload: unknown) {
   const cobrados = new Map(
     db.select({ id: vl.turno_servicio_id, precio: vl.precio_unitario_centavos }).from(vl).innerJoin(t, eq(t.venta_id, vl.venta_id)).where(enRango).all().map((x) => [x.id, x.precio]),
   );
+  const senas = agrupar(senasDe(db, enRango), (s) => s.turno_id, ({ turno_id: _, ...s }) => s);
   const recursos = new Map(db.select().from(schema.recurso).all().map((x) => [x.id, x.nombre]));
   const c = schema.cliente;
   return db.select({ turno: t, nombre: c.nombre, apellido: c.apellido, telefono: c.telefono }).from(t).innerJoin(c, eq(c.id, t.cliente_id))
@@ -277,7 +309,7 @@ export function turnoListHandler(db: Db, payload: unknown) {
       return {
         id: turno.id, cliente_id: turno.cliente_id, cliente_nombre: nombreCompletoCliente({ nombre, apellido }), cliente_telefono: telefono,
         fecha: turno.fecha, inicio_min: turno.inicio_min, fin_min: Math.max(turno.inicio_min, ...todas.map(finDe)),
-        estado: turno.estado, origen: turno.origen, cobrado: turno.venta_id != null,
+        estado: turno.estado, origen: turno.origen, cobrado: turno.venta_id != null, senas: senas.get(turno.id) ?? [],
         observaciones: turno.observaciones, motivo_cancelacion: turno.motivo_cancelacion,
         servicios: visibles.map((l) => ({
           empleado_nombre: `${empleados.get(l.empleado_id)!.nombre} ${empleados.get(l.empleado_id)!.apellido}`,

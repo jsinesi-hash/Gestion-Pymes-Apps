@@ -9,7 +9,7 @@ export const esc = (s: string) => s
 
 const MEDIOS: Record<string, string> = {
   efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia',
-  cuenta_corriente: 'Cuenta corriente', cheque: 'Cheque',
+  cuenta_corriente: 'Cuenta corriente', cheque: 'Cheque', anticipo: 'Seña',
 };
 export const etiquetaMedio = (m: string) => MEDIOS[m] ?? m.charAt(0).toUpperCase() + m.slice(1);
 
