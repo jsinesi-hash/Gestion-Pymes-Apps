@@ -76,7 +76,8 @@ export function CajaDashboard({ caja, onRefetch, renderVentaDetalle }: Readonly<
   const totalEgresos = movimientos.filter(m => m.tipo === 'egreso').reduce((s, m) => s + m.monto_centavos, 0) / 100;
   // ADR-167: `totalVentas` ya no cuenta las anuladas; su egreso no se vuelve a restar ni a listar.
   const otrosMovimientos = movimientos.filter(m => m.motivo !== 'venta' && m.referencia_tipo !== 'anulacion_venta');
-  const totalNeto = totalVentas - otrosMovimientos.filter(m => m.tipo === 'egreso').reduce((s, m) => s + m.monto_centavos, 0) / 100;
+  // Tampoco se resta la seña o la propina devuelta: su ingreso no está en `totalVentas`.
+  const totalNeto = totalVentas - otrosMovimientos.filter(m => m.tipo === 'egreso' && m.motivo !== 'sena' && m.motivo !== 'propina').reduce((s, m) => s + m.monto_centavos, 0) / 100;
 
   const ventasFiltradas = useMemo(() => ventas
     .filter(v => filterNumero === '' || v.numero_interno.toLowerCase().includes(filterNumero.toLowerCase()))
