@@ -11,7 +11,8 @@ import type * as schema from '@core/db';
 import type { BackupManifest, RestoreCompatibilidad, RestoreFirma, RestoreValidationResult } from '@ferreteria/shared';
 import { verificarFirma, type FirmaFbk } from './firma';
 import { claveFirmaActual } from './firma-config';
-import { crearBackup, descifrarAES } from './engine';
+import { crearBackup } from './engine';
+import { descifrarBackup, descifrarFormatoAnterior, type CabeceraCifrado } from './cifrado';
 import { intercambiarBaseDeDatos } from './swap-bd';
 
 type Db = BetterSQLite3Database<typeof schema>;
@@ -60,6 +61,7 @@ interface ValidarOpts {
 async function loadDbBufferFromZip(
   zip: JSZip,
   manifest: BackupManifest,
+  manifestJson: string,
   password?: string,
 ): Promise<{ buffer: Buffer } | { error: string }> {
   if (!manifest.cifrado) {
@@ -67,38 +69,46 @@ async function loadDbBufferFromZip(
     if (!dbFile) return { error: 'No se encontró ferreteria.db en el backup' };
     return { buffer: await dbFile.async('nodebuffer') };
   }
-  if (!password) return { error: 'Este backup está cifrado. Ingresá la contraseña para continuar.' };
+  if (!password) return { error: 'Este backup está cifrado. Ingresá la contraseña o el código de rescate para continuar.' };
   const dataEncFile = zip.file('data.enc');
   if (!dataEncFile) return { error: 'Backup cifrado sin data.enc (archivo corrupto)' };
   try {
     const encBuffer = await dataEncFile.async('nodebuffer');
-    const innerZipBuffer = descifrarAES(encBuffer, password);
+    const cabeceraFile = zip.file('cifrado.json');
+    const innerZipBuffer = cabeceraFile
+      ? descifrarBackup(encBuffer, JSON.parse(await cabeceraFile.async('string')) as CabeceraCifrado, password, manifestJson)
+      : descifrarFormatoAnterior(encBuffer, password);
     const innerZip = await JSZip.loadAsync(innerZipBuffer);
     const dbFile = innerZip.file('ferreteria.db');
     if (!dbFile) return { error: 'No se encontró ferreteria.db en el backup cifrado' };
     return { buffer: await dbFile.async('nodebuffer') };
   } catch {
-    return { error: 'Contraseña incorrecta o contenido cifrado dañado' };
+    return { error: 'La contraseña o el código de rescate no son los de este backup, o el archivo está dañado. Si cambiaste la contraseña, probá con la que tenías al hacer esta copia.' };
   }
 }
 
 export async function validarBackup(db: Db, opts: ValidarOpts): Promise<RestoreValidationResult> {
+  return (await validarYExtraer(db, opts)).resultado;
+}
+
+/** Lo que se restaura es exactamente lo que se validó: la base sale de la misma lectura del archivo. */
+async function validarYExtraer(db: Db, opts: ValidarOpts): Promise<{ resultado: RestoreValidationResult; base?: Buffer }> {
   const { ruta, password } = opts;
 
   if (!fs.existsSync(ruta)) {
-    return { ok: false, error: 'Archivo no encontrado' };
+    return { resultado: { ok: false, error: 'Archivo no encontrado' } };
   }
 
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(fs.readFileSync(ruta));
   } catch {
-    return { ok: false, error: 'El archivo está dañado o no es un backup válido' };
+    return { resultado: { ok: false, error: 'El archivo está dañado o no es un backup válido' } };
   }
 
   const manifestFile = zip.file('manifest.json');
   if (!manifestFile) {
-    return { ok: false, error: 'El archivo no contiene manifest.json (backup inválido)' };
+    return { resultado: { ok: false, error: 'El archivo no contiene manifest.json (backup inválido)' } };
   }
 
   let manifest: BackupManifest;
@@ -106,7 +116,7 @@ export async function validarBackup(db: Db, opts: ValidarOpts): Promise<RestoreV
   try {
     manifest = JSON.parse(manifestJson);
   } catch {
-    return { ok: false, error: 'El manifest está corrupto' };
+    return { resultado: { ok: false, error: 'El manifest está corrupto' } };
   }
 
   // ADR-135: firma HMAC. Un mac que no coincide con la clave de ESTA instalación es un archivo
@@ -120,20 +130,22 @@ export async function validarBackup(db: Db, opts: ValidarOpts): Promise<RestoreV
   const resultadoFirma = verificarFirma(claveFirmaActual(), manifestJson, firmaLeida);
   if (resultadoFirma === 'invalida') {
     return {
-      ok: false,
-      error: 'La firma del backup no coincide: el archivo fue modificado después de crearse. No se puede restaurar.',
-      manifest,
+      resultado: {
+        ok: false,
+        error: 'La firma del backup no coincide: el archivo fue modificado después de crearse. No se puede restaurar.',
+        manifest,
+      },
     };
   }
   const firma: RestoreFirma = resultadoFirma;
 
-  const bufferResult = await loadDbBufferFromZip(zip, manifest, password);
-  if ('error' in bufferResult) return { ok: false, error: bufferResult.error };
+  const bufferResult = await loadDbBufferFromZip(zip, manifest, manifestJson, password);
+  if ('error' in bufferResult) return { resultado: { ok: false, error: bufferResult.error } };
   const dbBuffer = bufferResult.buffer;
 
   const sha256Actual = crypto.createHash('sha256').update(dbBuffer).digest('hex');
   if (sha256Actual !== manifest.db_sha256) {
-    return { ok: false, error: 'El archivo está dañado o incompleto (checksum no coincide)' };
+    return { resultado: { ok: false, error: 'El archivo está dañado o incompleto (checksum no coincide)' } };
   }
 
   const migracionesActuales = leerMigracionesActuales(db);
@@ -144,19 +156,18 @@ export async function validarBackup(db: Db, opts: ValidarOpts): Promise<RestoreV
 
   if (compatibilidad === 'incompatible') {
     return {
-      ok: false,
-      error: 'Este backup fue creado con una versión más nueva de la aplicación. Actualizá la app antes de restaurar.',
-      manifest,
-      compatibilidad,
+      resultado: {
+        ok: false,
+        error: 'Este backup fue creado con una versión más nueva de la aplicación. Actualizá la app antes de restaurar.',
+        manifest,
+        compatibilidad,
+      },
     };
   }
 
   return {
-    ok: true,
-    manifest,
-    compatibilidad,
-    firma,
-    row_counts_actuales: leerRowCountsActuales(db),
+    resultado: { ok: true, manifest, compatibilidad, firma, row_counts_actuales: leerRowCountsActuales(db) },
+    base: dbBuffer,
   };
 }
 
@@ -182,26 +193,13 @@ export interface EjecutarRestoreOpts {
 export async function ejecutarRestoreAtomico(opts: EjecutarRestoreOpts): Promise<RestoreAtomicoResult> {
   const { db, dbPath, fbkPath, password, usuarioId, migrationsFolder } = opts;
 
-  const validacion = await validarBackup(db, { ruta: fbkPath, ...(password ? { password } : {}) });
-  if (!validacion.ok) throw new Error(validacion.error ?? 'Validación fallida');
+  const { resultado: validacion, base: dbBuffer } = await validarYExtraer(db, { ruta: fbkPath, ...(password ? { password } : {}) });
+  if (!validacion.ok || !dbBuffer) throw new Error(validacion.error ?? 'Validación fallida');
   // ADR-135: sin firma verificable no se restaura sin que el Supervisor lo confirme.
   if (validacion.firma !== 'valida' && !opts.confirmarSinFirma) throw new Error('FIRMA_NO_VERIFICABLE');
 
   const manifest = validacion.manifest!;
   const rowCountsAntes = leerRowCountsActuales(db);
-
-  // Extraer DB buffer del .fbk
-  const zip = await JSZip.loadAsync(fs.readFileSync(fbkPath));
-  let dbBuffer: Buffer;
-
-  if (manifest.cifrado) {
-    const encBuffer = await zip.file('data.enc')!.async('nodebuffer');
-    const innerZipBuffer = descifrarAES(encBuffer, password!);
-    const innerZip = await JSZip.loadAsync(innerZipBuffer);
-    dbBuffer = await innerZip.file('ferreteria.db')!.async('nodebuffer');
-  } else {
-    dbBuffer = await zip.file('ferreteria.db')!.async('nodebuffer');
-  }
 
   // Backup pre-restore AUTOMÁTICO Y OBLIGATORIO (ADR-022)
   const preRestoreDir = opts.preRestoreDestino ?? path.dirname(dbPath);
@@ -211,7 +209,7 @@ export async function ejecutarRestoreAtomico(opts: EjecutarRestoreOpts): Promise
     db,
     destino: preRestoreDir,
     tipo: 'manual',
-    incluirCerts: false,
+    sinCifrarSiIlegible: true,
     appVersion: 'pre-restore',
     sucursalId: 'local',
   });

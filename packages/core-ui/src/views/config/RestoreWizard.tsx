@@ -115,14 +115,14 @@ export function RestoreWizard({ onClose, onSuccess }: Readonly<Props>) {
               </div>
             </div>
             <div className="field">
-              <label htmlFor="rw-pass">Contraseña (solo si el backup está cifrado)</label>
+              <label htmlFor="rw-pass">Contraseña o código de rescate (solo si el backup tiene contraseña)</label>
               <input
                 id="rw-pass"
                 type="password"
                 className="input"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Dejar vacío si no está cifrado"
+                placeholder="Dejar vacío si no tiene"
               />
             </div>
             {error && <div className="alert-danger" role="alert">{error}</div>}
@@ -203,11 +203,6 @@ export function RestoreWizard({ onClose, onSuccess }: Readonly<Props>) {
                   <td style={{ padding: '6px 8px' }}>Versión app</td>
                   <td style={{ padding: '6px 8px', textAlign: 'right', color: 'var(--ink-3)' }}>—</td>
                   <td style={{ padding: '6px 8px', textAlign: 'right' }}>{manifest.app_version}</td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid var(--line)' }}>
-                  <td style={{ padding: '6px 8px' }}>Certificados</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right', color: 'var(--ink-3)' }}>—</td>
-                  <td style={{ padding: '6px 8px', textAlign: 'right' }}>{manifest.incluye_certs ? 'Sí' : 'No'}</td>
                 </tr>
                 {Object.entries(manifest.row_counts).map(([tabla, count]) => (
                   <tr key={tabla} style={{ borderBottom: '1px solid var(--line)' }}>

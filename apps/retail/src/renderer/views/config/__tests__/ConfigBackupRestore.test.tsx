@@ -66,7 +66,7 @@ describe('ConfigBackupRestore — modo distribuido (F3 PR6)', () => {
   it('en standalone no aparece', async () => {
     (window as any).ferreteria.sync = { estado: vi.fn().mockResolvedValue({ modo: 'standalone', origin_id: 'C1' }) };
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     expect(screen.queryByRole('note', { name: 'Backup del negocio' })).toBeNull();
   });
 });
@@ -79,13 +79,12 @@ describe('ConfigBackupRestore — estado inicial', () => {
     expect(screen.getByRole('button', { name: 'Restaurar desde archivo…' })).toBeInTheDocument();
   });
 
-  it('carga los 7 parámetros al montar', async () => {
+  it('carga los 6 parámetros al montar', async () => {
     renderView();
     await waitFor(() => {
       expect(mockGetParam).toHaveBeenCalledWith({ clave: 'backup_destino_local' });
       expect(mockGetParam).toHaveBeenCalledWith({ clave: 'backup_auto_habilitado' });
       expect(mockGetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_dias' });
-      expect(mockGetParam).toHaveBeenCalledWith({ clave: 'backup_incluir_certs' });
       expect(mockGetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_cantidad' });
       expect(mockGetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_piso' });
       expect(mockGetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_size_mb' });
@@ -94,7 +93,7 @@ describe('ConfigBackupRestore — estado inicial', () => {
 
   it('muestra empty state cuando no hay directorio configurado', async () => {
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     expect(screen.getByText('No hay backups en la carpeta configurada.')).toBeInTheDocument();
   });
 
@@ -143,7 +142,7 @@ describe('ConfigBackupRestore — lista de backups', () => {
 describe('ConfigBackupRestore — crear backup', () => {
   it('muestra error si no hay carpeta destino configurada', async () => {
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: 'Crear backup ahora' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Configurá una carpeta destino antes de crear un backup.');
   });
@@ -153,7 +152,7 @@ describe('ConfigBackupRestore — crear backup', () => {
       Promise.resolve(clave === 'backup_destino_local' ? 'C:\\Backups' : undefined)
     );
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: 'Crear backup ahora' }));
     await screen.findByText('Backup creado exitosamente.');
     expect(mockEjecutar).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'manual', destino: 'C:\\Backups' }));
@@ -165,22 +164,21 @@ describe('ConfigBackupRestore — crear backup', () => {
     );
     mockEjecutar.mockRejectedValue(new Error('Disco lleno'));
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: 'Crear backup ahora' }));
     await screen.findByText('Disco lleno');
   });
 });
 
 describe('ConfigBackupRestore — guardar configuración', () => {
-  it('llama api.parametros.set para los 7 parámetros y muestra confirmación', async () => {
+  it('llama api.parametros.set para los 6 parámetros y muestra confirmación', async () => {
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar configuración' }));
     await waitFor(() => {
       expect(mockSetParam).toHaveBeenCalledWith({ clave: 'backup_destino_local',   valor: '' });
       expect(mockSetParam).toHaveBeenCalledWith({ clave: 'backup_auto_habilitado', valor: 'true' });
       expect(mockSetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_dias',  valor: '30' });
-      expect(mockSetParam).toHaveBeenCalledWith({ clave: 'backup_incluir_certs',   valor: 'false' });
       expect(mockSetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_cantidad', valor: '10' });
       expect(mockSetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_piso',     valor: '3' });
       expect(mockSetParam).toHaveBeenCalledWith({ clave: 'backup_retencion_size_mb',  valor: '0' });
@@ -189,26 +187,11 @@ describe('ConfigBackupRestore — guardar configuración', () => {
   });
 });
 
-describe('ConfigBackupRestore — advertencia de certificados', () => {
-  it('muestra advertencia al activar "Incluir certificados AFIP"', async () => {
-    renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
-    fireEvent.click(screen.getByRole('checkbox', { name: /incluir certificados afip/i }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Los certificados AFIP son credenciales fiscales');
-  });
-
-  it('no muestra advertencia cuando certs está desactivado', async () => {
-    renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-});
-
 describe('ConfigBackupRestore — auto-guardar al examinar carpeta', () => {
   it('guarda automáticamente backup_destino_local al seleccionar carpeta con Examinar', async () => {
     mockSeleccionarCarpeta.mockResolvedValue('C:\\Backups\\NuevaCarpeta');
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: /examinar/i }));
     await waitFor(() => {
       expect(mockSetParam).toHaveBeenCalledWith({
@@ -221,7 +204,7 @@ describe('ConfigBackupRestore — auto-guardar al examinar carpeta', () => {
   it('no auto-guarda si el diálogo es cancelado', async () => {
     mockSeleccionarCarpeta.mockResolvedValue(null);
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: /examinar/i }));
     await waitFor(() => expect(mockSeleccionarCarpeta).toHaveBeenCalled());
     expect(mockSetParam).not.toHaveBeenCalledWith(
@@ -233,14 +216,14 @@ describe('ConfigBackupRestore — auto-guardar al examinar carpeta', () => {
 describe('ConfigBackupRestore — RestoreWizard', () => {
   it('abre el RestoreWizard al hacer clic en "Restaurar desde archivo…"', async () => {
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: 'Restaurar desde archivo…' }));
     expect(screen.getByRole('dialog', { name: 'Restaurar desde backup' })).toBeInTheDocument();
   });
 
   it('cierra el RestoreWizard al presionar Escape dentro del wizard', async () => {
     renderView();
-    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(7));
+    await waitFor(() => expect(mockGetParam).toHaveBeenCalledTimes(6));
     fireEvent.click(screen.getByRole('button', { name: 'Restaurar desde archivo…' }));
     expect(screen.getByRole('dialog', { name: 'Restaurar desde backup' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });

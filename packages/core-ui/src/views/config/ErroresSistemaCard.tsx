@@ -8,6 +8,7 @@ import { traducirError } from '../../lib/errores';
 type ErrorSistema = { id: string; fecha: number; origen: string; mensaje: string; detalle: string | null };
 
 const ORIGENES: Record<string, string> = {
+  'tarea:backup-auto': 'Backup automático',
   'tarea:avisos-reintentos': 'Avisos (reintentos)',
   'tarea:cambios-programados': 'Cambios de precio programados',
   'tarea:presupuestos-vencidos': 'Presupuestos vencidos',

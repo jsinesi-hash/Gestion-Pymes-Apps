@@ -241,6 +241,8 @@ const CODIGOS: Record<string, Formateador> = {
   PERFIL_DESCONOCIDO: msg('Perfil de exportación desconocido.'),
   FORMATO_NO_PERMITIDO: msg('Formato de archivo no permitido.'),
   PASSWORD_REQUIRED: msg('Ingresá una contraseña.'),
+  CLAVE_BACKUP_INCORRECTA: msg('No es la contraseña actual ni el código de rescate.'),
+  CLAVE_BACKUP_ILEGIBLE: msg('No se hizo el backup: esta PC no puede leer la contraseña de los backups. Definila de nuevo en Backup/Restore.'),
   INVALID_PATH: msg('La ruta del archivo no es válida.'),
   SAFE_STORAGE_NO_DISPONIBLE: msg('El almacenamiento seguro del sistema no está disponible.'),
   // Facturación con ARCA (ADR-162)

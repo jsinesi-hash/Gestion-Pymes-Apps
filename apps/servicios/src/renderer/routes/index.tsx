@@ -35,7 +35,7 @@ import { ServiciosView } from '../views/servicios/ServiciosView';
 import { StockView } from '../views/stock/StockView';
 import { ServiciosShell } from '../shell/ServiciosShell';
 
-const AVISO_BACKUP = 'Los backups no llevan contraseña y guardan también las fichas de los clientes, que son datos de salud. Elegí una carpeta a la que entre solo quien puede ver las fichas. Si la carpeta se copia a la nube, las fichas también.';
+const AVISO_BACKUP = 'Los backups guardan también las fichas de los clientes, que son datos de salud. Definí una contraseña: sin ella las puede leer cualquiera que tenga el archivo, también si la carpeta se copia a la nube.';
 
 // Árbol central de rutas: nunca se declaran dentro de un componente. Sincronización no tiene pantalla
 // todavía: la 1.0 es de una sola PC (ADR-163).
@@ -76,7 +76,7 @@ export const routes: RouteObject[] = [
       { path: 'config/mi-cuenta', element: <ConfigMiCuenta /> },
       { path: 'config/usuarios', element: <ConfigUsuarios /> },
       { path: 'config/roles-permisos', element: <RolesPermisosView /> },
-      { path: 'config/backup-restore', element: <ConfigBackupRestore aviso={AVISO_BACKUP} /> },
+      { path: 'config/backup-restore', element: <ConfigBackupRestore avisoSinClave={AVISO_BACKUP} /> },
       { path: 'config/smtp', element: <ConfigSmtp /> },
       { path: 'config/facturacion', element: <ConfigFacturacion /> },
       { path: 'config/recordatorios', element: <ConfigRecordatorios /> },

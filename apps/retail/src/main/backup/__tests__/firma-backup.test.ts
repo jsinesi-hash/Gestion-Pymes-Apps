@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 async function crear(db: ReturnType<typeof setupDb>) {
-  return crearBackup({ db, destino: tmpDir, tipo: 'manual', incluirCerts: false, appVersion: '1.0.0', sucursalId: 's1' });
+  return crearBackup({ db, destino: tmpDir, tipo: 'manual', appVersion: '1.0.0', sucursalId: 's1' });
 }
 
 async function reescribirManifest(fbk: string, cambio: (m: Record<string, unknown>) => void) {

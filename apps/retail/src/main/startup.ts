@@ -33,7 +33,7 @@ export async function runStartup(db: Db, opts: StartupOpts = {}): Promise<void> 
           db,
           destino: backupDir,
           tipo: 'auto',
-          incluirCerts: false,
+          sinCifrarSiIlegible: true,
           appVersion: app.getVersion(),
           sucursalId: 'C1',
         });

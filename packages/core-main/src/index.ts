@@ -31,6 +31,8 @@ export * from './backup/engine';
 export * from './backup/restore-engine';
 export * from './backup/clave-firma';
 export { configurarFirmaBackup } from './backup/firma-config';
+export * from './backup/clave-backup';
+export { configurarCifradoBackup, PARAMETRO_CON_CLAVE, type AlmacenClaveBackup } from './backup/cifrado-config';
 export * from './export/csv-writer';
 export * from './export/xlsx-writer';
 export * from './seed/geo';

@@ -13,7 +13,8 @@ const AVISO = /El backup automático no está activo: al cerrar esta caja no se 
 let get: ReturnType<typeof vi.fn>;
 let cerrar: ReturnType<typeof vi.fn>;
 
-function preparar(parametros: Record<string, string>) {
+function preparar(parametros: Record<string, string>, estado = 'sin_clave') {
+  (globalThis as any).appDePrueba.backup = { estadoClave: vi.fn().mockResolvedValue({ estado, creada: null }) };
   get = vi.fn(async ({ clave }: { clave: string }) => parametros[clave] ?? null);
   (globalThis as any).appDePrueba.parametros = { get };
 }
@@ -68,5 +69,12 @@ describe('Cierre de caja: aviso de backup automático sin carpeta', () => {
     await abrirCierre();
     expect(screen.queryByText(AVISO)).toBeNull();
     expect(screen.getByRole('button', { name: 'Confirmar cierre' })).toBeEnabled();
+  });
+
+  // ADR-168
+  it('con carpeta pero sin poder leer la contraseña, avisa', async () => {
+    preparar({ backup_auto_habilitado: 'true', backup_destino_local: 'D:\\Copias' }, 'ilegible');
+    await abrirCierre();
+    expect(await screen.findByText(/esta PC no puede leer la contraseña de los backups/)).toBeInTheDocument();
   });
 });

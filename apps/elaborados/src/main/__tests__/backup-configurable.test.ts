@@ -37,7 +37,8 @@ describe('backup configurable en Elaborados', () => {
   });
 
   it('la pantalla escribe exactamente las claves sembradas', () => {
-    expect([...claves].sort()).toEqual(Object.keys(DE_FABRICA).sort());
+    // `backup_incluir_certs` quedó sembrada pero sin uso: la casilla se quitó (ADR-168).
+    expect([...claves].sort()).toEqual(Object.keys(DE_FABRICA).filter((c) => c !== 'backup_incluir_certs').sort());
   });
 
   it.each(Object.entries(DE_FABRICA))('%s nace con el valor de fábrica', (clave, valor) => {

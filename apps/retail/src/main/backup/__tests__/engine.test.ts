@@ -24,7 +24,7 @@ describe('generarManifest', () => {
     const db = setupDb();
     const manifest = generarManifest(db, {
       tipo: 'manual',
-      incluirCerts: false,
+      cifrado: false,
       appVersion: '1.0.0',
       sucursalId: 'terminal-1',
       dbSha256: 'abc123',
@@ -43,7 +43,7 @@ describe('generarManifest', () => {
     const db = setupDb();
     const manifest = generarManifest(db, {
       tipo: 'manual',
-      incluirCerts: false,
+      cifrado: false,
       appVersion: '1.0.0',
       sucursalId: 'terminal-1',
       dbSha256: 'abc123',
@@ -60,7 +60,6 @@ describe('crearBackup', () => {
       db,
       destino: tmpDir,
       tipo: 'manual',
-      incluirCerts: false,
       appVersion: '1.0.0',
       sucursalId: 'terminal-1',
     });
@@ -76,7 +75,6 @@ describe('crearBackup', () => {
       db,
       destino: tmpDir,
       tipo: 'manual',
-      incluirCerts: false,
       appVersion: '1.0.0',
       sucursalId: 'terminal-1',
     });
@@ -112,7 +110,6 @@ describe('crearBackup', () => {
         db,
         destino: tmpDir,
         tipo: 'manual',
-        incluirCerts: false,
         appVersion: '1.0.0',
         sucursalId: 's1',
       });
@@ -135,46 +132,6 @@ describe('crearBackup', () => {
       try { fs.rmSync(walDir, { recursive: true, force: true }); } catch { /* Windows lock best-effort */ }
     }
   });
-
-  it('cuando incluirCerts=true, incluye data.enc y NO ferreteria.db directamente', async () => {
-    const db = setupDb();
-
-    const rutaFbk = await crearBackup({
-      db,
-      destino: tmpDir,
-      tipo: 'manual',
-      incluirCerts: true,
-      password: 'TestPassword123',
-      appVersion: '1.0.0',
-      sucursalId: 'terminal-1',
-    });
-
-    const zip = await JSZip.loadAsync(fs.readFileSync(rutaFbk));
-    expect(zip.file('manifest.json')).not.toBeNull();
-    expect(zip.file('checksums.sha256')).not.toBeNull();
-    expect(zip.file('data.enc')).not.toBeNull();
-    expect(zip.file('ferreteria.db')).toBeNull();
-
-    const manifestStr = await zip.file('manifest.json')!.async('string');
-    const manifest = JSON.parse(manifestStr);
-    expect(manifest.cifrado).toBe(true);
-    expect(manifest.incluye_certs).toBe(true);
-  });
-
-  it('rechaza incluirCerts=true sin contraseña', async () => {
-    const db = setupDb();
-
-    await expect(
-      crearBackup({
-        db,
-        destino: tmpDir,
-        tipo: 'manual',
-        incluirCerts: true,
-        appVersion: '1.0.0',
-        sucursalId: 'terminal-1',
-      })
-    ).rejects.toThrow('PASSWORD_REQUIRED');
-  });
 });
 
 describe('leerManifestBackup', () => {
@@ -184,7 +141,6 @@ describe('leerManifestBackup', () => {
       db,
       destino: tmpDir,
       tipo: 'auto',
-      incluirCerts: false,
       appVersion: '1.0.0',
       sucursalId: 'C1',
     });

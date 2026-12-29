@@ -633,8 +633,8 @@ N `aviso`.
   (`*_habilitado`, default `false` — ADR-042/044), los umbrales del negocio y la config
   SMTP.
   ⚠️ **La contraseña SMTP NO vive acá**: va en `safeStorage` del sistema operativo, fuera
-  de la BD y fuera del backup (ADR-048 §6, `seguridad/smtp-secret.ts`). Mismo tratamiento
-  que tendrán los certificados de ARCA.
+  de la BD y fuera del backup (ADR-048 §6, `correo/smtp-secret.ts`). Mismo tratamiento
+  que los certificados de ARCA y la clave que cifra los backups (ADR-168).
 
 
 ## 8. Matriz RBAC
