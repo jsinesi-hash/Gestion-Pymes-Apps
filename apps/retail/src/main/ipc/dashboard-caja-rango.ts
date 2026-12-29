@@ -52,23 +52,29 @@ export function dashboardCajaRangoHandler(
     .all()
     .map(r => ({ ...r, fecha_apertura: r.fecha_apertura as Date }));
 
+  const enElPeriodo = and(
+    eq(schema.venta.estado, 'confirmada'),
+    gte(schema.venta.fecha, desde),
+    lte(schema.venta.fecha, hasta),
+  );
+
   const mediosRaw = db.select({
     medio_pago:             schema.venta_pago.medio_pago,
     monto_total_centavos:   sql<number>`coalesce(sum(${schema.venta_pago.monto_centavos}), 0)`,
     recargo_total_centavos: sql<number>`coalesce(sum(${schema.venta_pago.recargo_centavos}), 0)`,
   }).from(schema.venta_pago)
     .innerJoin(schema.venta, eq(schema.venta_pago.venta_id, schema.venta.id))
-    .where(and(
-      eq(schema.venta.estado, 'confirmada'),
-      gte(schema.venta.fecha, desde),
-      lte(schema.venta.fecha, hasta),
-    ))
+    .where(enElPeriodo)
     .groupBy(schema.venta_pago.medio_pago)
     .all();
 
+  // ADR-166: `venta_pago` guarda lo que entregó el cliente; el efectivo se informa neto de vuelto.
+  const vuelto_centavos = db.select({ total: sql<number>`coalesce(sum(${schema.venta.vuelto_centavos}), 0)` })
+    .from(schema.venta).where(enElPeriodo).get()?.total ?? 0;
+
   const por_medio_pago: CajaRangoMedioPago[] = mediosRaw.map(r => ({
     medio_pago:             r.medio_pago,
-    monto_total_centavos:   r.monto_total_centavos,
+    monto_total_centavos:   r.monto_total_centavos - (r.medio_pago === 'efectivo' ? vuelto_centavos : 0),
     recargo_total_centavos: r.recargo_total_centavos,
   }));
 

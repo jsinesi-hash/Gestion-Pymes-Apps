@@ -436,7 +436,7 @@ sin `activo`** — es dato de referencia, no dato de usuario.
   `cobro_cta_cte`|`pago_proveedor`|`retiro`|`aporte`|`gasto`|`ajuste`), `monto_centavos`,
   `forma_pago`, `referencia_tipo`, `referencia_id`, `usuario_id`, `fecha`,
   `observaciones`, sync. *Registra todos los medios de pago; el arqueo cuenta solo
-  efectivo.*
+  efectivo. El ingreso de una venta es neto de vuelto; `venta_pago` guarda lo entregado (ADR-166).*
 - **`comprobante`**: `id`, `venta_id` (TEXT sin FK, para romper la circularidad
   venta↔comprobante), `tipo` (`ticket_interno`|`factura_a`|`factura_b`|`factura_c`|
   `nota_credito`|`nota_debito`), `punto_venta`, `numero`, `fecha_emision`, `cae`,

@@ -162,7 +162,9 @@ export function confirmarVenta(
       }).run();
 
       if (pago.medio_pago !== 'cuenta_corriente' && pago.medio_pago !== 'anticipo') {
-        const montoCaja = pago.monto_centavos + (pago.recargo_centavos ?? 0); // ADR-157: centavos
+        // ADR-166: del efectivo entra lo que queda en el cajón; `venta_pago` guarda lo entregado.
+        const vuelto = pago.medio_pago === 'efectivo' ? vueltoCentavos : 0;
+        const montoCaja = pago.monto_centavos + (pago.recargo_centavos ?? 0) - vuelto;
         tx.insert(schema.movimiento_caja).values({
           id: generateId(),
           caja_id: input.caja_id,

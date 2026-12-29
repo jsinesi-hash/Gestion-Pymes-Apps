@@ -184,6 +184,15 @@ it('a cuenta corriente: suma la deuda, y pasado el límite pide que alguien auto
 });
 
 describe('anular', () => {
+  it('con vuelto, a la caja entra el neto y al anular sale lo mismo (ADR-166)', () => {
+    const v = vender(2_500_000, [{ tipo: 'servicio', servicio_id: limpieza, empleado_id: ana }], {
+      pagos: [{ medio_pago: 'efectivo', monto_centavos: 3_000_000 }],
+    });
+    anular(v.id);
+    expect(db.select().from(schema.movimiento_caja).all().map((m) => [m.tipo, m.monto_centavos]))
+      .toEqual([['ingreso', 2_500_000], ['egreso', 2_500_000]]);
+  });
+
   it('devuelve los productos, deja el turno por cobrar y conserva lo gastado en la atención', () => {
     const id = turno(limpieza);
     pasar(id, 'en_atencion', 'finalizado');
