@@ -20,7 +20,7 @@ export function ticketDe(v: Venta): ComprobantePayload {
   };
 }
 
-/** El ticket de una venta, recién cobrada o abierta desde la caja: imprimir y anular. */
+/** El ticket de una venta, recién cobrada o abierta desde la caja: imprimir (el ticket o su factura), anular y nota de débito. */
 export function VentaTicket({ ventaId, textoCerrar, onClose }: Readonly<{ ventaId: string; textoCerrar: string; onClose: () => void }>) {
   const { can } = useAuth();
   const { datos, error } = useCarga(useCallback(() => traerVenta(ventaId), [ventaId]));
@@ -34,6 +34,8 @@ export function VentaTicket({ ventaId, textoCerrar, onClose }: Readonly<{ ventaI
   return (
     <TicketModal
       comprobante={ticketDe(datos)}
+      ventaId={ventaId}
+      conNotaDebito={can('comprobante.nota_debito')}
       textoCerrar={textoCerrar}
       onNuevaVenta={onClose}
       onImprimir={(html) => bridge().print.html(html)}

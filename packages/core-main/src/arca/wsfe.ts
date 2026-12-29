@@ -25,6 +25,10 @@ const mensajes = (nodo: NodoXml, ocultos: readonly string[], ...ruta: string[]):
 
 const invalida = () => new ErrorArca('desconocido', 'RESPUESTA_INVALIDA');
 
+/** El pago no puede vencer antes de la fecha del comprobante. */
+const serviciosValidos = (fecha: string, s: NonNullable<PedidoCae['servicio']>) =>
+  [s.desde, s.hasta, s.vencimientoPago].every((d) => /^\d{8}$/.test(d)) && s.desde <= s.hasta && s.vencimientoPago >= fecha;
+
 /** Lo mínimo para no mandar un pedido que delate un error nuestro. El resto lo valida ARCA. */
 function validar(p: PedidoCae): void {
   const { totalCentavos, ...partes } = p.importes;
@@ -36,7 +40,8 @@ function validar(p: PedidoCae): void {
       : !/^\d{1,11}$/.test(p.docNumero) ? 'docNumero'
         : suma !== totalCentavos || montos.some((m) => !Number.isSafeInteger(m) || m < 0) ? 'importes'
           : datosCbteTipo(p.cbteTipo).clase !== 'factura' && !p.asociados?.length ? 'asociados'
-            : null;
+            : p.servicio && !serviciosValidos(p.fecha, p.servicio) ? 'servicio'
+              : null;
   if (malo) throw new Error(`PEDIDO_CAE_INVALIDO: ${malo}`);
 }
 
@@ -44,7 +49,7 @@ function armarDetalle(p: PedidoCae): Xml {
   const i = p.importes;
   const opcional = (nombre: string, hijos: Xml[]) => (hijos.length ? [elemento(nombre, ...hijos)] : []);
   return elemento('FECAEDetRequest',
-    elemento('Concepto', 1), // productos
+    elemento('Concepto', p.servicio?.concepto ?? 1), // 1: productos
     elemento('DocTipo', p.docTipo),
     elemento('DocNro', p.docNumero),
     elemento('CbteDesde', p.numero),
@@ -56,6 +61,9 @@ function armarDetalle(p: PedidoCae): Xml {
     elemento('ImpOpEx', importe(i.exentoCentavos)),
     elemento('ImpTrib', importe(0)),
     elemento('ImpIVA', importe(i.ivaCentavos)),
+    ...(p.servicio ? [
+      elemento('FchServDesde', p.servicio.desde), elemento('FchServHasta', p.servicio.hasta), elemento('FchVtoPago', p.servicio.vencimientoPago),
+    ] : []),
     elemento('MonId', 'PES'),
     elemento('MonCotiz', 1),
     elemento('CondicionIVAReceptorId', p.condicionIvaReceptorId),

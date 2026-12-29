@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { eq } from 'drizzle-orm';
+import type { LineaFiscal } from '@ferreteria/shared';
 import * as schema from '@core/db';
 import { setupCoreDb, loginAsAdmin, loginAsOperador, clearSession } from '../testing/helpers';
 import { invalidateCachedParametro } from './parametros-cache';
@@ -259,9 +260,9 @@ describe('facturar al vender', () => {
     s.encender({ encendida: true });
     return s;
   }
-  const vender = (cliente_id = 'cf', cobro = COBRO) => confirmarVenta(db, {
+  const vender = (cliente_id = 'cf', cobro = COBRO, lineas?: LineaFiscal[]) => confirmarVenta(db, {
     caja_id: 'caja', cliente_id, ...cobro, pagos: [{ medio_pago: 'efectivo', monto_centavos: cobro.total_centavos }],
-  }, { aplicarLineas: () => [{ subtotalCentavos: cobro.subtotal_centavos, alicuotaIva: 21, impuestoTipo: 'iva' }] }).venta.id;
+  }, { aplicarLineas: () => lineas ?? [{ subtotalCentavos: cobro.subtotal_centavos, alicuotaIva: 21, impuestoTipo: 'iva' }] }).venta.id;
   const anular = (venta_id: string) => anularVenta(db, { venta_id, motivo: 'error', supervisor_credenciales: { nombre_usuario: 'admin', password: 'admin1234' } }, { revertirLineas: () => undefined });
   const facturas = () => db.select().from(schema.comprobante).all().filter((c) => c.tipo !== 'ticket_interno');
 
@@ -361,6 +362,40 @@ describe('facturar al vender', () => {
     expect(facturas()[0]).toMatchObject({ estado: 'anulado' });
     expect(sim.comprobantes).toEqual([]);
     expect(s.aviso()).toMatchObject({ pendientes: 0 });
+  });
+
+  describe('servicios', () => {
+    const linea = (subtotalCentavos: number, extra: Partial<LineaFiscal> = {}): LineaFiscal => ({ subtotalCentavos, alicuotaIva: 21, impuestoTipo: 'iva', ...extra });
+    const servicio = (n: number) => linea(n, { concepto: 'servicio', fechaServicio: '2026-12-01' });
+    const CAMPOS = ['Concepto', 'FchServDesde', 'FchServHasta', 'FchVtoPago'];
+    const mandado = (n: number) => CAMPOS.map((c) => texto(sim.comprobantes[n]!.detalle, c));
+
+    it('solo productos: concepto 1, sin fechas, y nada nuevo en la base', async () => {
+      const s = await lista();
+      const id = vender();
+      await s.procesar();
+      expect(mandado(0)).toEqual(['1', undefined, undefined, undefined]);
+      expect(facturas()).toMatchObject([{ concepto: null, servicio_desde: null, servicio_hasta: null, vencimiento_pago: null }]);
+      expect(s.facturaImpresa({ venta_id: id })).toMatchObject({ servicio: null });
+    });
+
+    it.each([['2', [servicio(12_100)]], ['3', [servicio(6_050), linea(6_050)]]])('concepto %s: fechas en la factura, en la impresa y en sus notas', async (concepto, lineas) => {
+      const s = await lista();
+      const id = vender('cf', COBRO, lineas);
+      await s.procesar();
+      const emitida = texto(sim.comprobantes[0]!.detalle, 'CbteFch');
+      expect(mandado(0)).toEqual([concepto, '20261201', '20261201', emitida]);
+      const impresa = { desde: '2026-12-01', hasta: '2026-12-01', vencimiento_pago: emitida!.replace(/(....)(..)(..)/, '$1-$2-$3') };
+      expect(s.facturaImpresa({ venta_id: id })).toMatchObject({ servicio: impresa });
+      s.notaDebito({ venta_id: id, importe_centavos: 1_210, alicuota: 21, motivo: 'Recargo', medio_pago: 'efectivo', supervisor_credenciales: { nombre_usuario: 'admin', password: 'admin1234' } });
+      await s.procesar();
+      anular(id);
+      const f = (await s.factura({ venta_id: id, esperar: true }))!;
+      await s.procesar();
+      expect(sim.comprobantes.map((c) => c.cbteTipo)).toEqual([6, 7, 8, 8]);
+      for (const n of [1, 2, 3]) expect(mandado(n).slice(0, 3)).toEqual([concepto, '20261201', '20261201']);
+      expect(s.facturaImpresa({ venta_id: id, comprobante_id: f.notas[0]!.id })).toMatchObject({ servicio: impresa });
+    });
   });
 
   describe('notas', () => {

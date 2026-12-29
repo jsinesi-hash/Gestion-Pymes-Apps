@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { ComprobantePayload } from '@ferreteria/shared';
 import { configurarBridge } from '../../bridge';
 import { TicketModal } from './TicketModal';
@@ -81,7 +81,7 @@ describe('TicketModal (core)', () => {
   describe('con factura de ARCA', () => {
     const autorizada = { id: 'f', motivo: null, importe_total_centavos: 12100, venta_anulada: false, notas: [], estado: 'autorizado', cbte_tipo: 6, punto_venta: 4, numero: 12, cae: '70000000000001', cae_vencimiento: 1, de_prueba: true, observaciones: null, error: null };
     const impresa = {
-      formato: 'rollo', cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01', concepto: null, asociado: null, numero_interno: 'V-C1-000001', de_prueba: true, qr: 'x',
+      formato: 'rollo', cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01', concepto: null, servicio: null, asociado: null, numero_interno: 'V-C1-000001', de_prueba: true, qr: 'x',
       emisor: { cuit: '30711111111', razon_social: 'Kiosco', domicilio_comercial: 'Mitre 1', condicion_iva: 'Responsable Inscripto', ingresos_brutos: '1', inicio_actividades: '2020-03-01' },
       receptor: { nombre: 'Consumidor Final', domicilio: null, condicion_iva: 'Consumidor Final', doc_tipo: 99, doc_numero: '0' },
       importes: { netoCentavos: 82645, ivaCentavos: 17355, exentoCentavos: 0, noGravadoCentavos: 0, totalCentavos: 100000, alicuotas: [] }, medios_pago: ['efectivo'],
@@ -99,6 +99,16 @@ describe('TicketModal (core)', () => {
       await waitFor(() => expect(onImprimir).toHaveBeenCalledTimes(1));
       expect(onImprimir.mock.calls[0]![0]).toContain('FACTURA 00004-00000012');
       expect(onImprimir.mock.calls[0]![0]).not.toContain('TICKET INTERNO');
+    });
+
+    it('la nota de débito se ofrece solo si la pantalla la pide', async () => {
+      montar(async () => impresa);
+      await screen.findByRole('button', { name: 'Imprimir factura' });
+      expect(screen.queryByRole('button', { name: 'Nota de débito' })).toBeNull();
+      cleanup();
+      render(<TicketModal comprobante={comp} ventaId="v1" conNotaDebito onNuevaVenta={vi.fn()} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Nota de débito' }));
+      expect(await screen.findByLabelText(/motivo/i)).toBeInTheDocument();
     });
 
     it('si no se puede armar, lo dice y no imprime nada', async () => {

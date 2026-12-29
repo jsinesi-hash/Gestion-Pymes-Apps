@@ -5,7 +5,7 @@ import { buildFacturaHtml } from './facturaHtml';
 // Contenido: RG 1415 Anexo II, RG 4291 art. 15 y RG 5614 (docs/arca-referencia-wsaa-wsfe.md §9).
 const base: FacturaImpresa = {
   formato: 'rollo', cbte_tipo: 6, punto_venta: 4, numero: 12, fecha: '2026-12-22', cae: '70000000000001', cae_vencimiento: '2027-01-01',
-  numero_interno: 'V-C1-000019', concepto: null, asociado: null, de_prueba: true, qr: 'https://www.arca.gob.ar/fe/qr/?p=abc',
+  numero_interno: 'V-C1-000019', concepto: null, asociado: null, servicio: null, de_prueba: true, qr: 'https://www.arca.gob.ar/fe/qr/?p=abc',
   emisor: { cuit: '30711111111', razon_social: 'Kiosco <Ñandú> SRL', domicilio_comercial: 'Mitre 100, Rosario', condicion_iva: 'Responsable Inscripto', ingresos_brutos: '901-1', inicio_actividades: '2020-03-01' },
   receptor: { nombre: 'Consumidor Final', domicilio: null, condicion_iva: 'Consumidor Final', doc_tipo: 99, doc_numero: '0' },
   importes: { netoCentavos: 10_000, ivaCentavos: 2_100, exentoCentavos: 0, noGravadoCentavos: 0, totalCentavos: 12_100, alicuotas: [{ alicuota: 21, baseCentavos: 10_000, importeCentavos: 2_100 }] },
@@ -22,6 +22,13 @@ describe.each(['rollo', 'a4'] as const)('factura en %s', (formato) => {
     const t = await texto({ ...base, formato });
     for (const dato of ['Kiosco &lt;Ñandú&gt; SRL', 'Mitre 100, Rosario', '30-71111111-1', 'IVA RESPONSABLE INSCRIPTO', '901-1', '01/03/2020', 'ORIGINAL',
       'Código Nº 06', '00004-00000012', '22/12/2026', 'C.A.E. N° 70000000000001', 'Fecha Vto.: 01/01/2027', '[QR]', 'Contado', 'V-C1-000019']) expect(t, dato).toContain(dato);
+  });
+
+  it('un servicio lleva el período y el vencimiento del pago; un producto, no', async () => {
+    const t = await texto({ ...base, formato, servicio: { desde: '2026-12-01', hasta: '2026-12-20', vencimiento_pago: '2026-12-22' } });
+    expect(t).toContain('Período facturado: 01/12/2026 al 20/12/2026');
+    expect(t).toContain('Vencimiento del pago: 22/12/2026');
+    expect(await texto({ ...base, formato })).not.toContain('Período facturado');
   });
 
   it('en homologación dice que no vale; en producción, no', async () => {

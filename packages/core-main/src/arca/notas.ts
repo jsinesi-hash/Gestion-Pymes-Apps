@@ -13,7 +13,7 @@ const { comprobante, comprobante_envio: envio, comprobante_iva, venta } = schema
 type DatosNota = Pick<ComprobanteRow, 'importe_neto_centavos' | 'importe_iva_centavos' | 'importe_exento_centavos' | 'importe_no_gravado_centavos' | 'importe_total_centavos'>
   & { motivo: string; fecha: Date; alicuotas: readonly { alicuota_id: number; base_centavos: number; importe_centavos: number }[] };
 
-/** Una nota sobre `original`: mismo comprador y misma letra. Queda en la cola de esta caja. */
+/** Una nota sobre `original`: mismo comprador, misma letra y mismo concepto. Queda en la cola de esta caja. */
 function insertarNota(tx: VentaTx, original: ComprobanteRow, clase: 'nota_credito' | 'nota_debito', d: DatosNota, sync: SyncFields): string {
   const { alicuotas, fecha, ...datos } = d;
   const id = generateId();
@@ -23,7 +23,8 @@ function insertarNota(tx: VentaTx, original: ComprobanteRow, clase: 'nota_credit
     ambiente: original.ambiente, fecha_emision: fecha, estado: 'pendiente_cae',
     condicion_fiscal_emisor: original.condicion_fiscal_emisor, condicion_fiscal_receptor: original.condicion_fiscal_receptor,
     condicion_iva_receptor: original.condicion_iva_receptor, doc_tipo: original.doc_tipo, doc_numero: original.doc_numero,
-    receptor_nombre: original.receptor_nombre, receptor_domicilio: original.receptor_domicilio, ...datos, ...sync,
+    receptor_nombre: original.receptor_nombre, receptor_domicilio: original.receptor_domicilio,
+    concepto: original.concepto, servicio_desde: original.servicio_desde, servicio_hasta: original.servicio_hasta, ...datos, ...sync,
   }).run();
   for (const a of alicuotas) {
     tx.insert(comprobante_iva).values({ id: generateId(), comprobante_id: id, alicuota_id: a.alicuota_id, base_centavos: a.base_centavos, importe_centavos: a.importe_centavos, ...sync }).run();

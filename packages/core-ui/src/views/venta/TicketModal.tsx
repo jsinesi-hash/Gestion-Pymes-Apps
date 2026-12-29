@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import type { ComprobantePayload } from '@ferreteria/shared';
+import { datosCbteTipo, type ComprobantePayload } from '@ferreteria/shared';
 import { Modal } from '../../components/Modal';
 import { traducirError } from '../../lib/errores';
 import { leyendaTicket } from '../../lib/facturaArca';
 import { FacturaVenta, useFacturaVenta } from './FacturaVenta';
 import { facturaDeVentaHtml } from './facturaHtml';
+import { NotaDebitoModal } from './NotaDebitoModal';
 import { buildTicketHtml, etiquetaMedio, formatPesos } from './ticketHtml';
 
 type Props = {
@@ -16,16 +17,20 @@ type Props = {
   textoCerrar?: string;
   /** Si se omite, no se muestra el botón Imprimir. Recibe el HTML del ticket. */
   onImprimir?: (html: string) => Promise<void>;
+  /** Ofrece una nota de débito si la venta tiene su factura autorizada. */
+  conNotaDebito?: boolean;
   /** Slot de anulación: la app dibuja su propio modal. Si se omite, no hay botón Anular. */
   anulacion?: (ctl: { onSuccess: () => void; onCancel: () => void }) => ReactNode;
 };
 
-export function TicketModal({ comprobante, ventaId, onNuevaVenta, textoCerrar = 'Nueva venta', onImprimir, anulacion }: Readonly<Props>) {
+export function TicketModal({ comprobante, ventaId, onNuevaVenta, textoCerrar = 'Nueva venta', onImprimir, conNotaDebito = false, anulacion }: Readonly<Props>) {
   const [showAnulacion, setShowAnulacion] = useState(false);
   const [anulada, setAnulada] = useState(!!comprobante.anulado);
   const [printing, setPrinting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const factura = useFacturaVenta(ventaId, anulada ? 1 : 0);
+  const [debitando, setDebitando] = useState(false);
+  const [recarga, setRecarga] = useState(0);
+  const factura = useFacturaVenta(ventaId, recarga);
   const conFactura = factura.factura?.estado === 'autorizado' && !anulada;
 
   async function handleImprimir(comprobanteId?: string) {
@@ -100,6 +105,9 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, textoCerrar = 
                 {printing ? 'Abriendo...' : conFactura ? 'Imprimir factura' : 'Imprimir'}
               </button>
             )}
+            {conNotaDebito && conFactura && (
+              <button type="button" className="btn-secondary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setDebitando(true)}>Nota de débito</button>
+            )}
             {anulacion && !anulada && (
               <button type="button" onClick={() => setShowAnulacion(true)} className="btn-danger" style={{ flex: 1, justifyContent: 'center' }}>
                 Anular venta
@@ -109,8 +117,16 @@ export function TicketModal({ comprobante, ventaId, onNuevaVenta, textoCerrar = 
         </div>
       </Modal>
 
+      {debitando && ventaId && factura.factura && (
+        <NotaDebitoModal
+          ventaId={ventaId}
+          conIva={datosCbteTipo(factura.factura.cbte_tipo).letra !== 'C'}
+          onSuccess={() => { setDebitando(false); setRecarga((n) => n + 1); }}
+          onCancel={() => setDebitando(false)}
+        />
+      )}
       {showAnulacion && anulacion?.({
-        onSuccess: () => { setAnulada(true); setShowAnulacion(false); },
+        onSuccess: () => { setAnulada(true); setShowAnulacion(false); setRecarga((n) => n + 1); },
         onCancel: () => setShowAnulacion(false),
       })}
     </>

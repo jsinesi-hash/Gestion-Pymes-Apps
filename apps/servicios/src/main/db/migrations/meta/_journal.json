@@ -64,6 +64,13 @@
       "when": 1798519800028,
       "tag": "0008_adr163_comisiones",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798520770193,
+      "tag": "0009_adr163_concepto_servicios",
+      "breakpoints": true
     }
   ]
 }

@@ -31,6 +31,8 @@ export type FacturaImpresa = {
   numero_interno: string;
   /** Qué se cobra o se acredita, si no son las líneas de la venta. */
   concepto: string | null;
+  /** Período prestado y vencimiento del pago, si se facturaron servicios. */
+  servicio: { desde: string; hasta: string; vencimiento_pago: string } | null;
   /** El comprobante que corrige una nota. */
   asociado: { cbte_tipo: number; punto_venta: number; numero: number; fecha: string } | null;
   /** Emitida en homologación: no tiene validez fiscal. */
